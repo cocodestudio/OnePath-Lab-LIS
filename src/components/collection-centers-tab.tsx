@@ -135,6 +135,23 @@ export function hasPermission(
   return defaultPerms.includes(permission);
 }
 
+/**
+ * Generates a valid, unique email-format Login ID for staff/branches
+ * who do not have a dedicated real email inbox.
+ */
+export function generateTerminalLoginId(staffName: string, staffRole: string): string {
+  const slug = String(staffName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 18);
+  const roleTag =
+    staffRole === "B2B" ? "partner" : staffRole === "COLLECTION_CENTER" ? "cc" : "desk";
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  const prefix = slug ? `${slug}.${roleTag}.${suffix}` : `${roleTag}.staff.${suffix}`;
+  return `${prefix}@onepath.local`;
+}
+
 interface CollectionCenter {
   id: string | number;
   name: string;
@@ -194,7 +211,8 @@ export function CollectionCentersTab() {
   const [rateTier, setRateTier] = useState<string>("HIGH");
   const [showPassword, setShowPassword] = useState(false);
 
-  // OTP Verification State for adding RBAC Account
+  // Optional OTP Verification State (Direct creation without OTP is enabled by default)
+  const [requireEmailOtp, setRequireEmailOtp] = useState(false);
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
@@ -339,21 +357,15 @@ export function CollectionCentersTab() {
     }
   };
 
-  const handleCreateCenter = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isOtpSent) {
-      await handleRequestOtp(false);
-    } else {
-      await handleVerifyAndCreateCenter();
-    }
+  const handleGenerateLoginId = () => {
+    const generated = generateTerminalLoginId(name, role);
+    setEmail(generated);
+    setIsOtpSent(false);
+    setOtpCode("");
+    setToast({ text: `Generated Login ID: ${generated}`, type: "success" });
   };
 
-  const handleVerifyAndCreateCenter = async () => {
-    if (!otpCode.trim() || otpCode.trim().length !== 6) {
-      setToast({ text: "Please enter the 6-digit verification code", type: "error" });
-      return;
-    }
-
+  const submitCreateAccount = async (otp?: string) => {
     try {
       setIsSubmitting(true);
       let selectedRateTier = "HIGH";
@@ -366,27 +378,35 @@ export function CollectionCentersTab() {
         selectedRateListId = null;
       }
 
+      const payload: Record<string, any> = {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        phone: phone.trim(),
+        status,
+        role,
+        permissions,
+        rate_tier: selectedRateTier,
+        rate_list_id: selectedRateListId,
+      };
+      if (otp && otp.trim()) {
+        payload.otp = otp.trim();
+      }
+
       const res = await fetchFromLaravel("/collection-centers", {
         method: "POST",
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-          phone: phone.trim(),
-          status,
-          role,
-          permissions,
-          rate_tier: selectedRateTier,
-          rate_list_id: selectedRateListId,
-          otp: otpCode.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
       const roleLabel =
         role === "B2B" ? "B2B Partner" : role === "RECEPTIONIST" ? "Receptionist" : "Collection Center";
-      setToast({ text: res?.message || `${roleLabel} created successfully!`, type: "success" });
+      setToast({
+        text: res?.message || `${roleLabel} created successfully! Login ID: ${email.trim().toLowerCase()}`,
+        type: "success",
+      });
 
       // Reset form & OTP states
+      setRequireEmailOtp(false);
       setIsOtpSent(false);
       setShowOtpModal(false);
       setOtpCode("");
@@ -411,6 +431,43 @@ export function CollectionCentersTab() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleDirectCreateCenter = async () => {
+    if (!name.trim()) {
+      setToast({ text: "Please enter staff / branch name", type: "error" });
+      return;
+    }
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setToast({ text: "Please enter a valid Login ID (email format) or click Auto-Generate", type: "error" });
+      return;
+    }
+    if (!password || password.length < 6) {
+      setToast({ text: "Password must be at least 6 characters", type: "error" });
+      return;
+    }
+    await submitCreateAccount();
+  };
+
+  const handleCreateCenter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (requireEmailOtp) {
+      if (!isOtpSent) {
+        await handleRequestOtp(false);
+      } else {
+        await handleVerifyAndCreateCenter();
+      }
+      return;
+    }
+    await handleDirectCreateCenter();
+  };
+
+  const handleVerifyAndCreateCenter = async () => {
+    if (!otpCode.trim() || otpCode.trim().length !== 6) {
+      setToast({ text: "Please enter the 6-digit verification code", type: "error" });
+      return;
+    }
+    await submitCreateAccount(otpCode.trim());
   };
 
   const openEditView = (c: CollectionCenter) => {
@@ -713,16 +770,32 @@ export function CollectionCentersTab() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-foreground">Login User ID (Email) *</label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-foreground">Login User ID (Email) *</label>
+                      {!isOtpSent && (
+                        <button
+                          type="button"
+                          onClick={handleGenerateLoginId}
+                          className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          title="Generate a unique Login ID without needing a real email inbox"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>Auto-Generate Login ID</span>
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="email"
                       required
                       disabled={isOtpSent}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={role === "RECEPTIONIST" ? "receptionist@lab.com" : role === "B2B" ? "partner@clinic.com" : "branch@lab.com"}
+                      placeholder={role === "RECEPTIONIST" ? "receptionist@lab.local" : role === "B2B" ? "partner@clinic.local" : "branch@lab.local"}
                       className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors disabled:opacity-85 disabled:bg-muted/30"
                     />
+                    <p className="text-[10.5px] text-muted-foreground">
+                      No real Gmail inbox required — enter any email-format Login ID or click Auto-Generate.
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">
@@ -747,6 +820,19 @@ export function CollectionCentersTab() {
                       </button>
                     </div>
                   </div>
+
+                  {/* Optional Email OTP Verification Toggle (Default OFF: direct creation without OTP) */}
+                  {!isOtpSent && (
+                    <label className="flex items-center gap-2 pt-0.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={requireEmailOtp}
+                        onChange={(e) => setRequireEmailOtp(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-border accent-primary cursor-pointer"
+                      />
+                      <span>Verify email via 6-digit OTP before creating (optional)</span>
+                    </label>
+                  )}
 
                   {/* Inline Email Verification OTP Section when isOtpSent is TRUE */}
                   {isOtpSent && (
@@ -847,6 +933,7 @@ export function CollectionCentersTab() {
                 type="button"
                 onClick={() => {
                   setViewMode("LIST");
+                  setRequireEmailOtp(false);
                   setIsOtpSent(false);
                   setShowOtpModal(false);
                   setOtpCode("");
@@ -857,24 +944,26 @@ export function CollectionCentersTab() {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || isSendingOtp || (isOtpSent && otpCode.trim().length !== 6)}
+                disabled={isSubmitting || isSendingOtp || (requireEmailOtp && isOtpSent && otpCode.trim().length !== 6)}
                 className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-md hover:opacity-95 active:scale-95 transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 text-center"
               >
                 {isSubmitting || isSendingOtp ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
-                ) : isOtpSent ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
+                ) : requireEmailOtp && !isOtpSent ? (
                   <Mail className="h-4 w-4" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
                 )}
                 <span>
                   {isSendingOtp
                     ? "Sending Verification OTP..."
                     : isSubmitting
-                    ? "Verifying & Creating..."
-                    : isOtpSent
+                    ? "Creating Account..."
+                    : requireEmailOtp && isOtpSent
                     ? "Verify & Create Account"
-                    : `Send OTP & Create ${role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`}
+                    : requireEmailOtp
+                    ? `Send OTP & Create ${role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`
+                    : `Create ${role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`}
                 </span>
               </button>
             </div>

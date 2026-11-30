@@ -8675,6 +8675,55 @@ assert(
   "[SMART REPORT SETTINGS PREVIEW SYNC] Settings page cover/interior/exterior previews match clinical dossier architecture"
 );
 
+import {
+  generateTerminalLoginId,
+} from "../src/components/collection-centers-tab";
+
+// ============================================================================
+// 107. RBAC Direct Staff Creation Without Mandatory Email OTP & Auto Login ID
+// ============================================================================
+console.log("\n🧪 MODULE 107: RBAC Direct Staff Creation Without Mandatory OTP & Auto Login ID");
+
+const rbacDirectSrc107 = fs.readFileSync(
+  path.resolve(__dirname, "../src/components/collection-centers-tab.tsx"),
+  "utf8"
+);
+const backendCcDirectCtrl107 = fs.readFileSync(
+  path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/CollectionCenterController.php"),
+  "utf8"
+);
+
+// 107.1 Direct creation default & UI support without forcing OTP
+assert(
+  rbacDirectSrc107.includes("const [requireEmailOtp, setRequireEmailOtp] = useState(false);") &&
+  rbacDirectSrc107.includes("handleDirectCreateCenter") &&
+  rbacDirectSrc107.includes("handleGenerateLoginId") &&
+  rbacDirectSrc107.includes("Auto-Generate Login ID"),
+  "[FRONTEND RBAC NO-OTP DEFAULT] CollectionCentersTab defaults requireEmailOtp to false, supports 1-click direct creation, and offers Auto-Generate Login ID"
+);
+
+// 107.2 Backend allows authenticated admin direct creation when otp is omitted, while still validating submitted otp
+assert(
+  backendCcDirectCtrl107.includes("$submittedOtp = trim((string)($request->otp ?? ''));") &&
+  backendCcDirectCtrl107.includes("if ($submittedOtp !== '')"),
+  "[BACKEND RBAC DIRECT STORE] CollectionCenterController::store permits direct creation by authenticated admin without requiring OTP"
+);
+
+// 107.3 Pure helper generateTerminalLoginId creates valid email-format Login IDs per role
+{
+  const recId = generateTerminalLoginId("Pooja Sharma", "RECEPTIONIST");
+  const ccId = generateTerminalLoginId("City Hub", "COLLECTION_CENTER");
+  const partnerId = generateTerminalLoginId("", "B2B");
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  assert(
+    emailRegex.test(recId) && recId.includes("pooja.sharma.desk.") && recId.endsWith("@onepath.local") &&
+    emailRegex.test(ccId) && ccId.includes("city.hub.cc.") &&
+    emailRegex.test(partnerId) && partnerId.includes("partner.staff."),
+    "[TERMINAL LOGIN ID GENERATOR] generateTerminalLoginId generates valid unique @onepath.local email-format Login IDs across all roles"
+  );
+}
+
 console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
 console.log("===============================================================================");
 
