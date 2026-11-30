@@ -19,6 +19,20 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { BarcodeSVG } from "@/components/barcode-svg";
+import {
+  normalizeReportSettings,
+  generateUniqueSequentialBarcode,
+  requestAtomicSequentialBarcodes,
+  type ReportLayoutSettings,
+} from "@/lib/report-settings";
+import {
+  printThermalBarcodeLabels,
+  THERMAL_LABEL_PRESETS,
+  getSavedThermalLabelPreset,
+  saveThermalLabelPreset,
+  type ThermalLabelPresetId,
+  type PrintableBarcodeLabel,
+} from "@/lib/print-barcode";
 
 interface TubeConfigItem {
   tubeType: string;
@@ -113,11 +127,11 @@ function detectTubesForReport(report: any): string[] {
   const p = report.patient || {};
   let meta = p.meta || {};
   if (typeof meta === "string") {
-    try { meta = JSON.parse(meta); } catch {}
+    try { meta = JSON.parse(meta); } catch { }
   }
   let vb = meta.vial_barcodes || {};
   if (typeof vb === "string") {
-    try { vb = JSON.parse(vb); } catch {}
+    try { vb = JSON.parse(vb); } catch { }
   }
   if (vb && typeof vb === "object") {
     Object.keys(vb).forEach((k) => {
@@ -195,7 +209,7 @@ function getReportDistinctTestNames(report: any): string[] {
   const p = report.patient || {};
   let pMeta = p.meta || {};
   if (typeof pMeta === "string") {
-    try { pMeta = JSON.parse(pMeta); } catch {}
+    try { pMeta = JSON.parse(pMeta); } catch { }
   }
   if (testNames.size === 0 && typeof pMeta?.tests === "string") {
     pMeta.tests.split(",").forEach((t: string) => {
@@ -227,6 +241,10 @@ export default function TodaySamplesPage() {
   const [pageSize, setPageSize] = useState<number>(10);
 
   const [currentUserRole, setCurrentUserRole] = useState<string>("");
+  const [currentLabId, setCurrentLabId] = useState<string | number>("default");
+  const [labInfo, setLabInfo] = useState<any>(null);
+  const [reportSettings, setReportSettings] = useState<ReportLayoutSettings | null>(null);
+  const [thermalLabelPreset, setThermalLabelPreset] = useState<ThermalLabelPresetId>(() => getSavedThermalLabelPreset());
 
   const isDateToday = (dateStr?: string | number | null) => {
     if (!dateStr) return false;
@@ -373,6 +391,15 @@ export default function TodaySamplesPage() {
       if (uStr) {
         parsedUser = JSON.parse(uStr);
         setCurrentUserRole(parsedUser.role || "");
+        if (parsedUser.lab_id || parsedUser.labId) {
+          setCurrentLabId(parsedUser.lab_id || parsedUser.labId);
+        }
+      }
+      const cachedSettingsRaw = localStorage.getItem("lis_cached_report_settings");
+      if (cachedSettingsRaw) {
+        try {
+          setReportSettings(normalizeReportSettings(JSON.parse(cachedSettingsRaw)));
+        } catch { }
       }
       const cached = localStorage.getItem("lis_cached_today_samples");
       if (cached) {
@@ -392,7 +419,7 @@ export default function TodaySamplesPage() {
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     loadData(false, parsedUser);
 
@@ -404,12 +431,23 @@ export default function TodaySamplesPage() {
         loadData(false);
       }
     };
+    const handleSettingsUpdated = () => {
+      try {
+        const cachedSettingsRaw = localStorage.getItem("lis_cached_report_settings");
+        if (cachedSettingsRaw) {
+          setReportSettings(normalizeReportSettings(JSON.parse(cachedSettingsRaw)));
+        }
+      } catch { }
+      loadData(true);
+    };
     window.addEventListener("lis_cache_invalidated", handleCacheInvalidated);
+    window.addEventListener("lis_settings_updated", handleSettingsUpdated);
     window.addEventListener("storage", handleCacheInvalidated);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("lis_cache_invalidated", handleCacheInvalidated);
+      window.removeEventListener("lis_settings_updated", handleSettingsUpdated);
       window.removeEventListener("storage", handleCacheInvalidated);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
@@ -426,12 +464,33 @@ export default function TodaySamplesPage() {
         try {
           const uStr = localStorage.getItem("lis_user");
           if (uStr) activeUser = JSON.parse(uStr);
-        } catch {}
+        } catch { }
       }
 
-      const res = await fetchFromLaravel("/reports?today=true&limit=100", { skipCache: isForce }).catch(() => []);
+      const [reportsOutcome, labOutcome] = await Promise.allSettled([
+        fetchFromLaravel("/reports?today=true&limit=100", { skipCache: isForce }),
+        fetchFromLaravel("/lab", { skipCache: true }),
+      ]);
+
+      if (labOutcome.status === "fulfilled" && labOutcome.value) {
+        const labData = labOutcome.value;
+        setLabInfo(labData);
+        if (labData.id || activeUser?.lab_id || activeUser?.labId) {
+          setCurrentLabId(labData.id || activeUser?.lab_id || activeUser?.labId);
+        }
+        const rawLabSettings = labData.report_settings || labData.reportSettings;
+        if (rawLabSettings) {
+          const normalized = normalizeReportSettings(rawLabSettings);
+          setReportSettings(normalized);
+          try {
+            localStorage.setItem("lis_cached_report_settings", JSON.stringify(rawLabSettings));
+          } catch { }
+        }
+      }
+
+      const res = reportsOutcome.status === "fulfilled" ? reportsOutcome.value : [];
       const repList = Array.isArray(res) ? res : (res?.data || []);
-      
+
       // Strictly show only today's samples on the Today Samples page and filter out admin portal entries for Collection Center
       const finalReports = repList
         .filter(isReportFromToday)
@@ -444,7 +503,7 @@ export default function TodaySamplesPage() {
       setReports(finalReports);
       try {
         localStorage.setItem("lis_cached_today_samples", JSON.stringify(finalReports));
-      } catch {}
+      } catch { }
     } catch (err) {
       console.error("Error loading today's samples:", err);
     } finally {
@@ -524,7 +583,7 @@ export default function TodaySamplesPage() {
           const m = typeof p.meta === "string" ? JSON.parse(p.meta) : (p.meta || {});
           const vb = typeof m.vial_barcodes === "string" ? JSON.parse(m.vial_barcodes) : (m.vial_barcodes || {});
           metaVials = Object.values(vb).join(" ").toLowerCase();
-        } catch {}
+        } catch { }
 
         const matchesSearch =
           pName.includes(query) ||
@@ -575,11 +634,11 @@ export default function TodaySamplesPage() {
     const p = rep.patient || {};
     let meta = p.meta || {};
     if (typeof meta === "string") {
-      try { meta = JSON.parse(meta); } catch {}
+      try { meta = JSON.parse(meta); } catch { }
     }
     let vb = meta.vial_barcodes || {};
     if (typeof vb === "string") {
-      try { vb = JSON.parse(vb); } catch {}
+      try { vb = JSON.parse(vb); } catch { }
     }
 
     const repStatus = String(rep.status || "").toUpperCase();
@@ -610,26 +669,178 @@ export default function TodaySamplesPage() {
     setTubeBarcodeInputs(barcodeMap);
   };
 
-  const handleAutoGenerateTubeBarcode = (tubeType: string) => {
-    const p = statusModalReport?.patient || {};
-    const pid = String(p.custom_id || p.customId || statusModalReport?.custom_id || "OPL").replace(/[^a-zA-Z0-9]/g, "");
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const generated = `${pid}-${tubeType}-${randomNum}`;
+  const resolveConfiguredBarcodeSeries = (): string => {
+    const directSeries =
+      reportSettings?.barcodeSeries ||
+      labInfo?.report_settings?.barcodeSeries ||
+      labInfo?.report_settings?.barcode_series ||
+      labInfo?.reportSettings?.barcodeSeries ||
+      labInfo?.reportSettings?.barcode_series;
+    if (directSeries && String(directSeries).trim()) {
+      return String(directSeries).trim();
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const cachedRaw = localStorage.getItem("lis_cached_report_settings");
+        if (cachedRaw) {
+          const parsed = normalizeReportSettings(JSON.parse(cachedRaw));
+          if (parsed.barcodeSeries) return parsed.barcodeSeries;
+        }
+      } catch { }
+    }
+    return "";
+  };
+
+  const collectKnownBarcodes = (extraInputs?: Record<string, string>): string[] => {
+    const known: string[] = [];
+    reports.forEach((r) => {
+      const p = r?.patient || {};
+      const single = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || r?.meta?.vial_barcode;
+      if (single) known.push(String(single));
+      let vb = p.meta?.vial_barcodes || r?.meta?.vial_barcodes;
+      if (typeof vb === "string") {
+        try { vb = JSON.parse(vb); } catch { }
+      }
+      if (vb && typeof vb === "object") {
+        Object.values(vb).forEach((val) => {
+          if (val) known.push(String(val));
+        });
+      }
+    });
+    const currentInputs = extraInputs || tubeBarcodeInputs;
+    Object.values(currentInputs).forEach((val) => {
+      if (val && String(val).trim()) known.push(String(val).trim());
+    });
+    return known;
+  };
+
+  const findDuplicateBarcodeMatch = (candidateCode: string, activeTubeKey: string): string | null => {
+    const clean = candidateCode.trim().toLowerCase();
+    if (!clean) return null;
+
+    for (const [otherKey, val] of Object.entries(tubeBarcodeInputs)) {
+      if (otherKey === activeTubeKey) continue;
+      if (String(val || "").trim().toLowerCase() === clean) {
+        return `Same barcode entered for ${otherKey} tube on this sample`;
+      }
+    }
+
+    for (const r of reports) {
+      if (statusModalReport?.id && r?.id === statusModalReport.id) continue;
+      const p = r?.patient || {};
+      const tokens: string[] = [];
+      const single = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || r?.meta?.vial_barcode;
+      if (single) {
+        String(single).split(",").forEach((t) => tokens.push(t.trim().toLowerCase()));
+      }
+      let vb = p.meta?.vial_barcodes || r?.meta?.vial_barcodes;
+      if (typeof vb === "string") {
+        try { vb = JSON.parse(vb); } catch { }
+      }
+      if (vb && typeof vb === "object") {
+        Object.values(vb).forEach((val) => {
+          if (val) tokens.push(String(val).trim().toLowerCase());
+        });
+      }
+      if (tokens.includes(clean)) {
+        const ownerLabel = p.name || r?.customId || "another patient sample";
+        return `Already used on ${ownerLabel} — verify pre-printed sticker before saving`;
+      }
+    }
+    return null;
+  };
+
+  const handleAutoGenerateTubeBarcode = async (tubeType: string) => {
+    const configuredSeries = resolveConfiguredBarcodeSeries();
+    const knownBarcodes = collectKnownBarcodes(tubeBarcodeInputs);
+    const { barcodes } = await requestAtomicSequentialBarcodes(1, configuredSeries, currentLabId, knownBarcodes);
+    const generated = barcodes[0] || generateUniqueSequentialBarcode(configuredSeries, currentLabId, knownBarcodes);
     setTubeBarcodeInputs((prev) => ({ ...prev, [tubeType]: generated }));
   };
 
-  const handleAutoFillAllBarcodes = () => {
-    const p = statusModalReport?.patient || {};
-    const pid = String(p.custom_id || p.customId || statusModalReport?.custom_id || "OPL").replace(/[^a-zA-Z0-9]/g, "");
+  const handleAutoFillAllBarcodes = async () => {
+    const configuredSeries = resolveConfiguredBarcodeSeries();
     const updated = { ...tubeBarcodeInputs };
-    activeTubeTypes.forEach((tubeKey) => {
-      if (!updated[tubeKey] || !updated[tubeKey].trim()) {
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
-        updated[tubeKey] = `${pid}-${tubeKey}-${randomNum}`;
-      }
+    const knownBarcodes = collectKnownBarcodes(updated);
+    const emptyTubes = activeTubeTypes.filter((tubeKey) => !updated[tubeKey] || !updated[tubeKey].trim());
+
+    if (emptyTubes.length === 0) {
+      toast.success("Already Filled", "All active vacutainer tubes already have barcodes assigned.");
+      return;
+    }
+
+    const { barcodes } = await requestAtomicSequentialBarcodes(
+      emptyTubes.length,
+      configuredSeries,
+      currentLabId,
+      knownBarcodes
+    );
+
+    emptyTubes.forEach((tubeKey, idx) => {
+      const nextCode = barcodes[idx] || generateUniqueSequentialBarcode(configuredSeries, currentLabId, knownBarcodes);
+      updated[tubeKey] = nextCode;
+      knownBarcodes.push(nextCode);
     });
     setTubeBarcodeInputs(updated);
-    toast.success("Barcodes Generated", "Auto-generated barcodes for all active vacutainer tubes.");
+    toast.success(
+      "Barcodes Generated",
+      configuredSeries
+        ? `Generated sequential barcodes using lab series (${configuredSeries}).`
+        : "Auto-generated barcodes for all active vacutainer tubes."
+    );
+  };
+
+  const buildPrintableLabel = (tubeKey: string, code: string): PrintableBarcodeLabel => {
+    const p = statusModalReport?.patient || {};
+    const tube = TUBE_CONFIG[tubeKey];
+    return {
+      code: code.trim(),
+      tubeType: tubeKey,
+      specimenType: tube?.specimenType || "Lab Specimen",
+      patientName: p.name || "Patient",
+      patientAge: p.age,
+      patientGender: p.gender,
+      patientId: p.custom_id || p.customId || statusModalReport?.custom_id || "",
+      labName: labInfo?.name || "OnePath Lab",
+    };
+  };
+
+  const handleThermalPresetChange = (val: ThermalLabelPresetId) => {
+    setThermalLabelPreset(val);
+    saveThermalLabelPreset(val);
+  };
+
+  const handlePrintSingleTubeBarcode = (tubeKey: string, code: string) => {
+    const clean = (code || "").trim();
+    if (!clean) {
+      toast.error("No Barcode", `Generate or scan a barcode for ${tubeKey} before printing.`);
+      return;
+    }
+    printThermalBarcodeLabels({
+      labels: [buildPrintableLabel(tubeKey, clean)],
+      thermalPreset: thermalLabelPreset,
+      sheetTitle: `${tubeKey}_${clean}_Sticker`,
+    });
+  };
+
+  const handlePrintAllTubeBarcodes = () => {
+    const labels: PrintableBarcodeLabel[] = [];
+    activeTubeTypes.forEach((tubeKey) => {
+      const code = (tubeBarcodeInputs[tubeKey] || "").trim();
+      if (code) {
+        labels.push(buildPrintableLabel(tubeKey, code));
+      }
+    });
+    if (labels.length === 0) {
+      toast.error("No Barcodes Ready", "Auto-fill or scan at least one tube barcode before printing.");
+      return;
+    }
+    const p = statusModalReport?.patient || {};
+    printThermalBarcodeLabels({
+      labels,
+      thermalPreset: thermalLabelPreset,
+      sheetTitle: `Barcodes_${p.custom_id || p.customId || "Patient"}`,
+    });
   };
 
   const handleRemoveTubeType = (tubeKey: string) => {
@@ -644,7 +855,7 @@ export default function TodaySamplesPage() {
   const handleSaveStatusAndBarcodes = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!statusModalReport?.patient?.id) return;
-    
+
     if (isReportApproved(statusModalReport)) {
       toast.error(
         "Status Update Locked",
@@ -687,7 +898,7 @@ export default function TodaySamplesPage() {
           body: JSON.stringify({
             status: modalStage,
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       toast.success(
@@ -754,11 +965,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("ALL")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "ALL"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "ALL"
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             All ({totalCount})
           </button>
@@ -766,11 +976,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("REGISTERED")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "REGISTERED"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "REGISTERED"
                 ? "bg-amber-500 text-white shadow-xs"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Registered ({registeredCount})
           </button>
@@ -778,11 +987,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("COLLECTED")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "COLLECTED"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "COLLECTED"
                 ? "bg-sky-500 text-white shadow-xs"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Collected ({collectedCount})
           </button>
@@ -790,11 +998,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("TRANSIT")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "TRANSIT"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "TRANSIT"
                 ? "bg-blue-600 text-white shadow-xs"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Central Hub ({transitCount})
           </button>
@@ -802,11 +1009,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("READY")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "READY"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "READY"
                 ? "bg-emerald-600 text-white shadow-xs"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Approved ({readyCount})
           </button>
@@ -814,11 +1020,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("PAID")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "PAID"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "PAID"
                 ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Paid ({paidCount})
           </button>
@@ -826,11 +1031,10 @@ export default function TodaySamplesPage() {
           <button
             type="button"
             onClick={() => setStageFilter("DUE")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              stageFilter === "DUE"
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${stageFilter === "DUE"
                 ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30"
                 : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-            }`}
+              }`}
           >
             Due ({dueCount})
           </button>
@@ -1259,11 +1463,10 @@ export default function TodaySamplesPage() {
                         key={pageNum}
                         type="button"
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`h-8 w-8 rounded-lg font-bold transition-all text-xs cursor-pointer ${
-                          safeCurrentPage === pageNum
+                        className={`h-8 w-8 rounded-lg font-bold transition-all text-xs cursor-pointer ${safeCurrentPage === pageNum
                             ? "gradient-primary text-primary-foreground shadow-xs ring-1 ring-primary/30"
                             : "border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
-                        }`}
+                          }`}
                       >
                         {pageNum}
                       </button>
@@ -1469,13 +1672,12 @@ export default function TodaySamplesPage() {
                         <div className="space-y-1.5">
                           <label className="text-[11px] font-bold text-foreground/80 flex items-center justify-between">
                             <span className="whitespace-nowrap">Stage Selector</span>
-                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                              modalStage === "COLLECTED"
+                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${modalStage === "COLLECTED"
                                 ? "bg-sky-500/10 text-sky-600 border-sky-500/30"
                                 : modalStage === "IN_TRANSIT"
                                   ? "bg-blue-500/10 text-blue-600 border-blue-500/30"
                                   : "bg-amber-500/10 text-amber-600 border-amber-500/30"
-                            }`}>
+                              }`}>
                               {modalStage}
                             </span>
                           </label>
@@ -1525,11 +1727,10 @@ export default function TodaySamplesPage() {
                           {/* Step 1: Registered */}
                           <div
                             onClick={() => setModalStage("REGISTERED")}
-                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${
-                              modalStage === "REGISTERED"
+                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${modalStage === "REGISTERED"
                                 ? "bg-amber-500/15 border-amber-500 shadow-2xs ring-1 ring-amber-500/40"
                                 : "bg-muted/30 border-border/70 hover:bg-muted/60"
-                            }`}
+                              }`}
                           >
                             <div className="flex items-center justify-center">
                               <span className={`w-2 h-2 rounded-full ${modalStage === "REGISTERED" ? "bg-amber-500" : "bg-muted-foreground"}`} />
@@ -1541,11 +1742,10 @@ export default function TodaySamplesPage() {
                           {/* Step 2: Collected */}
                           <div
                             onClick={() => setModalStage("COLLECTED")}
-                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${
-                              modalStage === "COLLECTED"
+                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${modalStage === "COLLECTED"
                                 ? "bg-sky-500/15 border-sky-500 shadow-2xs ring-1 ring-sky-500/40"
                                 : "bg-muted/30 border-border/70 hover:bg-muted/60"
-                            }`}
+                              }`}
                           >
                             <div className="flex items-center justify-center">
                               <span className={`w-2 h-2 rounded-full ${modalStage === "COLLECTED" ? "bg-sky-500" : "bg-muted-foreground"}`} />
@@ -1557,11 +1757,10 @@ export default function TodaySamplesPage() {
                           {/* Step 3: In Transit */}
                           <div
                             onClick={() => setModalStage("IN_TRANSIT")}
-                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${
-                              modalStage === "IN_TRANSIT"
+                            className={`p-2 sm:p-2.5 rounded-xl border cursor-pointer select-none transition-all flex flex-col justify-between gap-1 text-center ${modalStage === "IN_TRANSIT"
                                 ? "bg-blue-500/15 border-blue-500 shadow-2xs ring-1 ring-blue-500/40"
                                 : "bg-muted/30 border-border/70 hover:bg-muted/60"
-                            }`}
+                              }`}
                           >
                             <div className="flex items-center justify-center">
                               <span className={`w-2 h-2 rounded-full ${modalStage === "IN_TRANSIT" ? "bg-blue-500" : "bg-muted-foreground"}`} />
@@ -1613,7 +1812,7 @@ export default function TodaySamplesPage() {
                           </p>
                         </div>
 
-                        <div className="grid grid-cols-2 xs:flex items-center gap-2 shrink-0 w-full xs:w-auto">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full xs:w-auto justify-end">
                           {/* Add Vacutainer Select Dropdown */}
                           <Select
                             value=""
@@ -1623,7 +1822,7 @@ export default function TodaySamplesPage() {
                               }
                             }}
                           >
-                            <SelectTrigger className="w-full xs:w-auto h-9 px-3 rounded-xl bg-background border border-border text-xs font-bold text-foreground shadow-2xs hover:border-primary/50 cursor-pointer justify-center xs:justify-start whitespace-nowrap">
+                            <SelectTrigger className="w-auto h-9 px-3 rounded-xl bg-background border border-border text-xs font-bold text-foreground shadow-2xs hover:border-primary/50 cursor-pointer justify-center xs:justify-start whitespace-nowrap">
                               <div className="flex items-center gap-1.5">
                                 <Plus className="h-3.5 w-3.5 text-primary shrink-0" />
                                 <span className="whitespace-nowrap">Add Tube</span>
@@ -1656,11 +1855,39 @@ export default function TodaySamplesPage() {
                           <button
                             type="button"
                             onClick={handleAutoFillAllBarcodes}
-                            className="w-full xs:w-auto px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-                            title="Auto-fill barcodes for all empty vacutainer tubes"
+                            className="px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                            title="Auto-fill sequential barcodes using Admin Report Layout vial series"
                           >
                             <Sparkles className="h-3.5 w-3.5 shrink-0" />
                             <span className="whitespace-nowrap">Auto Fill All</span>
+                          </button>
+
+                          {/* Universal Thermal Label Size Selector + Print All */}
+                          <select
+                            aria-label="Thermal Label Size"
+                            value={thermalLabelPreset}
+                            onChange={(e) => handleThermalPresetChange(e.target.value as ThermalLabelPresetId)}
+                            className="h-9 px-2.5 rounded-xl bg-background border border-border text-[11px] font-semibold text-foreground cursor-pointer focus:border-primary outline-none"
+                            title="Select thermal barcode roll sticker size or A4 sheet"
+                          >
+                            {THERMAL_LABEL_PRESETS.map((preset) => (
+                              <option key={preset.id} value={preset.id}>
+                                {preset.label}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={handlePrintAllTubeBarcodes}
+                            disabled={Object.values(tubeBarcodeInputs).filter((v) => v && v.trim()).length === 0}
+                            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+                            title="Print adhesive barcode stickers on any thermal printer"
+                          >
+                            <Printer className="h-3.5 w-3.5 shrink-0" />
+                            <span className="whitespace-nowrap">
+                              Print Stickers ({Object.values(tubeBarcodeInputs).filter((v) => v && v.trim()).length})
+                            </span>
                           </button>
                         </div>
                       </div>
@@ -1682,6 +1909,7 @@ export default function TodaySamplesPage() {
                           };
 
                           const currentBarcodeVal = tubeBarcodeInputs[tubeKey] || "";
+                          const duplicateBarcodeWarning = findDuplicateBarcodeMatch(currentBarcodeVal, tubeKey);
 
                           return (
                             <div
@@ -1733,17 +1961,29 @@ export default function TodaySamplesPage() {
 
                               {/* Barcode Input & Auto Generate */}
                               <div className="space-y-1.5">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-2">
                                   <label className="text-[11px] font-bold text-foreground whitespace-nowrap">
                                     Barcode Number
                                   </label>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAutoGenerateTubeBarcode(tubeKey)}
-                                    className="text-[10px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
-                                  >
-                                    <Sparkles className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Auto Fill</span>
-                                  </button>
+                                  <div className="flex items-center gap-2.5 shrink-0">
+                                    {currentBarcodeVal.trim() && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handlePrintSingleTubeBarcode(tubeKey, currentBarcodeVal)}
+                                        className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+                                        title={`Print thermal sticker for ${tube.tubeType}`}
+                                      >
+                                        <Printer className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Print</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAutoGenerateTubeBarcode(tubeKey)}
+                                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+                                    >
+                                      <Sparkles className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Auto Fill</span>
+                                    </button>
+                                  </div>
                                 </div>
 
                                 <div className="relative">
@@ -1768,6 +2008,11 @@ export default function TodaySamplesPage() {
                                     </button>
                                   )}
                                 </div>
+                                {duplicateBarcodeWarning && (
+                                  <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2 py-1 leading-snug">
+                                    ⚠ {duplicateBarcodeWarning}
+                                  </p>
+                                )}
                               </div>
 
                               {/* Live SVG Barcode Preview */}
@@ -1792,9 +2037,8 @@ export default function TodaySamplesPage() {
                 <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-border/80 bg-muted/30 backdrop-blur-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 text-xs w-full sm:w-auto">
                     <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-card border border-border shadow-2xs whitespace-nowrap shrink-0 text-xs">
-                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        modalStage === "COLLECTED" ? "bg-sky-500 animate-pulse" : modalStage === "IN_TRANSIT" ? "bg-blue-500 animate-pulse" : "bg-amber-500 animate-pulse"
-                      }`} />
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${modalStage === "COLLECTED" ? "bg-sky-500 animate-pulse" : modalStage === "IN_TRANSIT" ? "bg-blue-500 animate-pulse" : "bg-amber-500 animate-pulse"
+                        }`} />
                       <span className="text-muted-foreground font-semibold whitespace-nowrap">Active Stage:</span>
                       <span className="font-bold text-foreground whitespace-nowrap">
                         {modalStage === "COLLECTED" ? "Sample Collected" : modalStage === "IN_TRANSIT" ? "Central Hub Transit" : "Registered"}
@@ -1820,11 +2064,10 @@ export default function TodaySamplesPage() {
                       type="submit"
                       size="sm"
                       disabled={savingStatusModal || isModalApproved}
-                      className={`h-11 xs:h-10 px-5 sm:px-6 rounded-xl font-bold text-xs gap-2 shadow-md ring-inset-top w-full xs:w-auto justify-center ${
-                        isModalApproved
+                      className={`h-11 xs:h-10 px-5 sm:px-6 rounded-xl font-bold text-xs gap-2 shadow-md ring-inset-top w-full xs:w-auto justify-center ${isModalApproved
                           ? "bg-muted text-muted-foreground border border-border cursor-not-allowed"
                           : "gradient-primary text-primary-foreground cursor-pointer hover:-translate-y-px active:scale-95 transition-all"
-                      }`}
+                        }`}
                     >
                       {savingStatusModal ? (
                         <Loader2 className="h-4 w-4 animate-spin shrink-0" />

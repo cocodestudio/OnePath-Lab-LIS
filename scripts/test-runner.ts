@@ -38,7 +38,8 @@ import {
   extractPatientAgeContext,
   resolveReportColumnOrder,
 } from "../src/lib/reference-range";
-import { normalizeReportSettings } from "../src/lib/report-settings";
+import { normalizeReportSettings, requestAtomicSequentialBarcodes } from "../src/lib/report-settings";
+import { generateBatchBarcodeRange } from "../src/lib/print-barcode";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -8724,13 +8725,155 @@ assert(
   );
 }
 
-console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
-console.log("===============================================================================");
+import {
+  generateUniqueSequentialBarcode,
+} from "../src/lib/report-settings";
+import {
+  THERMAL_LABEL_PRESETS,
+  resolveThermalLabelPreset,
+} from "../src/lib/print-barcode";
 
-if (failedTests === 0) {
-  console.log("🎉 ALL MEDICAL, BILLING, CATALOG, AND CLINICAL UNIT TESTS PASSED WITH 100% SUCCESS!");
-  process.exit(0);
-} else {
-  console.error("❌ UNIT TEST SUITE DETECTED FAILURES.");
-  process.exit(1);
+// ============================================================================
+// 108. Collection Center Today Samples: Custom Vial Series & Thermal Sticker Print
+// ============================================================================
+console.log("\n🧪 MODULE 108: Collection Center Today Samples Custom Vial Series & Thermal Sticker Print");
+
+const todaySamplesSrc108 = fs.readFileSync(
+  path.resolve(__dirname, "../src/app/dashboard/today-samples/page.tsx"),
+  "utf8"
+);
+const printBarcodeSrc108 = fs.readFileSync(
+  path.resolve(__dirname, "../src/lib/print-barcode.ts"),
+  "utf8"
+);
+
+// 108.1 Collision-free sequential custom vial ID generator respects Admin series & skips known used codes
+{
+  const labId = `cc_seq_test_${Date.now()}`;
+  const customSeries = "CCV-0010";
+  const existing = ["CCV-0010", "CCV-0011", "CCV-0012"];
+  const next1 = generateUniqueSequentialBarcode(customSeries, labId, existing);
+  const next2 = generateUniqueSequentialBarcode(customSeries, labId, [...existing, next1]);
+
+  assert(
+    next1 === "CCV-0013" && next2 === "CCV-0014",
+    "[CUSTOM VIAL SERIES NO CONFLICT] generateUniqueSequentialBarcode syncs against existing barcodes and increments sequentially without collision"
+  );
 }
+
+// 108.2 Today Samples loads /lab settings and uses generateUniqueSequentialBarcode (no old random pid-tube-rand)
+assert(
+  todaySamplesSrc108.includes('fetchFromLaravel("/lab"') &&
+  todaySamplesSrc108.includes("generateUniqueSequentialBarcode") &&
+  !todaySamplesSrc108.includes("${pid}-${tubeType}-${randomNum}") &&
+  !todaySamplesSrc108.includes("${pid}-${tubeKey}-${randomNum}"),
+  "[TODAY SAMPLES CUSTOM VIAL SERIES] today-samples/page.tsx fetches lab settings and generates sequential custom vial IDs instead of random codes"
+);
+
+// 108.3 Universal thermal printer sticker support in print-barcode.ts & today-samples modal
+const defaultPreset = resolveThermalLabelPreset("50x25");
+const compactPreset = resolveThermalLabelPreset("38x25");
+assert(
+  THERMAL_LABEL_PRESETS.length >= 6 &&
+  defaultPreset.widthMm === 50 && defaultPreset.heightMm === 25 && defaultPreset.mode === "thermal" &&
+  compactPreset.widthMm === 38 && compactPreset.heightMm === 25 &&
+  printBarcodeSrc108.includes("size: ${preset.widthMm}mm ${preset.heightMm}mm;") &&
+  printBarcodeSrc108.includes("printThermalBarcodeLabels") &&
+  todaySamplesSrc108.includes("handlePrintSingleTubeBarcode") &&
+  todaySamplesSrc108.includes("handlePrintAllTubeBarcodes") &&
+  todaySamplesSrc108.includes("Thermal Label Size"),
+  "[UNIVERSAL THERMAL BARCODE PRINT] Supports 50x25, 38x25, 50x30, 40x30, 50x38 thermal rolls + A4 fallback with exact @page sticker sizing in Today Samples"
+);
+
+console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Roll + Atomic Server Sequence + Duplicate Scan Guard)");
+
+// 109.1 Batch pre-printed range generator produces exact zero-padded range & enforces prefix/limit guards
+{
+  const okRange = generateBatchBarcodeRange("OPL-0098", "OPL-0102", 500);
+  assert(
+    !okRange.error &&
+    okRange.barcodes.length === 5 &&
+    okRange.barcodes[0] === "OPL-0098" &&
+    okRange.barcodes[4] === "OPL-0102",
+    "[BATCH BARCODE RANGE] generateBatchBarcodeRange expands OPL-0098 -> OPL-0102 accurately preserving prefix and padding"
+  );
+
+  const mismatchRange = generateBatchBarcodeRange("OPL-0001", "LAB-0010", 500);
+  assert(
+    Boolean(mismatchRange.error) && mismatchRange.barcodes.length === 0,
+    "[BATCH BARCODE PREFIX GUARD] Rejects mismatched prefixes between From and To barcodes"
+  );
+
+  const overLimitRange = generateBatchBarcodeRange("0000001", "0000600", 500);
+  assert(
+    Boolean(overLimitRange.error) && overLimitRange.barcodes.length === 0,
+    "[BATCH BARCODE LIMIT GUARD] Rejects batch sticker requests exceeding 500 stickers per thermal roll job"
+  );
+}
+
+// 109.2 Offline/Node fallback of atomic sequential barcode requester remains conflict-free
+(async () => {
+  // Check Settings pre-printed roll UI + server reset wiring
+  const settingsSrc109 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"),
+    "utf8"
+  );
+  const registerSrc109 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    settingsSrc109.includes("Pre-Printed Batch Barcode Roll") &&
+    settingsSrc109.includes("generateBatchBarcodeRange") &&
+    settingsSrc109.includes("isBatchRoll: true") &&
+    settingsSrc109.includes("reset_barcode_counter: true") &&
+    settingsSrc109.includes("/lab/next-vial-barcodes"),
+    "[HYBRID SETTINGS ROLL & SYNC] Settings page supports From->To thermal roll printing, server counter advance, and cross-center counter reset"
+  );
+
+  assert(
+    todaySamplesSrc108.includes("requestAtomicSequentialBarcodes") &&
+    todaySamplesSrc108.includes("findDuplicateBarcodeMatch") &&
+    registerSrc109.includes("requestAtomicSequentialBarcodes") &&
+    printBarcodeSrc108.includes("PRE-PRINTED LABEL"),
+    "[HYBRID ATOMIC SEQ & DUP GUARD] Today Samples and Add Patient use atomic server reservation and Today Samples warns on duplicate pre-printed scans"
+  );
+
+  const fallbackRes = await requestAtomicSequentialBarcodes(
+    2,
+    "HYB-0010",
+    "hybrid_test_lab",
+    ["HYB-0010", "HYB-0011"]
+  );
+  assert(
+    fallbackRes.barcodes.length === 2 &&
+    fallbackRes.barcodes[0] === "HYB-0012" &&
+    fallbackRes.barcodes[1] === "HYB-0013" &&
+    fallbackRes.source === "local",
+    "[HYBRID LOCAL FALLBACK] requestAtomicSequentialBarcodes skips known IDs and increments sequentially without server errors when local/offline"
+  );
+
+  // 109.3 Numeric series (e.g. 0000001) must never jump to legacy 11-digit/random barcodes
+  const legacyLabRes = await requestAtomicSequentialBarcodes(
+    2,
+    "0000001",
+    `legacy_clean_${Date.now()}`,
+    ["0000001", "0000002", "88653202525", "5151115"]
+  );
+  assert(
+    legacyLabRes.barcodes[0] === "0000003" && legacyLabRes.barcodes[1] === "0000004",
+    "[LEGACY BARCODE IMMUNITY] Numeric series 0000001 continues 0000003, 0000004 without jumping to legacy 88653202525 or 5151115"
+  );
+
+  console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
+  console.log("===============================================================================");
+
+  if (failedTests === 0) {
+    console.log("🎉 ALL MEDICAL, BILLING, CATALOG, AND CLINICAL UNIT TESTS PASSED WITH 100% SUCCESS!");
+    process.exit(0);
+  } else {
+    console.error("❌ UNIT TEST SUITE DETECTED FAILURES.");
+    process.exit(1);
+  }
+})();

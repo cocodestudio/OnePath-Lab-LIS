@@ -31,6 +31,7 @@ import {
   defaultReportLayoutSettings,
   normalizeReportSettings,
   getNextSequentialBarcode,
+  requestAtomicSequentialBarcodes,
 } from "@/lib/report-settings";
 import { getStoredPackages, type LabPackage, saveReportPackage, resolvePackageTestIds } from "@/lib/packages";
 const InvoiceSheet = dynamic(() => import("@/components/invoice-sheet").then(m => m.InvoiceSheet), { ssr: false });
@@ -1431,7 +1432,7 @@ function RegisterPatientPage() {
       const [testsResult, docsResult, labResult, ccResult, outsourceResult, rateListResult] = await Promise.allSettled([
         fetchFromLaravel("/tests?compact=1", { skipCache: true }),
         fetchFromLaravel("/doctors?filter=all&include_inactive=1"),
-        fetchFromLaravel("/lab"),
+        fetchFromLaravel("/lab", { skipCache: true }),
         fetchFromLaravel("/collection-centers"),
         fetchFromLaravel("/outsource/partner-labs"),
         fetchFromLaravel("/rate-lists/my-rate-list"),
@@ -4991,12 +4992,24 @@ function RegisterPatientPage() {
                       {specimenTubes.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            const configuredSeries = reportSettings?.barcodeSeries || labInfo?.report_settings?.barcodeSeries || labInfo?.reportSettings?.barcodeSeries;
+                          onClick={async () => {
+                            const configuredSeries =
+                              reportSettings?.barcodeSeries ||
+                              labInfo?.report_settings?.barcodeSeries ||
+                              labInfo?.report_settings?.barcode_series ||
+                              labInfo?.reportSettings?.barcodeSeries ||
+                              labInfo?.reportSettings?.barcode_series;
                             const currentLabId = labInfo?.id || "default";
+                            const existingInModal = Object.values(vialBarcodes).filter(Boolean);
+                            const { barcodes } = await requestAtomicSequentialBarcodes(
+                              specimenTubes.length,
+                              configuredSeries,
+                              currentLabId,
+                              existingInModal
+                            );
                             const updated: Record<string, string> = {};
-                            specimenTubes.forEach((t) => {
-                              updated[t.tubeType] = getNextSequentialBarcode(configuredSeries, currentLabId);
+                            specimenTubes.forEach((t, idx) => {
+                              updated[t.tubeType] = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
                             });
                             setVialBarcodes((prev) => ({ ...prev, ...updated }));
                           }}
@@ -5124,10 +5137,22 @@ function RegisterPatientPage() {
                               <button
                                 type="button"
                                 title="Auto-generate vial barcode from configured series"
-                                onClick={() => {
-                                  const configuredSeries = reportSettings?.barcodeSeries || labInfo?.report_settings?.barcodeSeries || labInfo?.reportSettings?.barcodeSeries;
+                                onClick={async () => {
+                                  const configuredSeries =
+                              reportSettings?.barcodeSeries ||
+                              labInfo?.report_settings?.barcodeSeries ||
+                              labInfo?.report_settings?.barcode_series ||
+                              labInfo?.reportSettings?.barcodeSeries ||
+                              labInfo?.reportSettings?.barcode_series;
                                   const currentLabId = labInfo?.id || "default";
-                                  const autoCode = getNextSequentialBarcode(configuredSeries, currentLabId);
+                                  const existingInModal = Object.values(vialBarcodes).filter(Boolean);
+                                  const { barcodes } = await requestAtomicSequentialBarcodes(
+                                    1,
+                                    configuredSeries,
+                                    currentLabId,
+                                    existingInModal
+                                  );
+                                  const autoCode = barcodes[0] || getNextSequentialBarcode(configuredSeries, currentLabId);
                                   setVialBarcodes(prev => ({ ...prev, [tube.tubeType]: autoCode }));
                                 }}
                                 className="px-2.5 py-2 text-[11px] font-bold rounded-lg border border-border bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all shrink-0 flex items-center gap-1 cursor-pointer"

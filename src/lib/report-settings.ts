@@ -884,7 +884,12 @@ export function getNextSequentialBarcode(barcodeSeries?: string | null, labId?: 
       const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.series === trimmed && typeof parsed.lastNum === "number" && parsed.lastNum >= initialNum) {
+        const isPoisonedLong =
+          prefix === "" &&
+          digitsStr.startsWith("0") &&
+          typeof parsed.lastNum === "number" &&
+          String(parsed.lastNum).length > padLength;
+        if (!isPoisonedLong && parsed.series === trimmed && typeof parsed.lastNum === "number" && parsed.lastNum >= initialNum) {
           currentNum = parsed.lastNum + 1;
         } else {
           currentNum = initialNum;
@@ -935,7 +940,12 @@ export function peekNextBarcode(barcodeSeries?: string | null, labId?: string | 
       const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.series === trimmed && typeof parsed.lastNum === "number" && parsed.lastNum >= initialNum) {
+        const isPoisonedLong =
+          prefix === "" &&
+          digitsStr.startsWith("0") &&
+          typeof parsed.lastNum === "number" &&
+          String(parsed.lastNum).length > padLength;
+        if (!isPoisonedLong && parsed.series === trimmed && typeof parsed.lastNum === "number" && parsed.lastNum >= initialNum) {
           currentNum = parsed.lastNum + 1;
         }
       }
@@ -952,7 +962,8 @@ export function peekNextBarcode(barcodeSeries?: string | null, labId?: string | 
 export function syncBarcodeSequence(
   highestExistingBarcode?: string | null,
   barcodeSeries?: string | null,
-  labId?: string | number | null
+  labId?: string | number | null,
+  forceSync: boolean = false
 ): void {
   const trimmed = (barcodeSeries || "").trim();
   const rawBarcode = (highestExistingBarcode || "").trim();
@@ -970,6 +981,11 @@ export function syncBarcodeSequence(
   const targetMatch = rawBarcode.match(new RegExp(`^${escapedPrefix}(\\d+)$`));
   if (!targetMatch) return;
 
+  // Reject unpadded / out-of-range legacy codes (e.g. 11-digit phone/random IDs) when zero-padded series is active
+  if (prefix === "" && digitsStr.startsWith("0") && targetMatch[1].length > digitsStr.length) {
+    return;
+  }
+
   const targetNum = parseInt(targetMatch[1], 10);
   if (isNaN(targetNum) || targetNum < initialNum) return;
 
@@ -980,11 +996,16 @@ export function syncBarcodeSequence(
       let currentLastNum = initialNum - 1;
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.series === trimmed && typeof parsed.lastNum === "number") {
+        const isPoisonedLong =
+          prefix === "" &&
+          digitsStr.startsWith("0") &&
+          typeof parsed.lastNum === "number" &&
+          String(parsed.lastNum).length > digitsStr.length;
+        if (!isPoisonedLong && parsed.series === trimmed && typeof parsed.lastNum === "number") {
           currentLastNum = parsed.lastNum;
         }
       }
-      if (targetNum > currentLastNum) {
+      if (forceSync || targetNum > currentLastNum) {
         localStorage.setItem(storageKey, JSON.stringify({ series: trimmed, lastNum: targetNum }));
         try {
           if ("BroadcastChannel" in window) {
@@ -1015,4 +1036,117 @@ export function resetBarcodeSequence(barcodeSeries?: string | null, labId?: stri
       } catch {}
     }
   } catch {}
+}
+
+/**
+ * Generates the next unused sequential specimen/vial barcode for the configured
+ * lab series while preventing collisions with any known existing barcodes across
+ * samples or other vacutainer tubes in the same session.
+ */
+export function generateUniqueSequentialBarcode(
+  barcodeSeries?: string | null,
+  labId?: string | number | null,
+  existingBarcodes: Array<string | null | undefined> = []
+): string {
+  const trimmed = (barcodeSeries || "").trim();
+  const usedSet = new Set<string>();
+
+  for (const raw of existingBarcodes) {
+    const clean = String(raw || "").trim();
+    if (!clean) continue;
+    clean.split(",").forEach((part) => {
+      const token = part.trim();
+      if (token) {
+        // Record exact used codes to prevent collisions without letting legacy/random barcodes hijack the cursor
+        usedSet.add(token);
+      }
+    });
+  }
+
+  const maxAttempts = trimmed ? Math.max(500, usedSet.size + 50) : 50;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const candidate = getNextSequentialBarcode(trimmed, labId);
+    if (!usedSet.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  // Defensive fallback if an extreme collision streak occurs
+  return getNextSequentialBarcode(trimmed, labId);
+}
+
+/**
+ * Reserves one or more sequential vial barcodes atomically via the Backend lab sequence
+ * lock (`POST /api/lis/lab/next-vial-barcodes`) so multiple workstations and Collection
+ * Centers never generate conflicting codes. Automatically falls back to local sequential
+ * generation if offline or running in an isolated environment.
+ */
+export async function requestAtomicSequentialBarcodes(
+  count = 1,
+  barcodeSeries?: string | null,
+  labId?: string | number | null,
+  existingBarcodes: Array<string | null | undefined> = []
+): Promise<{ barcodes: string[]; series: string; source: "server" | "local" }> {
+  const safeCount = Math.max(1, Math.min(500, Math.floor(count || 1)));
+  const trimmedSeries = (barcodeSeries || "").trim();
+  const cleanExisting = existingBarcodes
+    .map((b) => String(b || "").trim())
+    .filter(Boolean)
+    .slice(0, 200);
+
+  let effectiveFallbackSeries = trimmedSeries;
+
+  try {
+    if (typeof window !== "undefined") {
+      const { fetchFromLaravel } = await import("./api-client");
+
+      // If caller doesn't have the series in local state/cache yet, refresh /lab first
+      if (!effectiveFallbackSeries) {
+        try {
+          const freshLab = await fetchFromLaravel("/lab", { skipCache: true, timeoutMs: 5000 });
+          const rawRs = freshLab?.report_settings || freshLab?.reportSettings || {};
+          const serverSeries = String(rawRs.barcodeSeries ?? rawRs.barcode_series ?? "").trim();
+          if (serverSeries) {
+            effectiveFallbackSeries = serverSeries;
+            try {
+              localStorage.setItem("lis_cached_report_settings", JSON.stringify(rawRs));
+            } catch {}
+          }
+        } catch {
+          // Ignore /lab refresh error; /lab/next-vial-barcodes below also reads DB directly
+        }
+      }
+
+      const res = await fetchFromLaravel("/lab/next-vial-barcodes", {
+        method: "POST",
+        body: JSON.stringify({
+          count: safeCount,
+          series: effectiveFallbackSeries || undefined,
+          existing: cleanExisting,
+        }),
+        skipCache: true,
+        timeoutMs: 8000,
+      });
+
+      if (res && Array.isArray(res.barcodes) && res.barcodes.length >= safeCount) {
+        const effectiveSeries = String(res.series ?? effectiveFallbackSeries).trim();
+        const issued = res.barcodes.slice(0, safeCount).map((c: any) => String(c).trim());
+        if (effectiveSeries && issued.length > 0) {
+          syncBarcodeSequence(issued[issued.length - 1], effectiveSeries, labId, true);
+        }
+        return { barcodes: issued, series: effectiveSeries, source: "server" };
+      }
+    }
+  } catch {
+    // Graceful offline / test fallback below
+  }
+
+  const localBarcodes: string[] = [];
+  const workingExisting = [...cleanExisting];
+  for (let i = 0; i < safeCount; i++) {
+    const code = generateUniqueSequentialBarcode(effectiveFallbackSeries, labId, workingExisting);
+    localBarcodes.push(code);
+    workingExisting.push(code);
+  }
+  return { barcodes: localBarcodes, series: effectiveFallbackSeries, source: "local" };
 }
