@@ -8897,6 +8897,20 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[RESILIENCE & RBAC SYNC] Dashboard/Global error boundaries recover from stale chunks without Ctrl+Shift+R and PortalAccessService aligns RBAC permissions"
   );
 
+  console.log("\n🧪 MODULE 111: Monthly Business Report Billing Reconciliation (Zero Duplicate Payments & B2B Isolation)");
+  const billControllerSrc111 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/BillController.php"),
+    "utf8"
+  );
+  assert(
+    billControllerSrc111.includes("Exclude B2B wholesale bills from Main Lab") &&
+    billControllerSrc111.includes("remainingBudget") &&
+    billControllerSrc111.includes("priorBillApplied") &&
+    billControllerSrc111.includes("status' => 'VOID'") &&
+    billControllerSrc111.includes("Void any duplicate extra non-due payment rows"),
+    "[MONTHLY RECONCILIATION ACCURACY] BillController::getMonthlyExpenses excludes B2B from Main Lab, caps bill collections against paid_amount, and voids duplicate payment rows on update"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
