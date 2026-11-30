@@ -41,6 +41,17 @@ import {
 import { normalizeReportSettings, requestAtomicSequentialBarcodes } from "../src/lib/report-settings";
 import { generateBatchBarcodeRange } from "../src/lib/print-barcode";
 import { isChunkLoadError } from "../src/lib/chunk-recovery";
+import {
+  ADMIN_MODULE_DEFINITIONS,
+  ALL_ADMIN_MODULE_KEYS,
+  DEFAULT_LAB_TECHNICIAN_MODULES,
+  RBAC_SCOPED_MARKER,
+  getFirstAllowedAdminPath,
+  getRequiredModuleForPath,
+  hasModuleAccess,
+  isPathAllowedForUser,
+  isScopedStaffUser,
+} from "../src/lib/rbac-modules";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -8909,6 +8920,89 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     billControllerSrc111.includes("status' => 'VOID'") &&
     billControllerSrc111.includes("Void any duplicate extra non-due payment rows"),
     "[MONTHLY RECONCILIATION ACCURACY] BillController::getMonthlyExpenses excludes B2B from Main Lab, caps bill collections against paid_amount, and voids duplicate payment rows on update"
+  );
+
+  console.log("\n🧪 MODULE 112: Granular Admin Module RBAC for Scoped Lab Technicians (Zero UI Bypass)");
+
+  const scopedTechUser = {
+    role: "STAFF",
+    permissions: [
+      RBAC_SCOPED_MARKER,
+      "mod_overview",
+      "mod_patients",
+      "mod_today_samples",
+      "mod_reports",
+      "mod_tests",
+      "can_enter_results",
+      "can_print_reports",
+    ],
+  };
+  const emptyScopedStaff = { role: "STAFF", permissions: [RBAC_SCOPED_MARKER] };
+  const legacyStaff = { role: "STAFF", permissions: null };
+  const ownerAdmin = { role: "ADMIN", permissions: [] };
+
+  // 112.1 Scoped staff detection & granular module check
+  assert(
+    isScopedStaffUser(scopedTechUser) &&
+    isScopedStaffUser(emptyScopedStaff) &&
+    !isScopedStaffUser(legacyStaff) &&
+    !isScopedStaffUser(ownerAdmin) &&
+    hasModuleAccess(scopedTechUser, "mod_reports") &&
+    hasModuleAccess(scopedTechUser, "mod_today_samples") &&
+    !hasModuleAccess(scopedTechUser, "mod_monthly_business") &&
+    !hasModuleAccess(scopedTechUser, "mod_settings") &&
+    hasModuleAccess(ownerAdmin, "mod_settings") &&
+    hasModuleAccess(legacyStaff, "mod_monthly_business") &&
+    !hasPermission(scopedTechUser, "can_approve_reports") &&
+    hasPermission(scopedTechUser, "can_enter_results"),
+    "[RBAC STAFF MODULES] Scoped Lab Staff strictly sees ticked modules & actions while ADMIN and legacy STAFF remain unrestricted"
+  );
+
+  // 112.2 Direct URL route guard mapping blocks direct navigation bypasses
+  assert(
+    getRequiredModuleForPath("/dashboard/billing/monthly-expenses") === "mod_monthly_business" &&
+    getRequiredModuleForPath("/dashboard/billing/dues") === "mod_dues" &&
+    getRequiredModuleForPath("/dashboard/billing") === "mod_billing" &&
+    getRequiredModuleForPath("/dashboard/patients/register") === "mod_add_patient" &&
+    getRequiredModuleForPath("/dashboard/settings") === "mod_settings" &&
+    getRequiredModuleForPath("/dashboard/reports/rpt-1/smart-report") === "mod_smart_report" &&
+    getRequiredModuleForPath("/dashboard/account/profile") === null &&
+    isPathAllowedForUser(scopedTechUser, "/dashboard/reports") &&
+    isPathAllowedForUser(scopedTechUser, "/dashboard/today-samples") &&
+    !isPathAllowedForUser(scopedTechUser, "/dashboard/billing/monthly-expenses") &&
+    !isPathAllowedForUser(scopedTechUser, "/dashboard/settings") &&
+    !isPathAllowedForUser(scopedTechUser, "/dashboard/patients/register") &&
+    isPathAllowedForUser(scopedTechUser, "/dashboard/account/profile") &&
+    getFirstAllowedAdminPath({ role: "STAFF", permissions: [RBAC_SCOPED_MARKER, "mod_reports"] }) === "/dashboard/reports" &&
+    ADMIN_MODULE_DEFINITIONS.length === ALL_ADMIN_MODULE_KEYS.length &&
+    DEFAULT_LAB_TECHNICIAN_MODULES.includes("mod_reports"),
+    "[DIRECT URL GUARD] Direct dashboard URL paths enforce exact ticked module permissions with zero UI bypass"
+  );
+
+  // 112.3 Verify UI checklist, Sidebar, Route Guard, Layout, and Backend EnforceStaffModuleAccess integration
+  const rbacTabSrc112 = fs.readFileSync(path.resolve(__dirname, "../src/components/collection-centers-tab.tsx"), "utf8");
+  const staffSelectorSrc112 = fs.readFileSync(path.resolve(__dirname, "../src/components/staff-module-selector.tsx"), "utf8");
+  const sidebarSrc112 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf8");
+  const layoutSrc112 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/layout.tsx"), "utf8");
+  const routeGuardSrc112 = fs.readFileSync(path.resolve(__dirname, "../src/components/module-access-guard.tsx"), "utf8");
+  const backendMwSrc112 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Middleware/EnforceStaffModuleAccess.php"),
+    "utf8"
+  );
+  const backendRoutesSrc112 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/routes/api.php"),
+    "utf8"
+  );
+
+  assert(
+    rbacTabSrc112.includes("StaffModuleSelector") &&
+    staffSelectorSrc112.includes("ADMIN_MODULE_DEFINITIONS") &&
+    sidebarSrc112.includes("filterAdminNavForStaff") &&
+    layoutSrc112.includes("ModuleAccessGuard") &&
+    routeGuardSrc112.includes("isPathAllowedForUser") &&
+    backendMwSrc112.includes("EnforceStaffModuleAccess") &&
+    backendRoutesSrc112.includes("EnforceStaffModuleAccess::class"),
+    "[FULL-STACK RBAC ENFORCEMENT] Admin Module checklist, Sidebar filter, Route Guard, and Backend EnforceStaffModuleAccess middleware are wired end-to-end"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

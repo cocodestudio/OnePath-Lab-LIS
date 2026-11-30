@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
+import {
+  hasModuleAccess,
+  isScopedStaffUser,
+  getRequiredModuleForPath,
+} from "@/lib/rbac-modules";
 
 interface NavChild {
   name: string;
@@ -336,7 +341,9 @@ export default function Sidebar() {
   const isCollectionCenter = role === "COLLECTION_CENTER" || role === "COLLECTION_CENTRE";
   const isReceptionist = role === "RECEPTIONIST";
   const isAdmin = !role || role === "ADMIN" || role === "PATHOLOGIST" || role === "SUPER_ADMIN" || role === "LAB_ADMIN";
-  const isRoleResolved = isMounted || isB2B || isCollectionCenter || isReceptionist || isAdmin;
+  const isScopedStaff = isScopedStaffUser(user);
+  const canAddPatient = !isScopedStaff || hasModuleAccess(user, "mod_add_patient");
+  const isRoleResolved = isMounted || isB2B || isCollectionCenter || isReceptionist || isAdmin || role === "STAFF";
   const effectiveLocked = isLocked && isAdmin;
 
   const isRecentTouch = () => {
@@ -439,13 +446,45 @@ export default function Sidebar() {
     return pathname.startsWith(href + "/");
   };
 
+  const filterAdminNavForStaff = (items: NavItem[]): NavItem[] => {
+    const filtered: NavItem[] = [];
+    for (const item of items) {
+      if (item.children && item.children.length > 0) {
+        const allowedChildren = item.children.filter((child) => {
+          const reqMod = getRequiredModuleForPath(child.href);
+          return !reqMod || hasModuleAccess(user, reqMod);
+        });
+        if (allowedChildren.length > 0) {
+          filtered.push({ ...item, children: allowedChildren });
+        }
+      } else if (item.href) {
+        const reqMod = getRequiredModuleForPath(item.href);
+        if (!reqMod || hasModuleAccess(user, reqMod)) {
+          filtered.push(item);
+        }
+      }
+
+      // Inject dedicated Today Samples & Barcoding shortcut right after Patients when allowed for scoped Lab Staff
+      if (item.name === "Patients" && hasModuleAccess(user, "mod_today_samples")) {
+        filtered.push({
+          name: "Today Samples",
+          href: "/dashboard/today-samples",
+          icon: Activity,
+        });
+      }
+    }
+    return filtered;
+  };
+
   const visibleNav = isB2B
     ? b2bNav
     : isCollectionCenter
       ? collectionNav
       : isReceptionist
         ? receptionistNav
-        : navigation;
+        : isScopedStaff
+          ? filterAdminNavForStaff(navigation)
+          : navigation;
 
   useEffect(() => {
     const activeParent = visibleNav.find(
@@ -521,7 +560,7 @@ export default function Sidebar() {
             >
               <Lock className="h-4 w-4" />
             </Link>
-          ) : (
+          ) : canAddPatient ? (
             <Link
               href="/dashboard/patients/register"
               onClick={() => {
@@ -535,9 +574,9 @@ export default function Sidebar() {
             >
               <Plus className="h-5 w-5" />
             </Link>
-          )}
+          ) : null}
         </div>
-      ) : (
+      ) : canAddPatient || effectiveLocked ? (
         <div className="px-3.5 pt-4 pb-2">
           {effectiveLocked ? (
             <Link
@@ -570,6 +609,8 @@ export default function Sidebar() {
             </Link>
           )}
         </div>
+      ) : (
+        <div className="pt-2" />
       )}
 
       {/* Subscription Locked Alert Banner in Sidebar */}

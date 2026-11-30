@@ -12,6 +12,12 @@ import {
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import {
+  DEFAULT_LAB_TECHNICIAN_MODULES,
+  RBAC_SCOPED_MARKER,
+  isScopedStaffUser,
+} from "@/lib/rbac-modules";
+import { StaffModuleSelector } from "@/components/staff-module-selector";
+import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -95,7 +101,7 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
   },
 ];
 
-export const ROLE_DEFAULT_PERMISSIONS: Record<string, PermissionKey[]> = {
+export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   RECEPTIONIST: [
     "can_register_patients",
     "can_edit_demographics",
@@ -112,20 +118,29 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, PermissionKey[]> = {
     "can_manage_billing",
     "can_print_reports",
   ],
+  STAFF: DEFAULT_LAB_TECHNICIAN_MODULES,
 };
 
 /**
  * Defensive RBAC permission check for UI elements and workflow actions.
  * Admins always possess all permissions.
- * Falls back to role default permissions if permissions array is omitted.
+ * Scoped STAFF accounts are checked against their explicit permissions array.
+ * Legacy unscoped STAFF accounts fall back to true for backwards compatibility.
  */
 export function hasPermission(
   user: any,
-  permission: PermissionKey
+  permission: PermissionKey | string
 ): boolean {
   if (!user) return false;
   const role = (user.role || "").toUpperCase();
-  if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
+  if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "LAB_ADMIN" || role === "OWNER" || role === "PATHOLOGIST") {
+    return true;
+  }
+
+  if (role === "STAFF") {
+    if (!isScopedStaffUser(user)) return true;
+    return Array.isArray(user.permissions) && user.permissions.includes(permission);
+  }
 
   if (Array.isArray(user.permissions)) {
     return user.permissions.includes(permission);
@@ -146,7 +161,13 @@ export function generateTerminalLoginId(staffName: string, staffRole: string): s
     .replace(/^\.+|\.+$/g, "")
     .slice(0, 18);
   const roleTag =
-    staffRole === "B2B" ? "partner" : staffRole === "COLLECTION_CENTER" ? "cc" : "desk";
+    staffRole === "B2B"
+      ? "partner"
+      : staffRole === "COLLECTION_CENTER"
+      ? "cc"
+      : staffRole === "STAFF"
+      ? "tech"
+      : "desk";
   const suffix = Math.floor(1000 + Math.random() * 9000);
   const prefix = slug ? `${slug}.${roleTag}.${suffix}` : `${roleTag}.staff.${suffix}`;
   return `${prefix}@onepath.local`;
@@ -158,7 +179,7 @@ interface CollectionCenter {
   email: string;
   phone?: string;
   status: "active" | "suspended";
-  role?: "COLLECTION_CENTER" | "B2B" | "RECEPTIONIST" | string;
+  role?: "COLLECTION_CENTER" | "B2B" | "RECEPTIONIST" | "STAFF" | string;
   permissions?: PermissionKey[] | string[];
   rate_tier?: "HIGH" | "MEDIUM" | "LOW" | string;
   rateTier?: "HIGH" | "MEDIUM" | "LOW" | string;
@@ -197,8 +218,8 @@ export function CollectionCentersTab() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | number | null>(null);
 
-  // Filter: ALL | RECEPTIONIST | COLLECTION_CENTER | B2B
-  const [roleFilter, setRoleFilter] = useState<"ALL" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("ALL");
+  // Filter: ALL | STAFF | RECEPTIONIST | COLLECTION_CENTER | B2B
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("ALL");
 
   // Add Form State
   const [name, setName] = useState("");
@@ -206,8 +227,8 @@ export function CollectionCentersTab() {
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<"active" | "suspended">("active");
-  const [role, setRole] = useState<"RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
-  const [permissions, setPermissions] = useState<PermissionKey[]>(ROLE_DEFAULT_PERMISSIONS.RECEPTIONIST);
+  const [role, setRole] = useState<"STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
+  const [permissions, setPermissions] = useState<string[]>(ROLE_DEFAULT_PERMISSIONS.RECEPTIONIST);
   const [rateTier, setRateTier] = useState<string>("HIGH");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -232,8 +253,8 @@ export function CollectionCentersTab() {
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editStatus, setEditStatus] = useState<"active" | "suspended">("active");
-  const [editRole, setEditRole] = useState<"RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
-  const [editPermissions, setEditPermissions] = useState<PermissionKey[]>([]);
+  const [editRole, setEditRole] = useState<"STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
+  const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [editRateTier, setEditRateTier] = useState<string>("HIGH");
   const [editPassword, setEditPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
@@ -288,14 +309,14 @@ export function CollectionCentersTab() {
     loadCenters();
   };
 
-  const handleRoleChange = (newRole: "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B") => {
+  const handleRoleChange = (newRole: "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B") => {
     setRole(newRole);
-    setPermissions(ROLE_DEFAULT_PERMISSIONS[newRole] || []);
+    setPermissions([...(ROLE_DEFAULT_PERMISSIONS[newRole] || [])]);
   };
 
-  const handleEditRoleChange = (newRole: "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B") => {
+  const handleEditRoleChange = (newRole: "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B") => {
     setEditRole(newRole);
-    setEditPermissions(ROLE_DEFAULT_PERMISSIONS[newRole] || []);
+    setEditPermissions([...(ROLE_DEFAULT_PERMISSIONS[newRole] || [])]);
   };
 
   const togglePermission = (key: PermissionKey, isEdit = false) => {
@@ -378,6 +399,11 @@ export function CollectionCentersTab() {
         selectedRateListId = null;
       }
 
+      const finalPermissions =
+        role === "STAFF"
+          ? Array.from(new Set([RBAC_SCOPED_MARKER, ...(permissions || [])]))
+          : permissions;
+
       const payload: Record<string, any> = {
         name: name.trim(),
         email: email.trim().toLowerCase(),
@@ -385,7 +411,7 @@ export function CollectionCentersTab() {
         phone: phone.trim(),
         status,
         role,
-        permissions,
+        permissions: finalPermissions,
         rate_tier: selectedRateTier,
         rate_list_id: selectedRateListId,
       };
@@ -399,7 +425,13 @@ export function CollectionCentersTab() {
       });
 
       const roleLabel =
-        role === "B2B" ? "B2B Partner" : role === "RECEPTIONIST" ? "Receptionist" : "Collection Center";
+        role === "B2B"
+          ? "B2B Partner"
+          : role === "RECEPTIONIST"
+          ? "Receptionist"
+          : role === "STAFF"
+          ? "Lab Technician / Admin Staff"
+          : "Collection Center";
       setToast({
         text: res?.message || `${roleLabel} created successfully! Login ID: ${email.trim().toLowerCase()}`,
         type: "success",
@@ -475,13 +507,24 @@ export function CollectionCentersTab() {
     setEditName(c.name || "");
     setEditPhone(c.phone || "");
     setEditStatus(c.status || "active");
-    const activeRole = (c.role === "B2B" ? "B2B" : c.role === "COLLECTION_CENTER" ? "COLLECTION_CENTER" : "RECEPTIONIST");
+    const activeRole: "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B" =
+      c.role === "B2B"
+        ? "B2B"
+        : c.role === "COLLECTION_CENTER"
+        ? "COLLECTION_CENTER"
+        : c.role === "STAFF"
+        ? "STAFF"
+        : "RECEPTIONIST";
     setEditRole(activeRole);
 
     const rawPerms = Array.isArray(c.permissions)
-      ? (c.permissions as PermissionKey[])
-      : ROLE_DEFAULT_PERMISSIONS[activeRole] || [];
-    setEditPermissions(rawPerms);
+      ? (c.permissions as string[])
+      : [...(ROLE_DEFAULT_PERMISSIONS[activeRole] || [])];
+    setEditPermissions(
+      activeRole === "STAFF"
+        ? Array.from(new Set([RBAC_SCOPED_MARKER, ...rawPerms]))
+        : rawPerms
+    );
 
     if (c.rate_list_id) {
       setEditRateTier(`RATELIST_${c.rate_list_id}`);
@@ -500,12 +543,17 @@ export function CollectionCentersTab() {
 
     try {
       setIsSubmitting(true);
+      const finalEditPermissions =
+        editRole === "STAFF"
+          ? Array.from(new Set([RBAC_SCOPED_MARKER, ...(editPermissions || [])]))
+          : editPermissions;
+
       const payload: any = {
         name: editName.trim(),
         phone: editPhone.trim(),
         status: editStatus,
         role: editRole,
-        permissions: editPermissions,
+        permissions: finalEditPermissions,
       };
 
       if (editRole === "B2B") {
@@ -608,6 +656,7 @@ export function CollectionCentersTab() {
   }, [centers, roleFilter]);
 
   // Statistics
+  const staffCount = centers.filter((c) => c.role === "STAFF").length;
   const receptionistCount = centers.filter((c) => c.role === "RECEPTIONIST").length;
   const ccCount = centers.filter((c) => c.role === "COLLECTION_CENTER").length;
   const b2bCount = centers.filter((c) => c.role === "B2B").length;
@@ -664,15 +713,21 @@ export function CollectionCentersTab() {
                   </label>
                   <select
                     value={role}
-                    onChange={(e) => handleRoleChange(e.target.value as "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B")}
+                    onChange={(e) => handleRoleChange(e.target.value as "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B")}
                     className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-bold focus:border-primary outline-none transition-colors cursor-pointer text-foreground"
                   >
+                    <option value="STAFF">Lab Technician / Restricted Admin Staff (Admin Login Tab)</option>
                     <option value="RECEPTIONIST">Receptionist (Front-Desk / Intake & Billing)</option>
                     <option value="COLLECTION_CENTER">Collection Center (Phlebotomy / Tube Barcoding)</option>
                     <option value="B2B">B2B Partner (Client Lab / Clinic / Doctor)</option>
                   </select>
 
                   <div className="p-2.5 rounded-lg bg-background border border-border/80 text-[11px] text-muted-foreground leading-relaxed">
+                    {role === "STAFF" && (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                        ✦ <strong>Lab Technician / Admin Staff:</strong> Logs in via the <strong>Admin Portal Tab</strong> and accesses only the Admin modules you tick below (zero access to unticked finance, settings, or billing pages).
+                      </span>
+                    )}
                     {role === "RECEPTIONIST" && (
                       <span className="text-indigo-600 dark:text-indigo-400 font-medium">
                         ✦ <strong>Receptionist Access:</strong> Patient registration, demographic editing, billing collection, invoice print, and printing approved diagnostic reports. (Medical results and signing are restricted).
@@ -693,14 +748,14 @@ export function CollectionCentersTab() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">
-                    {role === "RECEPTIONIST" ? "Receptionist Full Name *" : role === "B2B" ? "B2B Lab / Clinic Name *" : "Collection Center / Branch Name *"}
+                    {role === "STAFF" ? "Lab Technician / Staff Full Name *" : role === "RECEPTIONIST" ? "Receptionist Full Name *" : role === "B2B" ? "B2B Lab / Clinic Name *" : "Collection Center / Branch Name *"}
                   </label>
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={role === "RECEPTIONIST" ? "e.g. Pooja Sharma (Front Desk)" : role === "B2B" ? "e.g. Apex Diagnostics & Polyclinic" : "e.g. City Phlebotomy Hub - North"}
+                    placeholder={role === "STAFF" ? "e.g. Rahul Verma (Senior Lab Tech)" : role === "RECEPTIONIST" ? "e.g. Pooja Sharma (Front Desk)" : role === "B2B" ? "e.g. Apex Diagnostics & Polyclinic" : "e.g. City Phlebotomy Hub - North"}
                     className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors"
                   />
                 </div>
@@ -925,6 +980,13 @@ export function CollectionCentersTab() {
                   </div>
                 </div>
               </div>
+
+              {role === "STAFF" && (
+                <StaffModuleSelector
+                  selectedPermissions={permissions}
+                  onChange={setPermissions}
+                />
+              )}
             </div>
 
             {/* Bottom Actions */}
@@ -962,8 +1024,8 @@ export function CollectionCentersTab() {
                     : requireEmailOtp && isOtpSent
                     ? "Verify & Create Account"
                     : requireEmailOtp
-                    ? `Send OTP & Create ${role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`
-                    : `Create ${role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`}
+                    ? `Send OTP & Create ${role === "STAFF" ? "Lab Staff" : role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`
+                    : `Create ${role === "STAFF" ? "Lab Staff" : role === "RECEPTIONIST" ? "Receptionist" : role === "B2B" ? "B2B Partner" : "Collection Center"}`}
                 </span>
               </button>
             </div>
@@ -1019,9 +1081,10 @@ export function CollectionCentersTab() {
                   </label>
                   <select
                     value={editRole}
-                    onChange={(e) => handleEditRoleChange(e.target.value as "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B")}
+                    onChange={(e) => handleEditRoleChange(e.target.value as "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B")}
                     className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-bold focus:border-primary outline-none transition-colors cursor-pointer text-foreground"
                   >
+                    <option value="STAFF">Lab Technician / Restricted Admin Staff (Admin Login Tab)</option>
                     <option value="RECEPTIONIST">Receptionist (Front-Desk / Intake & Billing)</option>
                     <option value="COLLECTION_CENTER">Collection Center (Phlebotomy / Tube Barcoding)</option>
                     <option value="B2B">B2B Partner (Client Lab / Clinic / Doctor)</option>
@@ -1133,6 +1196,13 @@ export function CollectionCentersTab() {
                   </div>
                 </div>
               </div>
+
+              {editRole === "STAFF" && (
+                <StaffModuleSelector
+                  selectedPermissions={editPermissions}
+                  onChange={setEditPermissions}
+                />
+              )}
             </div>
 
             {/* Bottom Actions */}
@@ -1235,6 +1305,15 @@ export function CollectionCentersTab() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setRoleFilter("STAFF")}
+                    className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                      roleFilter === "STAFF" ? "bg-emerald-600 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Lab Staff ({staffCount})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setRoleFilter("RECEPTIONIST")}
                     className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                       roleFilter === "RECEPTIONIST" ? "bg-indigo-600 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"
@@ -1313,13 +1392,14 @@ export function CollectionCentersTab() {
                         ? new Date(createdDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
                         : "—";
                       const isActive = c.status === "active";
+                      const isStaff = c.role === "STAFF";
                       const isB2B = c.role === "B2B";
                       const isCC = c.role === "COLLECTION_CENTER";
                       const isReceptionist = c.role === "RECEPTIONIST";
 
-                      const activePermsCount = Array.isArray(c.permissions) && c.permissions.length > 0
-                        ? c.permissions.length
-                        : (ROLE_DEFAULT_PERMISSIONS[c.role || ""] || []).length;
+                      const activeModulesCount = Array.isArray(c.permissions)
+                        ? c.permissions.filter((p) => typeof p === "string" && p.startsWith("mod_")).length
+                        : 0;
 
                       return (
                         <tr key={c.id} className="hover:bg-muted/30 transition-colors group">
@@ -1327,19 +1407,21 @@ export function CollectionCentersTab() {
                           <td className="py-4 px-5">
                             <div className="flex items-center gap-3">
                               <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-xs ${
-                                isReceptionist
+                                isStaff
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                  : isReceptionist
                                   ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
                                   : isCC
                                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                                   : "bg-purple-500/10 text-purple-600 dark:text-purple-400"
                               }`}>
-                                {isReceptionist ? <Users className="h-4 w-4" /> : isCC ? <Building2 className="h-4 w-4" /> : <Briefcase className="h-4 w-4" />}
+                                {isStaff ? <ShieldCheck className="h-4 w-4" /> : isReceptionist ? <Users className="h-4 w-4" /> : isCC ? <Building2 className="h-4 w-4" /> : <Briefcase className="h-4 w-4" />}
                               </div>
                               <div>
                                 <p className="font-bold text-foreground text-sm leading-tight">{c.name}</p>
                                 <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
                                   <MapPin className="h-3 w-3" />
-                                  {isReceptionist ? "Front-Desk Reception" : isCC ? "Phlebotomy Collection Center" : "B2B Partner Lab"}
+                                  {isStaff ? "Lab Technician / Restricted Admin" : isReceptionist ? "Front-Desk Reception" : isCC ? "Phlebotomy Collection Center" : "B2B Partner Lab"}
                                 </span>
                               </div>
                             </div>
@@ -1347,7 +1429,17 @@ export function CollectionCentersTab() {
 
                           {/* Role Badge */}
                           <td className="py-4 px-4">
-                            {isReceptionist ? (
+                            {isStaff ? (
+                              <div>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  <span>Lab Tech / Staff</span>
+                                </span>
+                                <div className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                  {activeModulesCount} Admin {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
+                                </div>
+                              </div>
+                            ) : isReceptionist ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                                 <Users className="h-3 w-3" />
                                 <span>Receptionist</span>

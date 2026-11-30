@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { getStoredToken, handleLogout, fetchFromLaravel } from "@/lib/api-client";
+import { getStoredToken, getStoredUser, handleLogout, fetchFromLaravel } from "@/lib/api-client";
 import { tryRecoverFromChunkError } from "@/lib/chunk-recovery";
 
 export function DashboardAuthGuard() {
@@ -27,6 +27,21 @@ export function DashboardAuthGuard() {
       lastCheckTimeRef.current = Date.now();
       try {
         await fetchFromLaravel("/profile/sessions/status", { skipCache: true });
+
+        // Live-sync fresh role/permissions for active staff sessions (prevents stale RBAC cache)
+        const freshProfile = await fetchFromLaravel("/profile", { skipCache: true }).catch(() => null);
+        if (freshProfile && typeof freshProfile === "object" && freshProfile.id) {
+          const prevUser = getStoredUser();
+          const prevPerms = JSON.stringify(prevUser?.permissions ?? null);
+          const nextPerms = JSON.stringify(freshProfile?.permissions ?? null);
+          const prevRole = String(prevUser?.role ?? "");
+          const nextRole = String(freshProfile?.role ?? "");
+          if (prevPerms !== nextPerms || prevRole !== nextRole) {
+            const merged = { ...(prevUser || {}), ...freshProfile };
+            localStorage.setItem("lis_user", JSON.stringify(merged));
+            window.dispatchEvent(new Event("user-updated"));
+          }
+        }
       } catch (err: any) {
         // If token has been revoked remotely or session ended, immediately redirect to login
         if (err?.message?.includes("Authentication") || err?.message?.includes("Unauthorized") || err?.status === 401) {

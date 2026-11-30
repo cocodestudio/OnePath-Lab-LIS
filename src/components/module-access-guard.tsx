@@ -1,0 +1,83 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { ShieldAlert, ArrowRight, Lock } from "lucide-react";
+import { getStoredUser } from "@/lib/api-client";
+import {
+  ADMIN_MODULE_DEFINITIONS,
+  getFirstAllowedAdminPath,
+  getRequiredModuleForPath,
+  isPathAllowedForUser,
+  isScopedStaffUser,
+} from "@/lib/rbac-modules";
+
+export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [hydrated, setHydrated] = useState(false);
+  const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    const syncUser = () => {
+      setUser(getStoredUser());
+    };
+    syncUser();
+    setHydrated(true);
+
+    window.addEventListener("user-updated", syncUser);
+    window.addEventListener("storage", syncUser);
+    return () => {
+      window.removeEventListener("user-updated", syncUser);
+      window.removeEventListener("storage", syncUser);
+    };
+  }, []);
+
+  if (!hydrated) {
+    return null;
+  }
+
+  const liveUser = getStoredUser() ?? user;
+  const scopedStaff = isScopedStaffUser(liveUser);
+  const allowed = !scopedStaff || isPathAllowedForUser(liveUser, pathname);
+
+  if (!allowed) {
+    const requiredKey = getRequiredModuleForPath(pathname);
+    const requiredDef = ADMIN_MODULE_DEFINITIONS.find((m) => m.key === requiredKey);
+    const fallbackPath = getFirstAllowedAdminPath(liveUser);
+
+    return (
+      <div className="flex flex-1 items-center justify-center p-6 sm:p-10 min-h-[60vh]">
+        <div className="max-w-md w-full rounded-2xl bg-card border border-border/80 shadow-lg p-6 sm:p-8 text-center space-y-4">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <ShieldAlert className="h-7 w-7" />
+          </div>
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+              <Lock className="h-3 w-3" />
+              <span>Module Access Restricted</span>
+            </span>
+            <h2 className="text-lg font-bold text-foreground">
+              {requiredDef ? `${requiredDef.label} is Disabled` : "Unauthorized Module"}
+            </h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Your Lab Staff account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => router.replace(fallbackPath)}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:opacity-95 transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Go to Allowed Workspace</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

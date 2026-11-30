@@ -21,6 +21,7 @@ import { changeLanguage } from "@/components/google-translator";
 import { getStoredUser, logout, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import { formatPatientListDisplayName } from "@/lib/patient-title-helper";
+import { hasModuleAccess, isScopedStaffUser } from "@/lib/rbac-modules";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
@@ -75,6 +76,15 @@ export default function Navbar() {
   const isCollectionCenter = normalizedRole === "COLLECTION_CENTER" || normalizedRole === "COLLECTION_CENTRE";
   const isReceptionist = normalizedRole === "RECEPTIONIST";
   const isAdmin = normalizedRole === "ADMIN" || normalizedRole === "PATHOLOGIST" || normalizedRole === "SUPER_ADMIN" || normalizedRole === "LAB_ADMIN";
+  const isScopedStaff = isScopedStaffUser(user);
+  const canViewTodaySales =
+    !isScopedStaff ||
+    hasModuleAccess(user, "mod_overview") ||
+    hasModuleAccess(user, "mod_billing") ||
+    hasModuleAccess(user, "mod_monthly_business") ||
+    hasModuleAccess(user, "mod_dues");
+  const canOpenLabAccount = isAdmin || (isScopedStaff && hasModuleAccess(user, "mod_settings"));
+  const canOpenSupport = !isScopedStaff || hasModuleAccess(user, "mod_support");
 
   // Global search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -158,13 +168,21 @@ export default function Navbar() {
 
   const fetchLabAndSales = async () => {
     try {
+      const currentUser = getStoredUser();
+      const staffScoped = isScopedStaffUser(currentUser);
+      const allowSalesFetch =
+        !staffScoped ||
+        hasModuleAccess(currentUser, "mod_overview") ||
+        hasModuleAccess(currentUser, "mod_billing") ||
+        hasModuleAccess(currentUser, "mod_monthly_business") ||
+        hasModuleAccess(currentUser, "mod_dues");
+
       const [labRes, salesRes] = await Promise.all([
         fetchFromLaravel("/lab"),
-        fetchFromLaravel("/today-sales"),
+        allowSalesFetch ? fetchFromLaravel("/today-sales") : Promise.resolve(null),
       ]);
       if (labRes) {
         setLabData(labRes);
-        const currentUser = getStoredUser();
         const expired = isSubscriptionExpired(labRes, currentUser);
         setIsLocked(expired);
       }
@@ -839,7 +857,7 @@ export default function Navbar() {
                   )}
                 </div>
                 <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs">
-                  Account owner
+                  {isAdmin ? "Account owner" : normalizedRole === "STAFF" ? "Lab Staff" : role}
                 </span>
               </div>
 
@@ -865,25 +883,27 @@ export default function Navbar() {
             </div>
 
             {/* Today's Sales Banner */}
-            <div className="bg-amber-500/10 dark:bg-amber-500/15 border-y border-amber-500/20 px-4 py-2.5 flex items-center justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
-              <div className="flex items-center gap-2">
-                <div className="h-5 w-5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center text-[10px]">
-                  ₹
+            {canViewTodaySales && (
+              <div className="bg-amber-500/10 dark:bg-amber-500/15 border-y border-amber-500/20 px-4 py-2.5 flex items-center justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center text-[10px]">
+                    ₹
+                  </div>
+                  <span>
+                    {isB2B
+                      ? "Today's B2B Sale :"
+                      : isCollectionCenter
+                        ? "Today's Collection :"
+                        : isReceptionist
+                          ? "Today's Counter :"
+                          : "My today's total :"}
+                  </span>
                 </div>
-                <span>
-                  {isB2B
-                    ? "Today's B2B Sale :"
-                    : isCollectionCenter
-                      ? "Today's Collection :"
-                      : isReceptionist
-                        ? "Today's Counter :"
-                        : "My today's total :"}
-                </span>
+                <div>
+                  <span className="font-mono">{todaySales}</span>
+                </div>
               </div>
-              <div>
-                <span className="font-mono">{todaySales}</span>
-              </div>
-            </div>
+            )}
 
             {/* Menu Items */}
             <div className="p-2 space-y-0.5 text-xs">
@@ -897,7 +917,7 @@ export default function Navbar() {
                 </Link>
               </DropdownMenuItem>
 
-              {isAdmin && (
+              {canOpenLabAccount && (
                 <DropdownMenuItem asChild>
                   <Link
                     href="/dashboard/account/lab"
@@ -965,15 +985,17 @@ export default function Navbar() {
                 </select>
               </div>
 
-              <DropdownMenuItem asChild>
-                <Link
-                  href="/dashboard/support"
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
-                >
-                  <LifeBuoy className="h-4 w-4 text-muted-foreground" />
-                  <span>Help & Support</span>
-                </Link>
-              </DropdownMenuItem>
+              {canOpenSupport && (
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/dashboard/support"
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
+                  >
+                    <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                    <span>Help & Support</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
             </div>
 
             {/* Logout */}

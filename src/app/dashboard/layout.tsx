@@ -5,6 +5,7 @@ import { DashboardScroller } from "@/components/dashboard-scroller";
 import { AiGuideWidget } from "@/components/ai-guide-widget";
 import { DashboardAuthGuard } from "@/components/dashboard-auth-guard";
 import { LimsInstallPill } from "@/components/lims-install-pill";
+import { ModuleAccessGuard } from "@/components/module-access-guard";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,7 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex flex-1 flex-col overflow-hidden h-full min-w-0" suppressHydrationWarning>
         <Navbar />
         <DashboardScroller>
-          {children}
+          <ModuleAccessGuard>{children}</ModuleAccessGuard>
         </DashboardScroller>
       </div>
       <SubscriptionGate />
