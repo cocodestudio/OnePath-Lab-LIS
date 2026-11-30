@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { getStoredToken, handleLogout, fetchFromLaravel } from "@/lib/api-client";
+import { tryRecoverFromChunkError } from "@/lib/chunk-recovery";
 
 export function DashboardAuthGuard() {
   const lastCheckTimeRef = useRef<number>(Date.now());
@@ -104,11 +105,21 @@ export function DashboardAuthGuard() {
       }
     } catch {}
 
+    // 11. Recover automatically from stale dynamic chunks after deployments
+    const handleChunkWindowError = (event: ErrorEvent) => {
+      tryRecoverFromChunkError(event?.error || event?.message);
+    };
+    const handleChunkUnhandledRejection = (event: PromiseRejectionEvent) => {
+      tryRecoverFromChunkError(event?.reason);
+    };
+
     window.addEventListener("pageshow", handlePageShow);
     window.addEventListener("popstate", handlePopState);
     window.addEventListener("focus", handleVisibilityOrFocus);
     window.addEventListener("lis_auth_unauthorized", handleUnauthorizedEvent);
     window.addEventListener("storage", handleStorageEvent);
+    window.addEventListener("error", handleChunkWindowError);
+    window.addEventListener("unhandledrejection", handleChunkUnhandledRejection);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
@@ -123,6 +134,8 @@ export function DashboardAuthGuard() {
       window.removeEventListener("focus", handleVisibilityOrFocus);
       window.removeEventListener("lis_auth_unauthorized", handleUnauthorizedEvent);
       window.removeEventListener("storage", handleStorageEvent);
+      window.removeEventListener("error", handleChunkWindowError);
+      window.removeEventListener("unhandledrejection", handleChunkUnhandledRejection);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
   }, []);

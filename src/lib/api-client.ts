@@ -25,8 +25,14 @@ export function getAuthBaseUrl(): string {
 
 export function getStoredUser() {
   if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem("lis_user");
-  return raw ? JSON.parse(raw) : null;
+  try {
+    const raw = localStorage.getItem("lis_user");
+    if (!raw || raw === "undefined" || raw === "null") return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getStoredToken() {

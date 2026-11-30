@@ -40,6 +40,7 @@ import {
 } from "../src/lib/reference-range";
 import { normalizeReportSettings, requestAtomicSequentialBarcodes } from "../src/lib/report-settings";
 import { generateBatchBarcodeRange } from "../src/lib/print-barcode";
+import { isChunkLoadError } from "../src/lib/chunk-recovery";
 
 let totalTests = 0;
 let passedTests = 0;
@@ -2317,7 +2318,7 @@ assert(
 // ==============================================================================
 console.log("\n▶ MODULE 24: Report Dynamic Typography & Multi-Client Font Family Engine");
 
-import { REPORT_FONTS, getReportFontStack, normalizeReportSettings } from "../src/lib/report-settings";
+import { REPORT_FONTS, getReportFontStack } from "../src/lib/report-settings";
 
 // 24.1 Curated Medical Font Catalog Integrity
 assert(
@@ -8864,6 +8865,36 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   assert(
     legacyLabRes.barcodes[0] === "0000003" && legacyLabRes.barcodes[1] === "0000004",
     "[LEGACY BARCODE IMMUNITY] Numeric series 0000001 continues 0000003, 0000004 without jumping to legacy 88653202525 or 5151115"
+  );
+
+  console.log("\n🧪 MODULE 110: Add Patient Chunk Recovery Error Boundary & RBAC Role Portal Access");
+
+  // 110.1 ChunkLoadError detector triggers auto-reload on stale Next.js chunks without catching normal app errors
+  assert(
+    isChunkLoadError(new Error("ChunkLoadError: Loading chunk 4829 failed.")) &&
+    isChunkLoadError("Failed to fetch dynamically imported module: /_next/static/chunks/app/dashboard/patients/register/page.js") &&
+    !isChunkLoadError(new Error("Validation failed: phone required")),
+    "[CHUNK RECOVERY DETECTOR] Correctly identifies Next.js stale chunk load failures and ignores unrelated errors"
+  );
+
+  // 110.2 Error boundaries, window chunk recovery listeners, and crash-proof getStoredUser exist
+  const dashboardErrorSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/error.tsx"), "utf8");
+  const globalErrorSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/global-error.tsx"), "utf8");
+  const authGuardSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/dashboard-auth-guard.tsx"), "utf8");
+  const apiClientSrc = fs.readFileSync(path.resolve(__dirname, "../src/lib/api-client.ts"), "utf8");
+  const portalAccessSvcSrc = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Services/PortalAccessService.php"),
+    "utf8"
+  );
+
+  assert(
+    dashboardErrorSrc.includes("tryRecoverFromChunkError") &&
+    globalErrorSrc.includes("tryRecoverFromChunkError") &&
+    authGuardSrc.includes("tryRecoverFromChunkError") &&
+    apiClientSrc.includes('raw === "undefined" || raw === "null"') &&
+    portalAccessSvcSrc.includes("canCollectionCenterAccess") &&
+    portalAccessSvcSrc.includes("hasPermission"),
+    "[RESILIENCE & RBAC SYNC] Dashboard/Global error boundaries recover from stale chunks without Ctrl+Shift+R and PortalAccessService aligns RBAC permissions"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
