@@ -15,6 +15,8 @@ import { isSubscriptionExpired } from "@/lib/subscription";
 import {
   hasModuleAccess,
   isScopedStaffUser,
+  isReadOnlyUser,
+  isReadOnlyBlockedPath,
   getRequiredModuleForPath,
 } from "@/lib/rbac-modules";
 
@@ -342,7 +344,8 @@ export default function Sidebar() {
   const isReceptionist = role === "RECEPTIONIST";
   const isAdmin = !role || role === "ADMIN" || role === "PATHOLOGIST" || role === "SUPER_ADMIN" || role === "LAB_ADMIN";
   const isScopedStaff = isScopedStaffUser(user);
-  const canAddPatient = !isScopedStaff || hasModuleAccess(user, "mod_add_patient");
+  const isReadOnly = isReadOnlyUser(user);
+  const canAddPatient = !isReadOnly && (!isScopedStaff || hasModuleAccess(user, "mod_add_patient"));
   const isRoleResolved = isMounted || isB2B || isCollectionCenter || isReceptionist || isAdmin || role === "STAFF";
   const effectiveLocked = isLocked && isAdmin;
 
@@ -451,6 +454,7 @@ export default function Sidebar() {
     for (const item of items) {
       if (item.children && item.children.length > 0) {
         const allowedChildren = item.children.filter((child) => {
+          if (isReadOnly && isReadOnlyBlockedPath(child.href)) return false;
           const reqMod = getRequiredModuleForPath(child.href);
           return !reqMod || hasModuleAccess(user, reqMod);
         });
@@ -458,6 +462,7 @@ export default function Sidebar() {
           filtered.push({ ...item, children: allowedChildren });
         }
       } else if (item.href) {
+        if (isReadOnly && isReadOnlyBlockedPath(item.href)) continue;
         const reqMod = getRequiredModuleForPath(item.href);
         if (!reqMod || hasModuleAccess(user, reqMod)) {
           filtered.push(item);

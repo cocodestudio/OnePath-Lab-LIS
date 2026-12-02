@@ -25,6 +25,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getStoredToken, getAuthBaseUrl, updateStoredUser } from "@/lib/api-client";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
+import { hasPermission } from "@/lib/permissions";
 import { ALL_DESIGNATIONS } from "@/lib/report-settings";
 import { BarcodeSVG } from "@/components/barcode-svg";
 import { printBarcodeLabels } from "@/lib/print-barcode";
@@ -353,8 +355,11 @@ export default function PatientsPage() {
   const isB2B = userRole === "B2B" || userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE" || userRole === "RECEPTIONIST";
   const isCollectionCenter = userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE";
   const isDirectHistoryViewRole = userRole === "RECEPTIONIST" || userRole === "B2B";
+  const isReadOnly = isReadOnlyUser(currentUser);
+  const canPrintPatientReport = !isReadOnly || hasPermission(currentUser, "can_print_reports");
 
   const canEditDemographics = (() => {
+    if (isReadOnly) return false;
     // If not a Collection Centre (e.g. Admin, Receptionist, etc.), keep existing edit rights
     if (!isCollectionCenter) return true;
     const perms = currentUser?.permissions;
@@ -1328,58 +1333,64 @@ export default function PatientsPage() {
                                         <span>{navigatingViewId === patient.id ? "Opening Profile..." : "View History"}</span>
                                       </DropdownMenuItem>
 
-                                      <DropdownMenuItem
-                                        className="cursor-pointer gap-2 py-2 text-xs font-medium"
-                                        onClick={() => handlePrintPatientReport(patient)}
-                                        disabled={loadingPrintId === patient.id}
-                                      >
-                                        {loadingPrintId === patient.id ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                                        ) : (
-                                          <Printer className="h-3.5 w-3.5 text-muted-foreground" />
-                                        )}
-                                        <span>{loadingPrintId === patient.id ? "Fetching Report..." : "Print Report"}</span>
-                                      </DropdownMenuItem>
+                                      {canPrintPatientReport && (
+                                        <DropdownMenuItem
+                                          className="cursor-pointer gap-2 py-2 text-xs font-medium"
+                                          onClick={() => handlePrintPatientReport(patient)}
+                                          disabled={loadingPrintId === patient.id}
+                                        >
+                                          {loadingPrintId === patient.id ? (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                                          ) : (
+                                            <Printer className="h-3.5 w-3.5 text-muted-foreground" />
+                                          )}
+                                          <span>{loadingPrintId === patient.id ? "Fetching Report..." : "Print Report"}</span>
+                                        </DropdownMenuItem>
+                                      )}
 
-                                      <DropdownMenuItem
-                                        className="cursor-pointer gap-2 py-2 text-xs font-medium"
-                                        disabled={navigatingResultId === patient.id}
-                                        onClick={() => {
-                                          setNavigatingResultId(patient.id);
-                                          const reportId = patient.reports?.[0]?.id || patient.report_id || patient.reportId;
-                                          if (reportId) {
-                                            router.push(`/dashboard/reports/${reportId}/edit`);
-                                          } else {
-                                            router.push(`/dashboard/reports?search=${encodeURIComponent(patient.custom_id || patient.customId || patient.name)}`);
-                                          }
-                                        }}
-                                      >
-                                        {navigatingResultId === patient.id ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                                        ) : (
-                                          <Edit3 className="h-3.5 w-3.5 text-muted-foreground" />
-                                        )}
-                                        <span>{navigatingResultId === patient.id ? "Opening Editor..." : "Enter Result"}</span>
-                                      </DropdownMenuItem>
+                                      {!isReadOnly && (
+                                        <>
+                                          <DropdownMenuItem
+                                            className="cursor-pointer gap-2 py-2 text-xs font-medium"
+                                            disabled={navigatingResultId === patient.id}
+                                            onClick={() => {
+                                              setNavigatingResultId(patient.id);
+                                              const reportId = patient.reports?.[0]?.id || patient.report_id || patient.reportId;
+                                              if (reportId) {
+                                                router.push(`/dashboard/reports/${reportId}/edit`);
+                                              } else {
+                                                router.push(`/dashboard/reports?search=${encodeURIComponent(patient.custom_id || patient.customId || patient.name)}`);
+                                              }
+                                            }}
+                                          >
+                                            {navigatingResultId === patient.id ? (
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                                            ) : (
+                                              <Edit3 className="h-3.5 w-3.5 text-muted-foreground" />
+                                            )}
+                                            <span>{navigatingResultId === patient.id ? "Opening Editor..." : "Enter Result"}</span>
+                                          </DropdownMenuItem>
 
-                                      <DropdownMenuItem
-                                        className="cursor-pointer gap-2 py-2 text-xs font-medium text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/30"
-                                        disabled={deletingBillPatientId === patient.id}
-                                        onClick={() => handleInitiateDeleteBill(patient)}
-                                      >
-                                        {deletingBillPatientId === patient.id ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600" />
-                                        ) : (
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        )}
-                                        <span>{deletingBillPatientId === patient.id ? "Preparing Delete..." : "Delete Bill"}</span>
-                                      </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            className="cursor-pointer gap-2 py-2 text-xs font-medium text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/30"
+                                            disabled={deletingBillPatientId === patient.id}
+                                            onClick={() => handleInitiateDeleteBill(patient)}
+                                          >
+                                            {deletingBillPatientId === patient.id ? (
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600" />
+                                            ) : (
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            )}
+                                            <span>{deletingBillPatientId === patient.id ? "Preparing Delete..." : "Delete Bill"}</span>
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
                                     </DropdownMenuContent>
                                   </DropdownMenu>
 
                                   {/* Edit Patient Details & Tests */}
                                   {(() => {
-                                    if (currentUser?.role === 'TECHNICIAN' || currentUser?.role === 'DOCTOR') {
+                                    if (isReadOnly || currentUser?.role === 'TECHNICIAN' || currentUser?.role === 'DOCTOR') {
                                       return null;
                                     }
 
@@ -1415,7 +1426,7 @@ export default function PatientsPage() {
                                   })()}
 
                                   {/* Reject Laboratory Sample */}
-                                  {!isB2B && (currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'admin' || !currentUser?.role) && (
+                                  {!isReadOnly && !isB2B && (currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'admin' || !currentUser?.role) && (
                                     <Button
                                       variant="ghost"
                                       size="icon"

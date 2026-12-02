@@ -45,11 +45,16 @@ import {
   ADMIN_MODULE_DEFINITIONS,
   ALL_ADMIN_MODULE_KEYS,
   DEFAULT_LAB_TECHNICIAN_MODULES,
+  DEFAULT_VIEW_ONLY_MODULES,
   RBAC_SCOPED_MARKER,
+  READ_ONLY_MARKER,
+  WRITE_PERMISSION_KEYS,
   getFirstAllowedAdminPath,
   getRequiredModuleForPath,
   hasModuleAccess,
   isPathAllowedForUser,
+  isReadOnlyBlockedPath,
+  isReadOnlyUser,
   isScopedStaffUser,
 } from "../src/lib/rbac-modules";
 
@@ -6197,7 +6202,7 @@ const loginPageSrc74 = fs.readFileSync(path.join(process.cwd(), "src/app/login/p
 assert(
   loginPageSrc74.includes("hidden md:flex") &&
   loginPageSrc74.includes("font-semibold whitespace-nowrap") &&
-  loginPageSrc74.includes("Admin / Staff") &&
+  loginPageSrc74.includes(">Admin<") &&
   loginPageSrc74.includes("Collection") &&
   loginPageSrc74.includes("B2B"),
   "[LOGIN PAGE RESPONSIVENESS] LIS login page delivers direct mobile access without infinite scrolling and full readable role switcher labels"
@@ -9003,6 +9008,64 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     backendMwSrc112.includes("EnforceStaffModuleAccess") &&
     backendRoutesSrc112.includes("EnforceStaffModuleAccess::class"),
     "[FULL-STACK RBAC ENFORCEMENT] Admin Module checklist, Sidebar filter, Route Guard, and Backend EnforceStaffModuleAccess middleware are wired end-to-end"
+  );
+
+  console.log("\n🧪 MODULE 113: Strict View-Only / MO Multi-Screen Role & Single 'Admin' Login Tab");
+
+  const viewOnlyMoUser = {
+    role: "STAFF",
+    permissions: [
+      ...DEFAULT_VIEW_ONLY_MODULES,
+      "mod_add_patient", // Should still be forced false by READ_ONLY_MARKER
+      "can_enter_results", // Should still be forced false by READ_ONLY_MARKER
+    ],
+  };
+
+  assert(
+    isReadOnlyUser(viewOnlyMoUser) &&
+    !isReadOnlyUser(scopedTechUser) &&
+    !isReadOnlyUser(ownerAdmin) &&
+    DEFAULT_VIEW_ONLY_MODULES.includes(READ_ONLY_MARKER) &&
+    hasModuleAccess(viewOnlyMoUser, "mod_patients") &&
+    hasModuleAccess(viewOnlyMoUser, "mod_reports") &&
+    hasModuleAccess(viewOnlyMoUser, "mod_today_samples") &&
+    !hasModuleAccess(viewOnlyMoUser, "mod_add_patient") &&
+    !hasModuleAccess(viewOnlyMoUser, "mod_settings") &&
+    !hasModuleAccess(viewOnlyMoUser, "mod_billing") &&
+    WRITE_PERMISSION_KEYS.every((wk) => !hasPermission(viewOnlyMoUser, wk)) &&
+    hasPermission(viewOnlyMoUser, "can_print_reports"),
+    "[VIEW-ONLY RBAC GUARD] READ_ONLY_MARKER strictly blocks all write modules & actions while preserving patient/test/report viewing"
+  );
+
+  assert(
+    isReadOnlyBlockedPath("/dashboard/reports/rpt-1/edit") &&
+    isReadOnlyBlockedPath("/dashboard/patients/register") &&
+    isReadOnlyBlockedPath("/dashboard/inventory/manage") &&
+    isReadOnlyBlockedPath("/dashboard/settings") &&
+    isPathAllowedForUser(viewOnlyMoUser, "/dashboard") &&
+    isPathAllowedForUser(viewOnlyMoUser, "/dashboard/patients") &&
+    isPathAllowedForUser(viewOnlyMoUser, "/dashboard/today-samples") &&
+    isPathAllowedForUser(viewOnlyMoUser, "/dashboard/reports") &&
+    !isPathAllowedForUser(viewOnlyMoUser, "/dashboard/reports/rpt-1/edit") &&
+    !isPathAllowedForUser(viewOnlyMoUser, "/dashboard/patients/register"),
+    "[VIEW-ONLY URL GUARD] View-Only users can view list/sample/report pages but are strictly blocked from create/edit/manage routes"
+  );
+
+  const loginSrc113 = fs.readFileSync(path.resolve(__dirname, "../src/app/login/page.tsx"), "utf8");
+  const patientsSrc113 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/page.tsx"), "utf8");
+  const reportsSrc113 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/page.tsx"), "utf8");
+  const todaySamplesSrc113 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/today-samples/page.tsx"), "utf8");
+
+  assert(
+    !loginSrc113.includes(">Admin / Staff<") &&
+    loginSrc113.includes(">Admin<") &&
+    staffSelectorSrc112.includes("View-Only (MO / Doctor)") &&
+    staffSelectorSrc112.includes("READ_ONLY_MARKER") &&
+    patientsSrc113.includes("isReadOnlyUser") &&
+    reportsSrc113.includes("isReadOnlyUser") &&
+    todaySamplesSrc113.includes("isReadOnlyUser") &&
+    backendMwSrc112.includes("isReadOnlyUser"),
+    "[VIEW-ONLY FULL INTEGRATION] Single 'Admin' login tab, View-Only preset, read-only page guards, and Backend write-method HTTP 403 block are all wired"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

@@ -9,7 +9,8 @@ import {
   Barcode, Edit2, Lock, Printer, Receipt, X, Loader2, SlidersHorizontal, Sparkles, CheckCheck, Plus,
   TestTube2, Send, Tag, Building2, Trash2, Activity
 } from "lucide-react";
-import { fetchFromLaravel } from "@/lib/api-client";
+import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { getTodayStr, getRecordLocalDate } from "@/lib/date-utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -241,6 +242,7 @@ export default function TodaySamplesPage() {
   const [pageSize, setPageSize] = useState<number>(10);
 
   const [currentUserRole, setCurrentUserRole] = useState<string>("");
+  const isReadOnly = useMemo(() => isReadOnlyUser(getStoredUser()), [currentUserRole, statusModalReport]);
   const [currentLabId, setCurrentLabId] = useState<string | number>("default");
   const [labInfo, setLabInfo] = useState<any>(null);
   const [reportSettings, setReportSettings] = useState<ReportLayoutSettings | null>(null);
@@ -1392,7 +1394,7 @@ export default function TodaySamplesPage() {
                           title="Open Specimen Status & Tube Barcode Window"
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5 group-hover:rotate-45 transition-transform shrink-0" />
-                          <span className="whitespace-nowrap">Status / Barcodes</span>
+                          <span className="whitespace-nowrap">{isReadOnly ? "View Barcodes" : "Status / Barcodes"}</span>
                         </button>
                       </td>
                     </tr>
@@ -1505,10 +1507,20 @@ export default function TodaySamplesPage() {
 
           {statusModalReport && (() => {
             const isModalApproved = Boolean(isReportApproved(statusModalReport));
+            const isModalLocked = isModalApproved || isReadOnly;
             const distinctTests = getReportDistinctTestNames(statusModalReport);
 
             return (
-              <form onSubmit={handleSaveStatusAndBarcodes} className="flex flex-col h-full max-h-[100dvh] sm:max-h-[92vh] overflow-hidden">
+              <form
+                onSubmit={(e) => {
+                  if (isReadOnly) {
+                    e.preventDefault();
+                    return;
+                  }
+                  handleSaveStatusAndBarcodes(e);
+                }}
+                className="flex flex-col h-full max-h-[100dvh] sm:max-h-[92vh] overflow-hidden"
+              >
                 {/* Modal Header */}
                 <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border/80 bg-card flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -1684,8 +1696,8 @@ export default function TodaySamplesPage() {
 
                           <Select
                             value={modalStage}
-                            onValueChange={(val: any) => !isModalApproved && setModalStage(val)}
-                            disabled={isModalApproved}
+                            onValueChange={(val: any) => !isModalLocked && setModalStage(val)}
+                            disabled={isModalLocked}
                           >
                             <SelectTrigger className="h-10 sm:h-11 rounded-xl bg-background border-border text-xs font-semibold shadow-2xs hover:border-primary/50 transition-colors cursor-pointer whitespace-nowrap">
                               <SelectValue />
@@ -1723,7 +1735,7 @@ export default function TodaySamplesPage() {
                         </div>
 
                         {/* Visual Step Progress Cards */}
-                        <div className={`grid grid-cols-3 gap-1.5 sm:gap-2 ${isModalApproved ? "opacity-60 pointer-events-none cursor-not-allowed" : ""}`}>
+                        <div className={`grid grid-cols-3 gap-1.5 sm:gap-2 ${isModalLocked ? "opacity-60 pointer-events-none cursor-not-allowed" : ""}`}>
                           {/* Step 1: Registered */}
                           <div
                             onClick={() => setModalStage("REGISTERED")}
@@ -1852,15 +1864,17 @@ export default function TodaySamplesPage() {
                           </Select>
 
                           {/* Auto Fill All Barcodes Button */}
-                          <button
-                            type="button"
-                            onClick={handleAutoFillAllBarcodes}
-                            className="px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-                            title="Auto-fill sequential barcodes using Admin Report Layout vial series"
-                          >
-                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                            <span className="whitespace-nowrap">Auto Fill All</span>
-                          </button>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={handleAutoFillAllBarcodes}
+                              className="px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                              title="Auto-fill sequential barcodes using Admin Report Layout vial series"
+                            >
+                              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                              <span className="whitespace-nowrap">Auto Fill All</span>
+                            </button>
+                          )}
 
                           {/* Universal Thermal Label Size Selector + Print All */}
                           <select
@@ -1976,13 +1990,15 @@ export default function TodaySamplesPage() {
                                         <Printer className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Print</span>
                                       </button>
                                     )}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAutoGenerateTubeBarcode(tubeKey)}
-                                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
-                                    >
-                                      <Sparkles className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Auto Fill</span>
-                                    </button>
+                                    {!isReadOnly && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAutoGenerateTubeBarcode(tubeKey)}
+                                        className="text-[10px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+                                      >
+                                        <Sparkles className="h-2.5 w-2.5 shrink-0" /> <span className="whitespace-nowrap">Auto Fill</span>
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
 
@@ -1991,14 +2007,16 @@ export default function TodaySamplesPage() {
                                   <Input
                                     type="text"
                                     value={currentBarcodeVal}
+                                    readOnly={isReadOnly}
                                     onChange={(e) => {
+                                      if (isReadOnly) return;
                                       const val = e.target.value;
                                       setTubeBarcodeInputs((prev) => ({ ...prev, [tubeKey]: val }));
                                     }}
-                                    placeholder="Scan with barcode gun or type..."
+                                    placeholder={isReadOnly ? "Not yet barcoded" : "Scan with barcode gun or type..."}
                                     className="pl-9 pr-8 h-9 text-xs font-mono font-bold bg-background"
                                   />
-                                  {currentBarcodeVal && (
+                                  {!isReadOnly && currentBarcodeVal && (
                                     <button
                                       type="button"
                                       onClick={() => setTubeBarcodeInputs((prev) => ({ ...prev, [tubeKey]: "" }))}
@@ -2058,28 +2076,30 @@ export default function TodaySamplesPage() {
                       onClick={() => setStatusModalReport(null)}
                       className="h-10 px-4 rounded-xl text-xs font-semibold cursor-pointer w-full xs:w-auto justify-center"
                     >
-                      Cancel
+                      {isReadOnly ? "Close" : "Cancel"}
                     </Button>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={savingStatusModal || isModalApproved}
-                      className={`h-11 xs:h-10 px-5 sm:px-6 rounded-xl font-bold text-xs gap-2 shadow-md ring-inset-top w-full xs:w-auto justify-center ${isModalApproved
-                          ? "bg-muted text-muted-foreground border border-border cursor-not-allowed"
-                          : "gradient-primary text-primary-foreground cursor-pointer hover:-translate-y-px active:scale-95 transition-all"
-                        }`}
-                    >
-                      {savingStatusModal ? (
-                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                      ) : isModalApproved ? (
-                        <Lock className="h-4 w-4 text-amber-500 shrink-0" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      )}
-                      <span className="whitespace-nowrap">
-                        {isModalApproved ? "Status Locked (Report Approved)" : "Save Barcodes & Update"}
-                      </span>
-                    </Button>
+                    {!isReadOnly && (
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={savingStatusModal || isModalApproved}
+                        className={`h-11 xs:h-10 px-5 sm:px-6 rounded-xl font-bold text-xs gap-2 shadow-md ring-inset-top w-full xs:w-auto justify-center ${isModalApproved
+                            ? "bg-muted text-muted-foreground border border-border cursor-not-allowed"
+                            : "gradient-primary text-primary-foreground cursor-pointer hover:-translate-y-px active:scale-95 transition-all"
+                          }`}
+                      >
+                        {savingStatusModal ? (
+                          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                        ) : isModalApproved ? (
+                          <Lock className="h-4 w-4 text-amber-500 shrink-0" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        )}
+                        <span className="whitespace-nowrap">
+                          {isModalApproved ? "Status Locked (Report Approved)" : "Save Barcodes & Update"}
+                        </span>
+                      </Button>
+                    )}
                   </div>
                 </div>
               </form>

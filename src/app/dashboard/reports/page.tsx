@@ -21,6 +21,8 @@ import { FullscreenPrintReportModal, resolvePatientPhone } from "@/components/fu
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateFilterRibbon } from "@/components/date-filter-ribbon";
 import { fetchFromLaravel, getStoredUser, getCleanLetterheadUrl } from "@/lib/api-client";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
+import { hasPermission } from "@/lib/permissions";
 import { getNativePdfBase64 } from "@/lib/pdf-report-downloader";
 import { getTodayStr, getYesterdayStr, getRecordLocalDate, shiftDate as calcShiftDate, getDaysAgoStr } from "@/lib/date-utils";
 import { formatPatientListDisplayName } from "@/lib/patient-title-helper";
@@ -228,6 +230,8 @@ export default function ReportsListPage() {
   const isCollectionCenter = currentUser?.role === "COLLECTION_CENTER" || currentUser?.role === "COLLECTION_CENTRE";
   const isReceptionist = currentUser?.role === "RECEPTIONIST";
   const isPartnerOrCC = isCollectionCenter || isB2B || isReceptionist;
+  const isReadOnly = isReadOnlyUser(currentUser);
+  const canPrintReports = !isReadOnly || hasPermission(currentUser, "can_print_reports");
 
   const shiftDate = (days: number) => {
     setCurrentPage(1);
@@ -1783,7 +1787,7 @@ export default function ReportsListPage() {
 
                             return (
                               <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                {!isPartnerOrCC && (
+                                {!isPartnerOrCC && !isReadOnly && (
                                   <Link href={`/dashboard/reports/${rep.id}/edit`}>
                                     <Button size="sm" className="h-8 px-2 xl:px-2.5 gap-1 sm:gap-1.5 font-bold text-xs cursor-pointer shadow-xs rounded-xl" title="Enter Results">
                                       <Edit3 className="h-3.5 w-3.5" />
@@ -1791,48 +1795,54 @@ export default function ReportsListPage() {
                                     </Button>
                                   </Link>
                                 )}
-                                <Button
-                                  type="button"
-                                  variant={isPartnerOrCC ? "default" : "outline"}
-                                  size="sm"
-                                  onClick={() => triggerPrint(rep)}
-                                  disabled={printingId === rep.id}
-                                  className={`h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer shadow-xs ${isPartnerOrCC ? "gradient-primary text-primary-foreground ring-inset-top" : "border border-border/80 hover:bg-muted text-foreground"
-                                    }`}
-                                  title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print report"}
-                                >
-                                  {printingId === rep.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <Printer className="h-3.5 w-3.5" />
-                                  )}
-                                  <span className="hidden xl:inline">
-                                    {isB2B
-                                      ? rep.is_b2b_paid || rep.isB2bPaid
-                                        ? "Print"
-                                        : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
-                                          ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
-                                          : "Awaiting"
-                                      : isCollectionCenter
-                                        ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                                {canPrintReports && (
+                                  <Button
+                                    type="button"
+                                    variant={isPartnerOrCC || isReadOnly ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() => triggerPrint(rep)}
+                                    disabled={printingId === rep.id}
+                                    className={`h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer shadow-xs ${isPartnerOrCC || isReadOnly ? "gradient-primary text-primary-foreground ring-inset-top" : "border border-border/80 hover:bg-muted text-foreground"
+                                      }`}
+                                    title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
+                                  >
+                                    {printingId === rep.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Printer className="h-3.5 w-3.5" />
+                                    )}
+                                    <span className="hidden xl:inline">
+                                      {isB2B
+                                        ? rep.is_b2b_paid || rep.isB2bPaid
                                           ? "Print"
-                                          : "Awaiting"
-                                        : "Print"}
-                                  </span>
-                                </Button>
+                                          : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                                            ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
+                                            : "Awaiting"
+                                        : isCollectionCenter
+                                          ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                                            ? "Print"
+                                            : "Awaiting"
+                                          : isReadOnly
+                                            ? "View PDF"
+                                            : "Print"}
+                                    </span>
+                                  </Button>
+                                )}
 
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => triggerWhatsApp(rep)}
-                                  disabled={sendingWhatsAppId === rep.id}
-                                  className="h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-                                  title="Send report directly to patient's WhatsApp"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span className="hidden xl:inline">WhatsApp</span>
-                                </Button>
+                                {!isReadOnly && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => triggerWhatsApp(rep)}
+                                    disabled={sendingWhatsAppId === rep.id}
+                                    className="h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+                                    title="Send report directly to patient's WhatsApp"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span className="hidden xl:inline">WhatsApp</span>
+                                  </Button>
+                                )}
                               </div>
                             );
                           })()}

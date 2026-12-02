@@ -9,6 +9,8 @@ import {
   getFirstAllowedAdminPath,
   getRequiredModuleForPath,
   isPathAllowedForUser,
+  isReadOnlyBlockedPath,
+  isReadOnlyUser,
   isScopedStaffUser,
 } from "@/lib/rbac-modules";
 
@@ -39,9 +41,11 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
 
   const liveUser = getStoredUser() ?? user;
   const scopedStaff = isScopedStaffUser(liveUser);
+  const readOnly = isReadOnlyUser(liveUser);
   const allowed = !scopedStaff || isPathAllowedForUser(liveUser, pathname);
 
   if (!allowed) {
+    const blockedWritePath = readOnly && isReadOnlyBlockedPath(pathname);
     const requiredKey = getRequiredModuleForPath(pathname);
     const requiredDef = ADMIN_MODULE_DEFINITIONS.find((m) => m.key === requiredKey);
     const fallbackPath = getFirstAllowedAdminPath(liveUser);
@@ -55,13 +59,25 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
           <div className="space-y-1.5">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
               <Lock className="h-3 w-3" />
-              <span>Module Access Restricted</span>
+              <span>{blockedWritePath ? "Read-Only Access Restricted" : "Module Access Restricted"}</span>
             </span>
             <h2 className="text-lg font-bold text-foreground">
-              {requiredDef ? `${requiredDef.label} is Disabled` : "Unauthorized Module"}
+              {blockedWritePath
+                ? "Editing / Creation Disabled (View-Only)"
+                : requiredDef
+                  ? `${requiredDef.label} is Disabled`
+                  : "Unauthorized Module"}
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Your Lab Staff account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
+              {blockedWritePath ? (
+                <>
+                  Your account (<strong className="text-foreground">{liveUser?.name || "Viewer"}</strong>) is configured for <strong>View-Only Access</strong>. Adding, editing, or modifying clinical/billing records is not permitted.
+                </>
+              ) : (
+                <>
+                  Your Lab Staff account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
+                </>
+              )}
             </p>
           </div>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">

@@ -484,10 +484,10 @@ export default function LoginPage() {
                     ? "bg-white text-slate-900 shadow-xs border border-slate-200/80 font-bold"
                     : "text-slate-600 hover:text-slate-900 font-medium"
                 }`}
-                title="Admin & Laboratory Staff Portal"
+                title="Admin Portal"
               >
                 <FlaskConical className={`h-4 w-4 shrink-0 transition-colors ${loginType === "ADMIN" ? "text-emerald-600" : "text-slate-400"}`} />
-                <span className="text-[10.5px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Admin / Staff</span>
+                <span className="text-[10.5px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Admin</span>
               </button>
               <button
                 type="button"

@@ -14,7 +14,9 @@ import { useToast } from "@/components/ui/toast";
 import {
   DEFAULT_LAB_TECHNICIAN_MODULES,
   RBAC_SCOPED_MARKER,
+  WRITE_PERMISSION_KEYS,
   isScopedStaffUser,
+  isReadOnlyUser,
 } from "@/lib/rbac-modules";
 import { StaffModuleSelector } from "@/components/staff-module-selector";
 import {
@@ -139,6 +141,7 @@ export function hasPermission(
 
   if (role === "STAFF") {
     if (!isScopedStaffUser(user)) return true;
+    if (isReadOnlyUser(user) && WRITE_PERMISSION_KEYS.includes(permission)) return false;
     return Array.isArray(user.permissions) && user.permissions.includes(permission);
   }
 
@@ -1400,6 +1403,7 @@ export function CollectionCentersTab() {
                       const activeModulesCount = Array.isArray(c.permissions)
                         ? c.permissions.filter((p) => typeof p === "string" && p.startsWith("mod_")).length
                         : 0;
+                      const isRowReadOnly = isStaff && isReadOnlyUser(c);
 
                       return (
                         <tr key={c.id} className="hover:bg-muted/30 transition-colors group">
@@ -1431,10 +1435,16 @@ export function CollectionCentersTab() {
                           <td className="py-4 px-4">
                             {isStaff ? (
                               <div>
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                  <ShieldCheck className="h-3 w-3" />
-                                  <span>Lab Tech / Staff</span>
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                    isRowReadOnly
+                                      ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                                      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  }`}>
+                                    <ShieldCheck className="h-3 w-3" />
+                                    <span>{isRowReadOnly ? "View-Only (MO / Doctor)" : "Lab Tech / Staff"}</span>
+                                  </span>
+                                </div>
                                 <div className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                                   {activeModulesCount} Admin {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
                                 </div>

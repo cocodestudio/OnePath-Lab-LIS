@@ -21,7 +21,7 @@ import { changeLanguage } from "@/components/google-translator";
 import { getStoredUser, logout, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import { formatPatientListDisplayName } from "@/lib/patient-title-helper";
-import { hasModuleAccess, isScopedStaffUser } from "@/lib/rbac-modules";
+import { hasModuleAccess, isScopedStaffUser, isReadOnlyUser } from "@/lib/rbac-modules";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
@@ -77,6 +77,7 @@ export default function Navbar() {
   const isReceptionist = normalizedRole === "RECEPTIONIST";
   const isAdmin = normalizedRole === "ADMIN" || normalizedRole === "PATHOLOGIST" || normalizedRole === "SUPER_ADMIN" || normalizedRole === "LAB_ADMIN";
   const isScopedStaff = isScopedStaffUser(user);
+  const isReadOnly = isReadOnlyUser(user);
   const canViewTodaySales =
     !isScopedStaff ||
     hasModuleAccess(user, "mod_overview") ||
@@ -836,7 +837,9 @@ export default function Navbar() {
             </Avatar>
             <span className="hidden lg:block text-left leading-none max-w-[170px]">
               <span className="block text-[13px] font-semibold text-foreground truncate">{userProfileName}</span>
-              <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">{role}</span>
+              <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+                {isReadOnly ? "VIEW-ONLY" : role}
+              </span>
             </span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/60 hidden lg:block" />
           </DropdownMenuTrigger>
@@ -856,8 +859,10 @@ export default function Navbar() {
                     <p className="text-[11px] text-muted-foreground truncate">{user.name}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs">
-                  {isAdmin ? "Account owner" : normalizedRole === "STAFF" ? "Lab Staff" : role}
+                <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md text-white shadow-xs ${
+                  isReadOnly ? "bg-sky-600" : "bg-emerald-600"
+                }`}>
+                  {isAdmin ? "Account owner" : isReadOnly ? "View-Only" : normalizedRole === "STAFF" ? "Lab Staff" : role}
                 </span>
               </div>
 

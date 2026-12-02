@@ -17,6 +17,17 @@ export type AdminModuleKey =
   | "mod_refer";
 
 export const RBAC_SCOPED_MARKER = "rbac_scoped" as const;
+export const READ_ONLY_MARKER = "read_only" as const;
+
+export const WRITE_PERMISSION_KEYS: readonly string[] = [
+  "can_register_patients",
+  "can_edit_demographics",
+  "can_scan_barcodes",
+  "can_manage_billing",
+  "can_enter_results",
+  "can_approve_reports",
+  "can_manage_settings",
+];
 
 export interface AdminModuleDefinition {
   key: AdminModuleKey;
@@ -159,6 +170,16 @@ export const DEFAULT_LAB_TECHNICIAN_MODULES: string[] = [
   "can_scan_barcodes",
 ];
 
+export const DEFAULT_VIEW_ONLY_MODULES: string[] = [
+  RBAC_SCOPED_MARKER,
+  READ_ONLY_MARKER,
+  "mod_overview",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "can_print_reports",
+];
+
 const UNRESTRICTED_ADMIN_ROLES = new Set([
   "ADMIN",
   "SUPER_ADMIN",
@@ -188,8 +209,17 @@ export function isScopedStaffUser(user?: RbacUserLike | null): boolean {
   const role = (user.role || "").toUpperCase();
   if (role !== "STAFF") return false;
   const perms = normalizeUserPermissions(user.permissions);
-  if (perms.includes(RBAC_SCOPED_MARKER)) return true;
+  if (perms.includes(RBAC_SCOPED_MARKER) || perms.includes(READ_ONLY_MARKER)) return true;
   return perms.some((p) => p.startsWith("mod_") || p.startsWith("can_"));
+}
+
+/**
+ * Determines whether an Admin-tab STAFF user is strictly locked to View-Only / Read-Only access.
+ */
+export function isReadOnlyUser(user?: RbacUserLike | null): boolean {
+  if (!isScopedStaffUser(user)) return false;
+  const perms = normalizeUserPermissions(user?.permissions);
+  return perms.includes(READ_ONLY_MARKER);
 }
 
 /**
@@ -209,6 +239,9 @@ export function hasModuleAccess(
   if (role === "STAFF") {
     if (!isScopedStaffUser(user)) {
       return true;
+    }
+    if (isReadOnlyUser(user) && (moduleKey === "mod_add_patient" || moduleKey === "mod_settings")) {
+      return false;
     }
     const perms = normalizeUserPermissions(user.permissions);
     return perms.includes(moduleKey);
@@ -306,6 +339,24 @@ export function getRequiredModuleForPath(pathname?: string | null): AdminModuleK
   return null;
 }
 
+export function isReadOnlyBlockedPath(pathname?: string | null): boolean {
+  if (!pathname) return false;
+  const normalized = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+  return (
+    normalized === "/dashboard/patients/register" ||
+    normalized.startsWith("/dashboard/patients/register/") ||
+    /^\/dashboard\/reports\/[^/]+\/edit(\/|$)/.test(normalized) ||
+    normalized === "/dashboard/inventory/manage" ||
+    normalized.startsWith("/dashboard/inventory/manage/") ||
+    normalized === "/dashboard/doctors/manage" ||
+    normalized.startsWith("/dashboard/doctors/manage/") ||
+    normalized === "/dashboard/settings" ||
+    normalized.startsWith("/dashboard/settings/") ||
+    normalized === "/dashboard/account/lab" ||
+    normalized.startsWith("/dashboard/account/lab/")
+  );
+}
+
 export function isPathAllowedForUser(
   user: RbacUserLike | null | undefined,
   pathname?: string | null
@@ -314,6 +365,9 @@ export function isPathAllowedForUser(
   const role = (user.role || "").toUpperCase();
   if (role !== "STAFF" || !isScopedStaffUser(user)) {
     return true;
+  }
+  if (isReadOnlyUser(user) && isReadOnlyBlockedPath(pathname)) {
+    return false;
   }
   const required = getRequiredModuleForPath(pathname);
   if (!required) return true;
