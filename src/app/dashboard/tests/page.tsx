@@ -19,7 +19,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
-import { fetchFromLaravel, getCleanLetterheadUrl, clearApiCache } from "@/lib/api-client";
+import { fetchFromLaravel, getCleanLetterheadUrl, clearApiCache, getStoredUser } from "@/lib/api-client";
+import { TestPriceExcelActions } from "@/components/test-price-excel-actions";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { TipTapEditor } from "@/components/tiptap-editor";
 import { PrintPreviewDialog } from "@/components/print-preview-dialog";
 import { ExistingParameterPickerModal } from "@/components/existing-parameter-picker-modal";
@@ -218,6 +220,7 @@ export default function TestMasterPage() {
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [isReadOnly, setIsReadOnly] = useState(false);
 
   // Main Test Form State
   const [name, setName] = useState("");
@@ -385,7 +388,11 @@ export default function TestMasterPage() {
     toast.success("Method Added", `"${trimmed}" added and applied!`);
   };
 
-  useEffect(() => { 
+  useEffect(() => {
+    setIsReadOnly(isReadOnlyUser(getStoredUser()));
+    const onUserUpdated = () => setIsReadOnly(isReadOnlyUser(getStoredUser()));
+    window.addEventListener("user-updated", onUserUpdated);
+
     // 1. Instant cache load on client mount (0ms)
     try {
       const cached = localStorage.getItem("lis_cached_tests");
@@ -412,6 +419,8 @@ export default function TestMasterPage() {
     fetchFromLaravel("/lab")
       .then(data => setLabProfile(data))
       .catch(() => {});
+
+    return () => window.removeEventListener("user-updated", onUserUpdated);
   }, []);
 
   const fetchTests = async (forceRefresh?: boolean | any) => {
@@ -1589,10 +1598,10 @@ export default function TestMasterPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in" suppressHydrationWarning>
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-4">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-4">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <FlaskConical className="h-6 w-6 text-primary" />
+            <FlaskConical className="h-6 w-6 text-primary shrink-0" />
             <span>Test Master & Medical Catalog</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -1600,14 +1609,17 @@ export default function TestMasterPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={handleOpenAddDialog}
-            className="rounded-lg px-4 py-2 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>+ Add New Test</span>
-          </Button>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
+          <TestPriceExcelActions onPricesUpdated={() => fetchTests(true)} />
+          {!isReadOnly && (
+            <Button
+              onClick={handleOpenAddDialog}
+              className="col-span-2 sm:col-span-1 h-9 sm:h-9.5 w-full sm:w-auto justify-center rounded-xl px-4 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>+ Add New Test</span>
+            </Button>
+          )}
         </div>
       </div>
 

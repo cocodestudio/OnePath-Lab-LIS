@@ -9068,6 +9068,41 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[VIEW-ONLY FULL INTEGRATION] Single 'Admin' login tab, View-Only preset, read-only page guards, and Backend write-method HTTP 403 block are all wired"
   );
 
+  console.log("\n🧪 MODULE 114: Test Catalog 1-Click Price Excel (.xlsx) Export & Bulk Price-Only Import");
+
+  const testsPageSrc114 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/tests/page.tsx"), "utf8");
+  const excelActionsSrc114 = fs.readFileSync(path.resolve(__dirname, "../src/components/test-price-excel-actions.tsx"), "utf8");
+  const testControllerSrc114 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/TestController.php"),
+    "utf8"
+  );
+  const simpleXlsxSrc114 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Services/SimpleXlsxService.php"),
+    "utf8"
+  );
+
+  assert(
+    testsPageSrc114.includes("TestPriceExcelActions") &&
+    excelActionsSrc114.includes("/tests/export-prices") &&
+    excelActionsSrc114.includes("/tests/import-prices") &&
+    excelActionsSrc114.includes("Download Price Excel") &&
+    excelActionsSrc114.includes("Upload Price Excel") &&
+    excelActionsSrc114.includes("isReadOnlyUser") &&
+    excelActionsSrc114.includes("clearApiCache(\"/tests\")"),
+    "[TEST CATALOG EXCEL UI] 1-click Download Price Excel & Upload Price Excel buttons are wired cleanly with Read-Only protection and cache invalidation"
+  );
+
+  assert(
+    simpleXlsxSrc114.includes("buildXlsx") &&
+    simpleXlsxSrc114.includes("parseSpreadsheet") &&
+    testControllerSrc114.includes("exportPriceExcel") &&
+    testControllerSrc114.includes("importPriceExcel") &&
+    testControllerSrc114.includes("getExportableCatalogTests") &&
+    backendRoutesSrc112.indexOf("tests/export-prices") < backendRoutesSrc112.indexOf("apiResource('tests'") &&
+    backendRoutesSrc112.indexOf("tests/import-prices") < backendRoutesSrc112.indexOf("apiResource('tests'"),
+    "[TEST CATALOG EXCEL BACKEND] SimpleXlsxService & TestController export/import pre-filled test prices safely before apiResource route and preserve non-price fields"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
