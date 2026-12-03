@@ -33,7 +33,7 @@ import {
   getNextSequentialBarcode,
   requestAtomicSequentialBarcodes,
 } from "@/lib/report-settings";
-import { getStoredPackages, type LabPackage, saveReportPackage, resolvePackageTestIds } from "@/lib/packages";
+import { getStoredPackages, fetchPackagesFromApi, type LabPackage, saveReportPackage, resolvePackageTestIds } from "@/lib/packages";
 const InvoiceSheet = dynamic(() => import("@/components/invoice-sheet").then(m => m.InvoiceSheet), { ssr: false });
 import { normalizeBillSettings, type BillLayoutSettings } from "@/lib/bill-settings";
 import { printInvoiceElement } from "@/lib/print-invoice";
@@ -1530,6 +1530,9 @@ function RegisterPatientPage() {
 
       try {
         setAvailablePackages(getStoredPackages());
+        fetchPackagesFromApi().then((pkgs) => {
+          if (Array.isArray(pkgs)) setAvailablePackages(pkgs);
+        }).catch(() => {});
       } catch (e) { }
 
       // Outsource Partner Labs configured by user

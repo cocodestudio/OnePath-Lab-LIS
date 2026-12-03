@@ -172,7 +172,16 @@ export function resolvePackageTestIds(pkg: LabPackage, availableTests: any[] = [
   return resolvedIds;
 }
 
-import { fetchFromLaravel } from "@/lib/api-client";
+import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+
+const LEGACY_STORAGE_KEY = "lis_custom_packages";
+
+export function getPackagesStorageKey(): string {
+  if (typeof window === "undefined") return LEGACY_STORAGE_KEY;
+  const user = getStoredUser();
+  const labId = user?.lab_id || user?.labId || user?.lab?.id || "default";
+  return `lis_custom_packages_${labId}`;
+}
 
 export function normalizePackage(p: any): LabPackage {
   const testIds = Array.isArray(p.testIds)
@@ -194,38 +203,31 @@ export function normalizePackage(p: any): LabPackage {
 }
 
 export function getStoredPackages(): LabPackage[] {
-  if (typeof window === "undefined") return DEFAULT_PACKAGES;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    // Purge legacy unscoped localStorage key so another lab's packages never leak across accounts on same browser
+    if (localStorage.getItem(LEGACY_STORAGE_KEY)) {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+    const raw = localStorage.getItem(getPackagesStorageKey());
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PACKAGES));
-      return DEFAULT_PACKAGES;
+      return [];
     }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      // Auto-migrate corrupted or mock test IDs in existing localStorage
-      const hasCorruptIds = parsed.some(p =>
-        (p.testIds && p.testIds.some((tid: string) => !uuidRegex.test(tid))) ||
-        (p.tests && p.tests.some((t: any) => t.id && !uuidRegex.test(t.id)))
-      );
-      if (hasCorruptIds) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PACKAGES));
-        return DEFAULT_PACKAGES;
-      }
-      return parsed;
+    if (Array.isArray(parsed)) {
+      return parsed.map(normalizePackage);
     }
-    return DEFAULT_PACKAGES;
+    return [];
   } catch (err) {
     console.error("Error reading stored packages:", err);
-    return DEFAULT_PACKAGES;
+    return [];
   }
 }
 
 export function saveStoredPackages(packages: LabPackage[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(packages));
+    localStorage.setItem(getPackagesStorageKey(), JSON.stringify(packages));
   } catch (err) {
     console.error("Error saving stored packages:", err);
   }
@@ -236,10 +238,8 @@ export async function fetchPackagesFromApi(): Promise<LabPackage[]> {
     const res = await fetchFromLaravel("/packages", { skipCache: true });
     if (res && res.status === "success" && Array.isArray(res.data)) {
       const normalized = res.data.map(normalizePackage);
-      if (normalized.length > 0) {
-        saveStoredPackages(normalized);
-        return normalized;
-      }
+      saveStoredPackages(normalized);
+      return normalized;
     }
   } catch (err) {
     console.warn("Failed to fetch packages from API:", err);
@@ -248,82 +248,59 @@ export async function fetchPackagesFromApi(): Promise<LabPackage[]> {
 }
 
 export async function syncLocalPackagesWithBackend(): Promise<LabPackage[]> {
-  const localPackages = getStoredPackages();
-  try {
-    const res = await fetchFromLaravel("/packages/sync", {
-      method: "POST",
-      body: JSON.stringify({ packages: localPackages }),
-      skipCache: true,
-    });
-    if (res && res.status === "success" && Array.isArray(res.data)) {
-      const normalized = res.data.map(normalizePackage);
-      saveStoredPackages(normalized);
-      return normalized;
-    }
-  } catch (err) {
-    console.warn("Failed to sync packages with backend:", err);
-  }
-  return localPackages;
+  // Server is the single source of truth per lab tenant; never upload stale localStorage across sessions
+  return fetchPackagesFromApi();
 }
 
-export function addPackage(pkg: Omit<LabPackage, "id" | "createdAt">): LabPackage {
-  const current = getStoredPackages();
-  const newPkg: LabPackage = {
-    ...pkg,
-    id: `pkg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    createdAt: new Date().toISOString(),
-  };
-  const updated = [newPkg, ...current];
-  saveStoredPackages(updated);
-
-  // Background server persistence
-  fetchFromLaravel("/packages", {
+export async function addPackage(pkg: Omit<LabPackage, "id" | "createdAt">): Promise<LabPackage> {
+  const res = await fetchFromLaravel("/packages", {
     method: "POST",
-    body: JSON.stringify(newPkg),
-  }).catch((err) => {
-    console.warn("Background package create sync failed:", err);
+    body: JSON.stringify(pkg),
+    skipCache: true,
   });
-
-  return newPkg;
+  const saved = res?.data
+    ? normalizePackage(res.data)
+    : {
+        ...pkg,
+        id: `pkg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        createdAt: new Date().toISOString(),
+      };
+  const current = getStoredPackages().filter((p) => p.id !== saved.id);
+  saveStoredPackages([saved, ...current]);
+  return saved;
 }
 
-export function updatePackage(id: string, updates: Partial<LabPackage>): LabPackage | null {
+export async function updatePackage(id: string, updates: Partial<LabPackage>): Promise<LabPackage | null> {
+  const res = await fetchFromLaravel("/packages", {
+    method: "POST",
+    body: JSON.stringify({ id, ...updates }),
+    skipCache: true,
+  });
+  const saved = res?.data ? normalizePackage(res.data) : null;
   const current = getStoredPackages();
-  let updatedItem: LabPackage | null = null;
+  let updatedItem: LabPackage | null = saved;
   const updated = current.map((p) => {
     if (p.id === id) {
-      updatedItem = { ...p, ...updates };
+      updatedItem = saved || { ...p, ...updates };
       return updatedItem;
     }
     return p;
   });
-  saveStoredPackages(updated);
-
-  // Background server persistence
-  if (updatedItem) {
-    fetchFromLaravel("/packages", {
-      method: "POST",
-      body: JSON.stringify({ id, ...updates }),
-    }).catch((err) => {
-      console.warn("Background package update sync failed:", err);
-    });
+  if (saved && !current.some((p) => p.id === id)) {
+    updated.unshift(saved);
   }
-
+  saveStoredPackages(updated);
   return updatedItem;
 }
 
-export function deletePackage(id: string): boolean {
+export async function deletePackage(id: string): Promise<boolean> {
+  await fetchFromLaravel(`/packages/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    skipCache: true,
+  });
   const current = getStoredPackages();
   const filtered = current.filter((p) => p.id !== id);
   saveStoredPackages(filtered);
-
-  // Background server persistence
-  fetchFromLaravel(`/packages/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  }).catch((err) => {
-    console.warn("Background package delete sync failed:", err);
-  });
-
   return true;
 }
 

@@ -9103,6 +9103,48 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[TEST CATALOG EXCEL BACKEND] SimpleXlsxService & TestController export/import pre-filled test prices safely before apiResource route and preserve non-price fields"
   );
 
+  console.log("\n🧪 MODULE 115: Diagnostic Packages Strict Multi-Tenant Isolation & Permanent Predefined Delete");
+
+  const rateListCtrlSrc115 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/RateListController.php"),
+    "utf8"
+  );
+  const pkgCtrlSrc115 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/PackageController.php"),
+    "utf8"
+  );
+  const pkgLibSrc115 = fs.readFileSync(
+    path.resolve(__dirname, "../src/lib/packages.ts"),
+    "utf8"
+  );
+  const pkgPageSrc115 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/tests/packages/page.tsx"),
+    "utf8"
+  );
+  const registerPkgSrc115 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    !rateListCtrlSrc115.includes("->where('lab_id', '!=', $labId)") &&
+    rateListCtrlSrc115.includes("LabPackage::where('lab_id', $labId)") &&
+    pkgCtrlSrc115.includes("resolveSafePackageId") &&
+    pkgCtrlSrc115.includes("ensureCanManagePackages") &&
+    pkgCtrlSrc115.includes("is_active = false"),
+    "[PACKAGE TENANT ISOLATION BACKEND] RateListController & PackageController strictly filter by lab_id, prevent cross-tenant PK collisions, and tombstone deleted default packages"
+  );
+
+  assert(
+    pkgLibSrc115.includes("lis_custom_packages_${labId}") &&
+    pkgLibSrc115.includes("localStorage.removeItem(LEGACY_STORAGE_KEY)") &&
+    !pkgPageSrc115.includes("syncLocalPackagesWithBackend()") &&
+    pkgPageSrc115.includes("await deletePackage(id)") &&
+    pkgPageSrc115.includes("isReadOnlyUser") &&
+    registerPkgSrc115.includes("fetchPackagesFromApi().then"),
+    "[PACKAGE ISOLATION FRONTEND] Frontend scopes package cache per lab_id, stops syncing stale localStorage across accounts, awaits server deletes, and updates registration packages"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

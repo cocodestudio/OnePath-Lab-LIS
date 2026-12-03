@@ -8,7 +8,8 @@ import {
   ChevronLeft, ChevronsLeft, ChevronsRight, RefreshCw, Sparkles,
   Layers, FileSpreadsheet, Percent, Info
 } from "lucide-react";
-import { fetchFromLaravel } from "@/lib/api-client";
+import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { useToast } from "@/components/ui/toast";
 import {
   LabPackage,
@@ -18,7 +19,6 @@ import {
   updatePackage,
   deletePackage,
   fetchPackagesFromApi,
-  syncLocalPackagesWithBackend
 } from "@/lib/packages";
 
 export default function PackagesPage() {
@@ -35,6 +35,7 @@ export default function PackagesPage() {
   // Inline Form State (NO DIALOG / MODAL)
   const [isInlineFormOpen, setIsInlineFormOpen] = useState(false);
   const [editingPackageId, setEditingPackageId] = useState<string | null>(null);
+  const [isReadOnly, setIsReadOnly] = useState(false);
 
   // Form Fields
   const [packageName, setPackageName] = useState("");
@@ -48,6 +49,7 @@ export default function PackagesPage() {
   const [testCategoryFilter, setTestCategoryFilter] = useState("ALL");
 
   useEffect(() => {
+    setIsReadOnly(isReadOnlyUser(getStoredUser()));
     loadPackages();
     loadTests();
 
@@ -61,17 +63,16 @@ export default function PackagesPage() {
   }, []);
 
   const loadPackages = async () => {
-    // 1. Instant local render
+    // 1. Instant local render (lab-scoped)
     const list = getStoredPackages();
-    setPackages(list);
+    if (list.length > 0) {
+      setPackages(list);
+    }
 
-    // 2. Fetch fresh packages from server & sync
+    // 2. Always fetch authoritative lab-scoped packages from server (respecting empty/deleted state)
     try {
-      await syncLocalPackagesWithBackend();
       const serverList = await fetchPackagesFromApi();
-      if (serverList && serverList.length > 0) {
-        setPackages(serverList);
-      }
+      setPackages(Array.isArray(serverList) ? serverList : []);
     } catch (err) {
       console.warn("Failed to sync packages from server:", err);
     }
@@ -185,7 +186,7 @@ export default function PackagesPage() {
   }, [allTests, testSearch, testCategoryFilter]);
 
   // Save or Update Package
-  const handleSavePackage = (e: React.FormEvent) => {
+  const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!packageName.trim()) {
       toast.error("Validation Error", "Please enter a valid package name.");
@@ -204,39 +205,47 @@ export default function PackagesPage() {
       return;
     }
 
-    if (editingPackageId) {
-      updatePackage(editingPackageId, {
-        name: packageName.trim(),
-        code: packageCode.trim().toUpperCase(),
-        price: parsedPackagePrice,
-        description: packageDesc.trim(),
-        testIds: selectedTestIds,
-        tests: selectedTestObjects,
-      });
-      toast.success("Updated", `Package ${packageName} updated successfully.`);
-    } else {
-      addPackage({
-        name: packageName.trim(),
-        code: packageCode.trim().toUpperCase(),
-        price: parsedPackagePrice,
-        description: packageDesc.trim(),
-        testIds: selectedTestIds,
-        tests: selectedTestObjects,
-      });
-      toast.success("Created", `Package ${packageName} created successfully.`);
-    }
+    try {
+      if (editingPackageId) {
+        await updatePackage(editingPackageId, {
+          name: packageName.trim(),
+          code: packageCode.trim().toUpperCase(),
+          price: parsedPackagePrice,
+          description: packageDesc.trim(),
+          testIds: selectedTestIds,
+          tests: selectedTestObjects,
+        });
+        toast.success("Updated", `Package ${packageName} updated successfully.`);
+      } else {
+        await addPackage({
+          name: packageName.trim(),
+          code: packageCode.trim().toUpperCase(),
+          price: parsedPackagePrice,
+          description: packageDesc.trim(),
+          testIds: selectedTestIds,
+          tests: selectedTestObjects,
+        });
+        toast.success("Created", `Package ${packageName} created successfully.`);
+      }
 
-    loadPackages();
-    setIsInlineFormOpen(false);
-    setEditingPackageId(null);
+      await loadPackages();
+      setIsInlineFormOpen(false);
+      setEditingPackageId(null);
+    } catch (err: any) {
+      toast.error("Save Failed", err?.message || "Could not save diagnostic package.");
+    }
   };
 
   // Delete Package
-  const handleDeletePackage = (id: string, name: string) => {
+  const handleDeletePackage = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete the package "${name}"?`)) {
-      deletePackage(id);
-      toast.success("Deleted", `Package ${name} was removed.`);
-      loadPackages();
+      try {
+        await deletePackage(id);
+        toast.success("Deleted", `Package ${name} was removed.`);
+        await loadPackages();
+      } catch (err: any) {
+        toast.error("Delete Failed", err?.message || "Could not delete diagnostic package.");
+      }
     }
   };
 
@@ -292,23 +301,25 @@ export default function PackagesPage() {
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={isInlineFormOpen ? handleCancelForm : handleOpenCreate}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:-translate-y-px transition-all cursor-pointer ring-inset-top"
-          >
-            {isInlineFormOpen ? (
-              <>
-                <X className="h-4 w-4" />
-                <span>Close Panel</span>
-              </>
-            ) : (
-              <>
-                <Plus className="h-4 w-4" />
-                <span>New Package</span>
-              </>
-            )}
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={isInlineFormOpen ? handleCancelForm : handleOpenCreate}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:-translate-y-px transition-all cursor-pointer ring-inset-top"
+            >
+              {isInlineFormOpen ? (
+                <>
+                  <X className="h-4 w-4" />
+                  <span>Close Panel</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>New Package</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -634,24 +645,26 @@ export default function PackagesPage() {
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(pkg)}
-                            className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-                            title="Edit Package"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePackage(pkg.id, pkg.name)}
-                            className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                            title="Delete Package"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {!isReadOnly && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(pkg)}
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                              title="Edit Package"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePackage(pkg.id, pkg.name)}
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                              title="Delete Package"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {/* Package Name & Description */}
@@ -811,24 +824,28 @@ export default function PackagesPage() {
 
                       {/* Actions */}
                       <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(pkg)}
-                            className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-                            title="Edit Package"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePackage(pkg.id, pkg.name)}
-                            className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                            title="Delete Package"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {!isReadOnly ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(pkg)}
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                              title="Edit Package"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePackage(pkg.id, pkg.name)}
+                              className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                              title="Delete Package"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-muted-foreground">View-Only</span>
+                        )}
                       </td>
                     </tr>
                   );
