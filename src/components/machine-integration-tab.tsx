@@ -649,7 +649,7 @@ pause
               title="Download 1-Click Silent Background Service Installer - Auto starts on PC boot, 0 console windows"
             >
               <Zap className="h-4 w-4" />
-              <span>1-Click Silent Auto-Start (.bat)</span>
+              <span>Silent Auto-Start (.bat)</span>
             </button>
           </div>
         </div>
@@ -798,8 +798,8 @@ pause
                         type="button"
                         onClick={() => setCatalogCategory(cat.id)}
                         className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${catalogCategory === cat.id
-                            ? "bg-primary text-primary-foreground shadow-xs"
-                            : "bg-background/90 text-muted-foreground hover:text-foreground border border-border/60 hover:bg-muted"
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "bg-background/90 text-muted-foreground hover:text-foreground border border-border/60 hover:bg-muted"
                           }`}
                       >
                         {cat.label}
@@ -849,8 +849,8 @@ pause
                               key={a.id}
                               onClick={() => handleSelectPreset(a.id)}
                               className={`p-2.5 sm:p-3 rounded-xl border text-xs transition-all cursor-pointer flex items-center justify-between gap-2.5 min-w-0 w-full overflow-hidden ${isCurrent
-                                  ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
-                                  : "bg-card border-border/60 hover:border-primary/40 hover:bg-primary/5"
+                                ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/30"
+                                : "bg-card border-border/60 hover:border-primary/40 hover:bg-primary/5"
                                 }`}
                             >
                               <div className="min-w-0 flex-1 overflow-hidden space-y-0.5">

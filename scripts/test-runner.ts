@@ -377,6 +377,26 @@ assert(
   "[ZERO REGRESSION] Standard clinical analytes (CBC, LFT, KFT, Lipid, Sugar) are strictly NOT Custom Editor"
 );
 
+// Test 19b: Word-boundary analyte detection must NOT match 'Contrast', 'Mastoids', 'Gastric', 'Breast'
+assert(
+  isGenuineCustomEditorTest({
+    name: "MRI Head / Brain– With Contrast",
+    category: "Radiology / Imaging",
+    fieldType: "Custom Editor",
+    customLayout: "<p>IMPRESSION: Normal</p>",
+  }) === true,
+  "[BUG FIX] Contrast MRI/CT keeps Custom Editor layout (does not falsely match 'ast' in 'contrast')"
+);
+assert(
+  isGenuineCustomEditorTest({
+    name: "X Ray Mastoids: Towne view",
+    category: "Radiology / Imaging",
+    fieldType: "Custom Editor",
+    customLayout: "<p>IMPRESSION: Normal</p>",
+  }) === true,
+  "[BUG FIX] X Ray Mastoids keeps Custom Editor layout (does not falsely match 'ast')"
+);
+
 // ==============================================================================
 // 7. Test Catalog Edit & Invalidation Propagation Engine
 // ==============================================================================
@@ -7047,7 +7067,7 @@ const machineTabSrc87 = fs.readFileSync(
 );
 assert(
   machineTabSrc87.includes("Download OnePath-Bridge.exe") &&
-  machineTabSrc87.includes("1-Click Silent Auto-Start (.bat)") &&
+  machineTabSrc87.includes("Silent Auto-Start (.bat)") &&
   !machineTabSrc87.includes("Virtual Test Studio</span>") &&
   !machineTabSrc87.includes("Starter (.bat)</span>"),
   "[UI STREAMLINED 2-BUTTON SUITE] machine-integration-tab.tsx provides clean 2-button interface (Bridge EXE + Silent Service)"
@@ -7089,7 +7109,7 @@ assert(
 assert(
   machineTabSrc87.includes("handleDownloadSilentInstaller") &&
   machineTabSrc87.includes("INSTALL_SILENT_SERVICE.bat") &&
-  machineTabSrc87.includes("1-Click Silent Auto-Start (.bat)"),
+  machineTabSrc87.includes("Silent Auto-Start (.bat)"),
   "[UI 1-CLICK SILENT SERVICE DOWNLOAD] machine-integration-tab.tsx provides 1-click download of INSTALL_SILENT_SERVICE.bat with inlined credentials"
 );
 
@@ -7492,37 +7512,37 @@ function resolveInvoiceQrDownloadUrl(invoice: any, invoiceCustomId: string = "")
 // 91.1 Invoice QR Code URL resolution tests
 assert(
   resolveInvoiceQrDownloadUrl({ reportId: "01944e88-92f1-7299-9b78-cb7328bf5c4d" }) ===
-    "https://lis.onepathlab.com/r/01944e88-92f1-7299-9b78-cb7328bf5c4d",
+  "https://lis.onepathlab.com/r/01944e88-92f1-7299-9b78-cb7328bf5c4d",
   "[INVOICE QR URL] Resolves directly to /r/{reportId} when reportId is provided"
 );
 
 assert(
   resolveInvoiceQrDownloadUrl({ report_id: "01944e88-snake-case-uuid-12345" }) ===
-    "https://lis.onepathlab.com/r/01944e88-snake-case-uuid-12345",
+  "https://lis.onepathlab.com/r/01944e88-snake-case-uuid-12345",
   "[INVOICE QR URL] Resolves to /r/{report_id} when snake_case report_id is provided"
 );
 
 assert(
   resolveInvoiceQrDownloadUrl({ report: { customId: "OPL-REP-2026-0091" } }) ===
-    "https://lis.onepathlab.com/r/OPL-REP-2026-0091",
+  "https://lis.onepathlab.com/r/OPL-REP-2026-0091",
   "[INVOICE QR URL] Resolves to /r/{customId} when nested report.customId is provided"
 );
 
 assert(
   resolveInvoiceQrDownloadUrl({ reports: [{ id: "rep-nested-first-uuid" }] }) ===
-    "https://lis.onepathlab.com/r/rep-nested-first-uuid",
+  "https://lis.onepathlab.com/r/rep-nested-first-uuid",
   "[INVOICE QR URL] Resolves to /r/{reports[0].id} for multi-report bookings"
 );
 
 assert(
   resolveInvoiceQrDownloadUrl({ id: "bill-uuid-777", customId: "OPL-INV-2026-001" }) ===
-    "https://lis.onepathlab.com/r/bill-uuid-777",
+  "https://lis.onepathlab.com/r/bill-uuid-777",
   "[INVOICE QR URL] Falls back to bill ID if report ID is not yet attached"
 );
 
 assert(
   resolveInvoiceQrDownloadUrl({}, "OPL-INV-FALLBACK") ===
-    "https://lis.onepathlab.com/r/OPL-INV-FALLBACK",
+  "https://lis.onepathlab.com/r/OPL-INV-FALLBACK",
   "[INVOICE QR URL] Falls back to invoiceCustomId when invoice object has no direct IDs"
 );
 
@@ -9143,6 +9163,97 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     pkgPageSrc115.includes("isReadOnlyUser") &&
     registerPkgSrc115.includes("fetchPackagesFromApi().then"),
     "[PACKAGE ISOLATION FRONTEND] Frontend scopes package cache per lab_id, stops syncing stale localStorage across accounts, awaits server deletes, and updates registration packages"
+  );
+
+  console.log("\n🧪 MODULE 116: Lab-Scoped Self-Service Catalog Sync & Selective --price-codes");
+
+  const syncCmdSrc116 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Console/Commands/SyncCatalogCommand.php"),
+    "utf8"
+  );
+  const testCtrlSrc116 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/TestController.php"),
+    "utf8"
+  );
+  const testsPageSrc116 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/tests/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    syncCmdSrc116.includes("--price-codes=") &&
+    syncCmdSrc116.includes("'custom_layout' =>") &&
+    testCtrlSrc116.includes("function syncMyLabCatalog") &&
+    testCtrlSrc116.includes("ensureAdminAccess") &&
+    backendRoutesSrc112.indexOf("tests/sync-catalog") < backendRoutesSrc112.indexOf("apiResource('tests'"),
+    "[CATALOG SYNC BACKEND] SyncCatalogCommand supports selective --price-codes & custom_layout, and TestController::syncMyLabCatalog enforces RBAC + lab_id isolation before apiResource"
+  );
+
+  assert(
+    testsPageSrc116.includes("handleSyncLabCatalog") &&
+    testsPageSrc116.includes('fetchFromLaravel("/tests/sync-catalog"') &&
+    testsPageSrc116.includes("Sync New Tests") &&
+    testsPageSrc116.includes('clearApiCache("/tests")'),
+    "[CATALOG SYNC FRONTEND] Test Master page exposes Sync New Tests action for Admin (non-read-only) with cache invalidation"
+  );
+
+  console.log("\n🧪 MODULE 117: Tests Rate Lists (Self/Centre/Receptionist 1-Click Assign + Excel) & B2B Rate List Move");
+
+  const sidebarSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"),
+    "utf8"
+  );
+  const testsTabsSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/tests-nav-tabs.tsx"),
+    "utf8"
+  );
+  const patientRatePageSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/tests/rate-lists/page.tsx"),
+    "utf8"
+  );
+  const assignPanelSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/patient-rate-list-assignment-panel.tsx"),
+    "utf8"
+  );
+  const ratesTableSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/patient-rate-list-rates-table.tsx"),
+    "utf8"
+  );
+  const patientRateCtrlSrc117 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/PatientRateListController.php"),
+    "utf8"
+  );
+
+  const b2bCenterNavMatch117 = sidebarSrc117.match(/name:\s*"B2B & Centers"[\s\S]*?children:\s*\[([\s\S]*?)\]/);
+  const testsNavMatch117 = sidebarSrc117.match(/name:\s*"Tests"[\s\S]*?children:\s*\[([\s\S]*?)\]/);
+  const b2bCenterChildren117 = b2bCenterNavMatch117?.[1] || "";
+  const testsChildren117 = testsNavMatch117?.[1] || "";
+
+  assert(
+    b2bCenterChildren117.includes('"/dashboard/ratelist"') &&
+    testsChildren117.includes('"/dashboard/tests/rate-lists"') &&
+    !testsChildren117.includes('"/dashboard/ratelist"') &&
+    testsTabsSrc117.includes('href: "/dashboard/tests/rate-lists"') &&
+    !testsTabsSrc117.includes('href: "/dashboard/ratelist"') &&
+    getRequiredModuleForPath("/dashboard/ratelist") === "mod_b2b" &&
+    getRequiredModuleForPath("/dashboard/tests/rate-lists") === "mod_tests",
+    "[RATE LIST NAV & RBAC MOVE] B2B Rate List moved under B2B & Centers (mod_b2b), Tests tab exposes new Patient Rate Lists (mod_tests)"
+  );
+
+  assert(
+    patientRatePageSrc117.includes('/rate-lists?scope=PATIENT') &&
+    !patientRatePageSrc117.includes("<TestsNavTabs") &&
+    patientRatePageSrc117.includes('/rate-lists/patient/assignables') &&
+    patientRatePageSrc117.includes('/rate-lists/patient/assign') &&
+    patientRatePageSrc117.includes('/export-excel') &&
+    patientRatePageSrc117.includes('/import-excel') &&
+    patientRatePageSrc117.includes('localStorage.removeItem("lis_cached_tests")') &&
+    assignPanelSrc117.includes("Assign to") &&
+    ratesTableSrc117.includes("Download Excel") &&
+    ratesTableSrc117.includes("Upload Excel") &&
+    patientRateCtrlSrc117.includes("applyUserPatientPricingScoping") &&
+    patientRateCtrlSrc117.includes("SimpleXlsxService::buildXlsx"),
+    "[PATIENT RATE LISTS E2E] Create, Clone, Excel Download/Upload, 1-Click Multi-Role Assign (Self/Centres/Receptionists), and Global Price Scoping wired (no top tab switcher)"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

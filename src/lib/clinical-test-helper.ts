@@ -8,122 +8,63 @@
  *   Histopathology, Cytology, FNAC) retain their rich-text / custom-table editors.
  */
 
-const STANDARD_ANALYTE_KEYWORDS = [
-  // Carbohydrate metabolism / Diabetes
+const STANDARD_ANALYTE_PHRASES = [
   "sugar",
   "glucose",
-  "fbs",
-  "ppbs",
-  "rbs",
-  "gtt",
-  "pgtt",
-  "ogtt",
-  "hba1c",
   "glycated",
   "insulin",
   "c-peptide",
   "c peptide",
-
-  // Lipid profile
   "lipid",
   "cholesterol",
   "triglyceride",
-  "hdl",
-  "ldl",
-  "vldl",
-
-  // Liver function
   "bilirubin",
-  "sgot",
-  "sgpt",
-  "ast",
-  "alt",
   "alkaline phosphatase",
-  "alp",
   "protein",
   "albumin",
   "globulin",
   "a:g ratio",
-  "ggt",
-  "lft",
-
-  // Kidney function & Electrolytes
   "urea",
-  "bun",
   "creatinine",
   "uric acid",
-  "kft",
-  "rft",
-  "sodium",
-  "potassium",
-  "chloride",
-  "calcium",
-  "phosphorus",
-  "magnesium",
   "electrolyte",
-
-  // Hematology & Hemogram
   "complete blood count",
-  "cbc",
   "hemogram",
   "haemogram",
   "hemoglobin",
   "haemoglobin",
-  "hb",
-  "tlc",
-  "dlc",
-  "wbc",
-  "rbc",
   "platelet",
-  "pcv",
   "hematocrit",
-  "mcv",
-  "mch",
-  "mchc",
-  "rdw",
-  "esr",
   "reticulocyte",
   "bleeding time",
   "clotting time",
-  "pt/inr",
-  "aptt",
-
-  // Thyroid & Endocrine
+  "calcium",
+  "phosphorus",
+  "magnesium",
+  "sodium",
+  "potassium",
+  "chloride",
   "thyroid",
-  "tsh",
-  "t3",
-  "t4",
-  "ft3",
-  "ft4",
-  "psa",
   "prolactin",
   "ferritin",
   "vitamin",
-
-  // Serology & Infectious (standard rapid/quantitative)
-  "crp",
   "c-reactive",
   "ra factor",
-  "aso",
-  "vdrl",
-  "rpr",
-  "hiv",
-  "hbsag",
-  "hcv",
   "dengue",
   "malaria",
   "typhoid",
   "widal test (tube",
   "widal tube",
-
-  // Routine Urine & Stool
   "urine routine",
   "stool routine",
   "pregnancy",
-  "upt",
   "blood group",
   "rh type",
 ];
+
+// Match short acronyms on word boundaries so e.g. "Contrast", "Mastoids", "Gastric", "Cobalt" never falsely match "ast"/"alt"
+const STANDARD_ANALYTE_ACRONYM_REGEX =
+  /\b(?:fbs|ppbs|rbs|gtt|pgtt|ogtt|hba1c|hdl|ldl|vldl|sgot|sgpt|ast|alt|alp|ggt|lft|bun|kft|rft|cbc|hb|tlc|dlc|wbc|rbc|pcv|mcv|mch|mchc|rdw|esr|pt\/inr|aptt|tsh|t3|t4|ft3|ft4|psa|crp|aso|vdrl|rpr|hiv|hbsag|hcv|upt)\b/i;
 
 /**
  * Checks if a test name represents a standard clinical pathology/biochemistry analyte parameter
@@ -131,7 +72,8 @@ const STANDARD_ANALYTE_KEYWORDS = [
 export function isStandardAnalyteTest(name: string): boolean {
   if (!name) return false;
   const n = name.trim().toLowerCase();
-  return STANDARD_ANALYTE_KEYWORDS.some((kw) => n.includes(kw));
+  if (STANDARD_ANALYTE_PHRASES.some((kw) => n.includes(kw))) return true;
+  return STANDARD_ANALYTE_ACRONYM_REGEX.test(n);
 }
 
 /**

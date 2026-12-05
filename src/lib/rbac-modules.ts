@@ -125,7 +125,7 @@ export const ADMIN_MODULE_DEFINITIONS: AdminModuleDefinition[] = [
   {
     key: "mod_b2b",
     label: "B2B & Collection Centers",
-    description: "B2B partner sales ledger and collection center wallets",
+    description: "B2B partner sales ledger, rate lists, and collection center wallets",
     category: "Management & Admin",
     defaultHref: "/dashboard/b2b/sales",
   },
@@ -307,14 +307,17 @@ export function getRequiredModuleForPath(pathname?: string | null): AdminModuleK
   ) {
     return "mod_cases";
   }
-  if (normalized === "/dashboard/b2b" || normalized.startsWith("/dashboard/b2b/")) {
+  if (
+    normalized === "/dashboard/b2b" ||
+    normalized.startsWith("/dashboard/b2b/") ||
+    normalized === "/dashboard/ratelist" ||
+    normalized.startsWith("/dashboard/ratelist/")
+  ) {
     return "mod_b2b";
   }
   if (
     normalized === "/dashboard/tests" ||
-    normalized.startsWith("/dashboard/tests/") ||
-    normalized === "/dashboard/ratelist" ||
-    normalized.startsWith("/dashboard/ratelist/")
+    normalized.startsWith("/dashboard/tests/")
   ) {
     return "mod_tests";
   }

@@ -62,6 +62,7 @@ const navigation: NavItem[] = [
     children: [
       { name: "Sales", href: "/dashboard/b2b" },
       { name: "Wallet", href: "/dashboard/b2b/wallets" },
+      { name: "Rate List", href: "/dashboard/ratelist" },
     ],
   },
   {
@@ -72,7 +73,7 @@ const navigation: NavItem[] = [
       { name: "Tests Count", href: "/dashboard/tests/count" },
       { name: "Worksheet", href: "/dashboard/tests/worksheet" },
       { name: "Packages", href: "/dashboard/tests/packages" },
-      { name: "Rate List", href: "/dashboard/ratelist" },
+      { name: "Rate Lists", href: "/dashboard/tests/rate-lists" },
     ],
   },
   {

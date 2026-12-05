@@ -43,8 +43,8 @@ export function TestsNavTabs({ className = "" }: TestsNavTabsProps) {
       icon: Boxes,
     },
     {
-      name: "Rate List",
-      href: "/dashboard/ratelist",
+      name: "Rate Lists",
+      href: "/dashboard/tests/rate-lists",
       icon: Tag,
     },
   ];
