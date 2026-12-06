@@ -22,7 +22,13 @@ interface PatientRateListAssignmentPanelProps {
   activeRateListId: number | null;
   isLoading: boolean;
   isReadOnly: boolean;
-  onAssignUsers: (assignments: Array<{ user_id: number | string; rate_list_id: number | null }>) => Promise<void>;
+  onAssignUsers: (
+    assignments: Array<{
+      user_id: number | string;
+      rate_list_id: number | null;
+      allowed_rate_list_ids?: number[];
+    }>
+  ) => Promise<void>;
 }
 
 const ROLE_FILTERS = [
@@ -102,7 +108,18 @@ export function PatientRateListAssignmentPanel({
     try {
       setIsSavingBulk(true);
       await onAssignUsers(
-        chosen.map((a) => ({ user_id: a.id, rate_list_id: targetRateListId }))
+        chosen.map((a) => {
+          const currentAllowed = Array.isArray(a.allowed_rate_list_ids) ? a.allowed_rate_list_ids : [];
+          if (targetRateListId === null) {
+            return { user_id: a.id, rate_list_id: null, allowed_rate_list_ids: [] };
+          }
+          const nextAllowed = Array.from(new Set([...currentAllowed, targetRateListId]));
+          return {
+            user_id: a.id,
+            rate_list_id: targetRateListId,
+            allowed_rate_list_ids: nextAllowed,
+          };
+        })
       );
       setSelectedIds({});
     } finally {
@@ -110,10 +127,69 @@ export function PatientRateListAssignmentPanel({
     }
   };
 
-  const handleSingleRowAssign = async (userId: number | string, nextRateListId: number | null) => {
+  const handleEnableForAllReceptionists = async () => {
+    if (!activeRateList) return;
+    const receptionists = accounts.filter((a) => a.role === "RECEPTIONIST");
+    if (receptionists.length === 0) return;
     try {
-      setSavingUserId(String(userId));
-      await onAssignUsers([{ user_id: userId, rate_list_id: nextRateListId }]);
+      setIsSavingBulk(true);
+      await onAssignUsers(
+        receptionists.map((a) => {
+          const currentAllowed = Array.isArray(a.allowed_rate_list_ids) ? a.allowed_rate_list_ids : [];
+          const nextAllowed = Array.from(new Set([...currentAllowed, activeRateList.id]));
+          return {
+            user_id: a.id,
+            rate_list_id: a.patient_rate_list_id ?? activeRateList.id,
+            allowed_rate_list_ids: nextAllowed,
+          };
+        })
+      );
+    } finally {
+      setIsSavingBulk(false);
+    }
+  };
+
+  const handleSingleRowAssign = async (acc: AssignableAccountRow, nextRateListId: number | null) => {
+    try {
+      setSavingUserId(String(acc.id));
+      const currentAllowed = Array.isArray(acc.allowed_rate_list_ids) ? acc.allowed_rate_list_ids : [];
+      const nextAllowed =
+        nextRateListId === null
+          ? currentAllowed
+          : Array.from(new Set([...currentAllowed, nextRateListId]));
+      await onAssignUsers([
+        {
+          user_id: acc.id,
+          rate_list_id: nextRateListId,
+          allowed_rate_list_ids: nextAllowed,
+        },
+      ]);
+    } finally {
+      setSavingUserId(null);
+    }
+  };
+
+  const handleToggleAllowedRateList = async (acc: AssignableAccountRow, rateListId: number) => {
+    const currentAllowed = Array.isArray(acc.allowed_rate_list_ids) ? acc.allowed_rate_list_ids : [];
+    const exists = currentAllowed.includes(rateListId);
+    const nextAllowed = exists
+      ? currentAllowed.filter((id) => id !== rateListId)
+      : [...currentAllowed, rateListId];
+
+    let nextDefault = acc.patient_rate_list_id ?? null;
+    if (exists && Number(nextDefault) === Number(rateListId)) {
+      nextDefault = nextAllowed[0] ?? null;
+    }
+
+    try {
+      setSavingUserId(String(acc.id));
+      await onAssignUsers([
+        {
+          user_id: acc.id,
+          rate_list_id: nextDefault,
+          allowed_rate_list_ids: nextAllowed,
+        },
+      ]);
     } finally {
       setSavingUserId(null);
     }
@@ -193,6 +269,20 @@ export function PatientRateListAssignmentPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {accounts.some((a) => a.role === "RECEPTIONIST") && activeRateList && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isReadOnly || isSavingBulk}
+                onClick={handleEnableForAllReceptionists}
+                className="h-8 gap-1.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                <span>Add &quot;{activeRateList.name}&quot; to All Receptionists</span>
+              </Button>
+            )}
+
             <Button
               type="button"
               size="sm"
@@ -239,8 +329,8 @@ export function PatientRateListAssignmentPanel({
                 </th>
                 <th className="py-3 px-4">Account / Centre Name</th>
                 <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4">Assigned Rate List (Switch)</th>
+                <th className="py-3 px-4">Default Rate List</th>
+                <th className="py-3 px-4">Allowed Rate Lists (Multi-Select)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50 text-xs">
@@ -261,6 +351,7 @@ export function PatientRateListAssignmentPanel({
                 filteredAccounts.map((acc) => {
                   const rowSaving = savingUserId === String(acc.id);
                   const isChecked = !!selectedIds[String(acc.id)];
+                  const allowedIds = Array.isArray(acc.allowed_rate_list_ids) ? acc.allowed_rate_list_ids : [];
                   return (
                     <tr
                       key={String(acc.id)}
@@ -285,12 +376,11 @@ export function PatientRateListAssignmentPanel({
                         {acc.lab_name && acc.lab_name !== acc.name && (
                           <div className="text-[11px] text-muted-foreground">{acc.lab_name}</div>
                         )}
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          {acc.email || "—"} {acc.phone ? `· ${acc.phone}` : ""}
+                        </div>
                       </td>
                       <td className="py-3 px-4">{getRoleBadge(acc)}</td>
-                      <td className="py-3 px-4 text-muted-foreground">
-                        <div>{acc.email || "—"}</div>
-                        {acc.phone && <div className="text-[11px] font-mono">{acc.phone}</div>}
-                      </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
                           <select
@@ -298,13 +388,13 @@ export function PatientRateListAssignmentPanel({
                             value={acc.patient_rate_list_id ? String(acc.patient_rate_list_id) : ""}
                             onChange={(e) =>
                               handleSingleRowAssign(
-                                acc.id,
+                                acc,
                                 e.target.value ? Number(e.target.value) : null
                               )
                             }
-                            className="w-full max-w-[260px] h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            className="w-full max-w-[200px] h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                           >
-                            <option value="">Default Catalog (Base MRP)</option>
+                            <option value="">Base Catalog (MRP)</option>
                             {rateLists.map((rl) => (
                               <option key={rl.id} value={String(rl.id)}>
                                 {rl.name}
@@ -312,6 +402,32 @@ export function PatientRateListAssignmentPanel({
                             ))}
                           </select>
                           {rowSaving && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1.5 max-w-[360px]">
+                          {rateLists.length === 0 ? (
+                            <span className="text-[11px] text-muted-foreground">Create rate lists first</span>
+                          ) : (
+                            rateLists.map((rl) => {
+                              const enabled = allowedIds.includes(Number(rl.id));
+                              return (
+                                <button
+                                  key={rl.id}
+                                  type="button"
+                                  disabled={isReadOnly || rowSaving}
+                                  onClick={() => handleToggleAllowedRateList(acc, Number(rl.id))}
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                                    enabled
+                                      ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                                      : "bg-background text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                                  }`}
+                                >
+                                  {enabled ? `✓ ${rl.name}` : `+ ${rl.name}`}
+                                </button>
+                              );
+                            })
+                          )}
                         </div>
                       </td>
                     </tr>

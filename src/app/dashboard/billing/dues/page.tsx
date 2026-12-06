@@ -14,6 +14,7 @@ import { AcceptDueModal } from "@/components/accept-due-modal";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 import { normalizeBillSettings, type BillLayoutSettings, defaultBillLayoutSettings } from "@/lib/bill-settings";
 import { printInvoiceElement } from "@/lib/print-invoice";
+import { getStartOfMonthStr, getTodayStr } from "@/lib/date-utils";
 import {
   Dialog,
   DialogContent,
@@ -65,10 +66,10 @@ export default function DueReportsPage() {
   const userRole = String(currentUser?.role || "").toUpperCase();
   const isCollectionCenter = userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE";
 
-  // Date range defaults: All Time by default so all outstanding dues across centres are immediately visible
-  const [startDate, setStartDate] = useState<string>("");
-  const [endDate, setEndDate] = useState<string>("");
-  const [datePreset, setDatePreset] = useState<string>("all");
+  // Date range defaults: Current month (This Month) by default
+  const [startDate, setStartDate] = useState<string>(() => getStartOfMonthStr());
+  const [endDate, setEndDate] = useState<string>(() => getTodayStr());
+  const [datePreset, setDatePreset] = useState<string>("thisMonth");
 
   const [bills, setBills] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -186,10 +187,12 @@ export default function DueReportsPage() {
         });
       }
 
-      // Cache client-side for rapid reload
-      if (datePreset === "all" && activePage === 1 && !searchQuery) {
+      // Cache client-side for rapid reload (scoped to current month default)
+      if (datePreset === "thisMonth" && activePage === 1 && !searchQuery) {
         try {
           localStorage.setItem(`lis_cached_due_report_v2_${activeCenter}`, JSON.stringify({
+            preset: "thisMonth",
+            startDate: activeStart,
             data: rawList,
             total: res?.total ?? rawList.length,
             last_page: res?.last_page ?? 1,
@@ -215,12 +218,14 @@ export default function DueReportsPage() {
 
     let foundCache = false;
     try {
+      const currentMonthStart = getStartOfMonthStr();
       const cached =
         localStorage.getItem(`lis_cached_due_report_v2_${newCenter}`) ||
         (newCenter === "MAIN_LAB" ? localStorage.getItem("lis_cached_due_report_MAIN_LAB") : null);
       if (cached) {
         const parsed = JSON.parse(cached);
-        const list = Array.isArray(parsed) ? parsed : (parsed?.data || []);
+        const matchesCurrentMonth = parsed?.preset === "thisMonth" && parsed?.startDate === currentMonthStart;
+        const list = matchesCurrentMonth ? (parsed?.data || []) : [];
         if (Array.isArray(list) && list.length > 0) {
           setBills(list);
           foundCache = true;
@@ -262,11 +267,9 @@ export default function DueReportsPage() {
       d.setDate(d.getDate() - 7);
       s = formatDateOnly(d);
       e = formatDateOnly(today);
-    } else if (preset === "30days") {
-      const d = new Date();
-      d.setDate(d.getDate() - 30);
-      s = formatDateOnly(d);
-      e = formatDateOnly(today);
+    } else if (preset === "thisMonth") {
+      s = getStartOfMonthStr();
+      e = getTodayStr();
     } else if (preset === "all") {
       s = "";
       e = "";
@@ -284,6 +287,7 @@ export default function DueReportsPage() {
     const initialCenter = isCC ? String(user?.id || "ALL") : "MAIN_LAB";
 
     try {
+      const currentMonthStart = getStartOfMonthStr();
       const cached =
         localStorage.getItem(`lis_cached_due_report_v2_${initialCenter}`) ||
         (!isCC ? localStorage.getItem("lis_cached_due_report_v2_MAIN_LAB") : null) ||
@@ -291,7 +295,8 @@ export default function DueReportsPage() {
         localStorage.getItem("lis_cached_due_report_v2");
       if (cached) {
         const parsed = JSON.parse(cached);
-        const list = Array.isArray(parsed) ? parsed : (parsed?.data || []);
+        const matchesCurrentMonth = parsed?.preset === "thisMonth" && parsed?.startDate === currentMonthStart;
+        const list = matchesCurrentMonth ? (parsed?.data || []) : [];
         if (Array.isArray(list) && list.length > 0) {
           setBills(list);
           if (parsed && typeof parsed.total === "number") {
@@ -540,7 +545,7 @@ export default function DueReportsPage() {
               { id: "today", label: "Today" },
               { id: "yesterday", label: "Yesterday" },
               { id: "7days", label: "Last 7 Days" },
-              { id: "30days", label: "Last 30 Days" },
+              { id: "thisMonth", label: "This Month" },
               { id: "all", label: "All Time" },
             ].map((p) => (
               <button

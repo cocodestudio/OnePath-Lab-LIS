@@ -174,6 +174,25 @@ interface CacheEntry {
 
 const apiMemoryCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
+let lastAuthCacheScope = "";
+
+function getAuthCacheScope(tokenOverride?: string | null): string {
+  if (typeof window === "undefined") return "ssr";
+  const u = getStoredUser();
+  const labPart = String(u?.lab_id || u?.labId || "nolab").trim() || "nolab";
+  const userPart = String(u?.id || u?.email || "nouser").trim() || "nouser";
+  const rawToken = (tokenOverride ?? getStoredToken() ?? "").trim();
+  const tokPart = rawToken ? rawToken.slice(-12) : "notok";
+  return `${labPart}:${userPart}:${tokPart}`;
+}
+
+function ensureScopedCacheFresh(scope: string) {
+  if (lastAuthCacheScope && lastAuthCacheScope !== scope) {
+    apiMemoryCache.clear();
+    inFlightRequests.clear();
+  }
+  lastAuthCacheScope = scope;
+}
 
 export interface FetchFromLaravelOptions extends RequestInit {
   skipCache?: boolean;
@@ -396,10 +415,15 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
   const isGet = method === "GET";
   const defaultTtl = options.cacheTtlMs ?? 60000; // 60s fresh cache TTL
   const maxStaleTtl = 5 * 60 * 1000; // 5m stale window for instant 0ms page transitions
+  const cacheScope = getAuthCacheScope(token);
+  ensureScopedCacheFresh(cacheScope);
+  const scopedCacheKey = `${cacheScope}::${cleanEndpoint}`;
+  const isInstrumentEndpoint = cleanEndpoint === "/instruments" || cleanEndpoint.startsWith("/instruments/") || cleanEndpoint.startsWith("/instruments?");
+  const bypassClientCache = Boolean(options.skipCache || isInstrumentEndpoint);
 
-  // 1. Fast path: Serve from memory cache if GET (Stale-While-Revalidate pattern)
-  if (isGet && !options.skipCache) {
-    const cached = apiMemoryCache.get(cleanEndpoint);
+  // 1. Fast path: Serve from scoped memory cache if GET (Stale-While-Revalidate pattern)
+  if (isGet && !bypassClientCache) {
+    const cached = apiMemoryCache.get(scopedCacheKey);
     if (cached) {
       const age = Date.now() - cached.timestamp;
       const isExplicitlyStale = Boolean(cached.isStale || cached.timestamp === 0);
@@ -408,7 +432,7 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
         return cloneData(cached.data);
       } else if (isExplicitlyStale || age < maxStaleTtl) {
         // Cache is stale: return immediately for 0ms transition, revalidate in background
-        if (!inFlightRequests.has(cleanEndpoint)) {
+        if (!inFlightRequests.has(scopedCacheKey)) {
           setTimeout(() => {
             fetchFromLaravel(cleanEndpoint, { ...options, skipCache: true }).catch(() => {});
           }, 30);
@@ -417,8 +441,8 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
       }
     }
     // 2. Request coalescing: reuse in-flight promise to prevent duplicate network calls
-    if (inFlightRequests.has(cleanEndpoint)) {
-      const ongoing = inFlightRequests.get(cleanEndpoint)!;
+    if (inFlightRequests.has(scopedCacheKey)) {
+      const ongoing = inFlightRequests.get(scopedCacheKey)!;
       const res = await ongoing;
       return cloneData(res);
     }
@@ -448,6 +472,7 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
     try {
       const response = await fetch(`${apiBase}${cleanEndpoint}`, {
         ...options,
+        ...(bypassClientCache ? { cache: "no-store" as RequestCache } : {}),
         headers,
         signal: controller.signal,
       });
@@ -498,7 +523,7 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
       }
 
       if (response.status === 304) {
-        const cached = apiMemoryCache.get(cleanEndpoint);
+        const cached = !bypassClientCache ? apiMemoryCache.get(scopedCacheKey) : undefined;
         if (cached?.data) {
           return cloneData(cached.data);
         }
@@ -527,14 +552,14 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
         throw new Error(data.message || data.error || "API request failed");
       }
 
-      // Cache GET results
-      if (isGet) {
-        apiMemoryCache.set(cleanEndpoint, {
+      // Cache GET results (strictly scoped per lab/user, never caching instrument live streams or skipCache calls)
+      if (isGet && !bypassClientCache) {
+        apiMemoryCache.set(scopedCacheKey, {
           data,
           timestamp: Date.now(),
           isStale: false,
         });
-      } else {
+      } else if (!isGet) {
         // Auto-invalidate matching caches on mutations
         autoInvalidateCache(cleanEndpoint);
       }
@@ -564,13 +589,13 @@ export async function fetchFromLaravel<T = any>(endpoint: string, options: Fetch
     } finally {
       clearTimeout(timeoutId);
       if (isGet) {
-        inFlightRequests.delete(cleanEndpoint);
+        inFlightRequests.delete(scopedCacheKey);
       }
     }
   })();
 
-  if (isGet) {
-    inFlightRequests.set(cleanEndpoint, fetchPromise);
+  if (isGet && !bypassClientCache) {
+    inFlightRequests.set(scopedCacheKey, fetchPromise);
   }
 
   const result = await fetchPromise;

@@ -335,9 +335,45 @@ export function canParamBeCalculatedInReport(test: Test, report: Report | null, 
   }
 
   // Coagulation
+  const hasPtPatParam =
+    hasReportParam([
+      /\bpt\s*\(patient\)|prothrombin\s+time(\s*\(patient\)|\s*\(pt\))?|\bpt\s+patient\b/i,
+      "HAEM_PT_PATIENT", "HAEM_PT_PAT", "SYS_COAG_PT_PAT", "COAG_PT_PAT", "COAG_PT", "COAG_001_PT",
+    ], report, currentResultId) ||
+    (report.results || []).some((r) => {
+      if (currentResultId && r.id === currentResultId) return false;
+      const rName = (r.test?.name || "").trim().toLowerCase();
+      const rCode = (r.test?.testCode || (r.test as any)?.test_code || "").trim().toUpperCase();
+      const pName = (r.test?.parent?.name || "").trim().toLowerCase();
+      const pCode = (r.test?.parent?.testCode || (r.test?.parent as any)?.test_code || "").trim().toUpperCase();
+      if (/aptt|thromboplastin|drvvt/i.test(`${rName} ${rCode} ${pName} ${pCode}`)) return false;
+      if (!/^test\s*\(patient\)\s*time$|^patient\s*time$/i.test(rName)) return false;
+      const testParentId = test?.parentId || (test as any)?.parent_id || test?.parent?.id;
+      const rParentId = r.test?.parentId || (r.test as any)?.parent_id || r.test?.parent?.id;
+      return Boolean((testParentId && rParentId && testParentId === rParentId) || /prothrombin|\bpt\b/i.test(`${pName} ${pCode}`) || !hasReportParam([/aptt|thromboplastin/i], report, currentResultId));
+    });
+  const hasPtCtrlParam =
+    hasReportParam([
+      /\bpt\s*\(control\)|control.*pt|\bpt\s+control\b|\bmnpt\b/i,
+      "HAEM_PT_CONTROL", "HAEM_PT_CTRL", "SYS_COAG_PT_CTRL", "COAG_PT_CTRL",
+    ], report, currentResultId) ||
+    (report.results || []).some((r) => {
+      if (currentResultId && r.id === currentResultId) return false;
+      const rName = (r.test?.name || "").trim().toLowerCase();
+      const rCode = (r.test?.testCode || (r.test as any)?.test_code || "").trim().toUpperCase();
+      const pName = (r.test?.parent?.name || "").trim().toLowerCase();
+      const pCode = (r.test?.parent?.testCode || (r.test?.parent as any)?.test_code || "").trim().toUpperCase();
+      if (/aptt|thromboplastin|drvvt/i.test(`${rName} ${rCode} ${pName} ${pCode}`)) return false;
+      if (!/^control\s*time$/i.test(rName)) return false;
+      const testParentId = test?.parentId || (test as any)?.parent_id || test?.parent?.id;
+      const rParentId = r.test?.parentId || (r.test as any)?.parent_id || r.test?.parent?.id;
+      return Boolean((testParentId && rParentId && testParentId === rParentId) || /prothrombin|\bpt\b/i.test(`${pName} ${pCode}`) || !hasReportParam([/aptt|thromboplastin/i], report, currentResultId));
+    });
   if (/\binr\b|prothrombin time.*inr|pt.*inr/i.test(name) || /(^|_|-)INR($|_|-)/.test(code)) {
-    const hasPtTest = hasReportParam([/\bpt\b|prothrombin time/i, "COAG_PT", "COAG_001_PT"], report, currentResultId);
-    return hasPtTest;
+    return hasPtPatParam && (hasPtCtrlParam || hasReportParam([/\bpt\b|prothrombin time/i, "COAG_PT", "COAG_001_PT"], report, currentResultId));
+  }
+  if (/%?\s*prothrombin\s+activity\b|\bprothrombin\s+index\b/i.test(name) || /(^|_|-)PT_ACTIVITY($|_|-)/.test(code)) {
+    return hasPtPatParam && hasPtCtrlParam;
   }
   if (/\baptt\s*ratio\b|aptt.*ratio/i.test(name) || /(^|_|-)APTT_RATIO($|_|-)/.test(code)) {
     const hasApttTest = hasReportParam([/\baptt\b|activated partial/i, "COAG_APTT", "COAG_002_APTT"], report, currentResultId);
@@ -420,6 +456,7 @@ export function isParamFormulaCalculated(test: Test): boolean {
 
   // Coagulation
   if (/\binr\b|prothrombin time.*inr|pt.*inr/i.test(name) || /(^|_|-)INR($|_|-)/.test(code)) return true;
+  if (/%?\s*prothrombin\s+activity\b|\bprothrombin\s+index\b/i.test(name) || /(^|_|-)PT_ACTIVITY($|_|-)/.test(code)) return true;
   if (/\baptt\s*ratio\b|aptt.*ratio/i.test(name) || /(^|_|-)APTT_RATIO($|_|-)/.test(code)) return true;
 
   // HbA1c
@@ -1217,29 +1254,88 @@ export function computeAutomatedFormulas(
       setCalc(tgHdlTarget, (tg.num / hdl.num).toFixed(2));
   }
 
-  // 5. COAGULATION (PT / INR & APTT RATIO)
-  const ptPat = fp({
-    exactCodes: ["HAEM_PT_PAT", "SYS_COAG_PT_PAT", "COAG_PT_PAT"],
-    exactNames: ["PT (Patient)", "PT", "Prothrombin Time (Patient)", "Prothrombin Time"],
-    patterns: [/\bpt\s*\(patient\)/i, /^prothrombin\s+time(\s*\(patient\))?$/i],
-    excludePatterns: [/control/i, /inr/i, /ratio/i],
-  });
-  const ptCtrl = fp({
-    exactCodes: ["HAEM_PT_CTRL", "SYS_COAG_PT_CTRL", "COAG_PT_CTRL"],
-    exactNames: ["PT (Control)", "Control PT", "Prothrombin Time (Control)"],
-    patterns: [/\bpt\s*\(control\)/i, /control.*pt/i],
-    excludePatterns: [/inr/i, /ratio/i],
-  });
+  // 5. COAGULATION (PT / INR, % PROTHROMBIN ACTIVITY & APTT RATIO)
   const inrTarget = fp({
     exactCodes: ["HAEM_PT_INR", "COAG_INR", "SYS_COAG_INR"],
     exactNames: ["INR (International Normalized Ratio)", "INR", "International Normalized Ratio"],
     patterns: [/\binr\b/i, /international\s+normalized\s+ratio/i],
     excludePatterns: [],
   });
+  const ptActivityTarget = fp({
+    exactCodes: ["HAEM_PT_ACTIVITY", "COAG_PT_ACTIVITY", "SYS_COAG_PT_ACTIVITY", "PT_ACTIVITY"],
+    exactNames: ["% Prothrombin Activity", "Prothrombin Activity", "Prothrombin Activity (%)", "Prothrombin Index", "% Prothrombin Index"],
+    patterns: [/%?\s*prothrombin\s+activity\b/i, /\bprothrombin\s+index\b/i],
+    excludePatterns: [],
+  });
+
+  const ptParentId = (() => {
+    const refId = inrTarget?.id || ptActivityTarget?.id;
+    if (!refId) return null;
+    const match = results.find((r) => r.id === refId);
+    return match?.test?.parentId || (match?.test as any)?.parent_id || match?.test?.parent?.id || null;
+  })();
+
+  const findPtSiblingFallback = (namePattern: RegExp) => {
+    const hasAnyAptt = results.some((x) =>
+      /aptt|thromboplastin/i.test(`${x.test?.name || ""} ${x.test?.testCode || (x.test as any)?.test_code || ""} ${x.test?.parent?.name || ""}`)
+    );
+    for (const r of results) {
+      const rName = (r.test?.name || "").trim();
+      const rCode = (r.test?.testCode || (r.test as any)?.test_code || "").trim();
+      const pName = (r.test?.parent?.name || "").trim();
+      const pCode = (r.test?.parent?.testCode || (r.test?.parent as any)?.test_code || "").trim();
+      const rParentId = r.test?.parentId || (r.test as any)?.parent_id || r.test?.parent?.id || null;
+      if (/aptt|thromboplastin|drvvt|\bthrombin\s+time\b/i.test(`${rName} ${rCode} ${pName} ${pCode}`)) {
+        continue;
+      }
+      if (!namePattern.test(rName)) continue;
+      const matchesParentId = Boolean(ptParentId && rParentId && ptParentId === rParentId);
+      const matchesParentName = /prothrombin|\bpt\b/i.test(`${pName} ${pCode}`);
+      if (matchesParentId || matchesParentName || !hasAnyAptt) {
+        const raw = (currentValues[r.id] ?? "").toString().trim();
+        const n = parseFloat(raw);
+        return { id: r.id, num: isNaN(n) ? NaN : n, raw, name: rName };
+      }
+    }
+    return null;
+  };
+
+  const ptPat =
+    fp({
+      exactCodes: ["HAEM_PT_PATIENT", "HAEM_PT_PAT", "SYS_COAG_PT_PAT", "COAG_PT_PAT", "LAB_569_BLEEDING_DISORDER_P1"],
+      exactNames: ["PT (Patient)", "PT", "Prothrombin Time (Patient)", "Prothrombin Time", "Prothrombin Time (PT)", "PT Patient"],
+      patterns: [/\bpt\s*\(patient\)/i, /^prothrombin\s+time(\s*\(patient\)|\s*\(pt\))?$/i, /\bpt\s+patient\b/i],
+      excludePatterns: [/control/i, /inr/i, /ratio/i, /activity/i, /aptt/i, /thromboplastin/i],
+    }) || findPtSiblingFallback(/^test\s*\(patient\)\s*time$|^patient\s*time$/i);
+
+  const ptCtrl =
+    fp({
+      exactCodes: ["HAEM_PT_CONTROL", "HAEM_PT_CTRL", "SYS_COAG_PT_CTRL", "COAG_PT_CTRL"],
+      exactNames: ["PT (Control)", "Control PT", "Prothrombin Time (Control)", "PT Control"],
+      patterns: [/\bpt\s*\(control\)/i, /control.*pt/i, /\bpt\s+control\b/i, /\bmnpt\b/i],
+      excludePatterns: [/inr/i, /ratio/i, /activity/i, /aptt/i, /thromboplastin/i],
+    }) || findPtSiblingFallback(/^control\s*time$/i);
+
+  const ptIsi = fp({
+    exactCodes: ["HAEM_PT_ISI", "COAG_PT_ISI", "SYS_COAG_PT_ISI", "ISI"],
+    exactNames: ["ISI", "International Sensitivity Index", "Reagent ISI"],
+    patterns: [/\bisi\b/i, /international\s+sensitivity\s+index/i],
+    excludePatterns: [/bilirubin/i, /aptt/i],
+  });
+
   if (inrTarget && ptPat && ptCtrl) {
     calculatedIds.add(inrTarget.id);
-    if (!isNaN(ptPat.num) && !isNaN(ptCtrl.num) && ptCtrl.num > 0) {
-      setCalc(inrTarget, (ptPat.num / ptCtrl.num).toFixed(2));
+    if (!isNaN(ptPat.num) && ptPat.num > 0 && !isNaN(ptCtrl.num) && ptCtrl.num > 0) {
+      const isiFactor = ptIsi && !isNaN(ptIsi.num) && ptIsi.num > 0 ? ptIsi.num : 1;
+      const inrVal = Math.pow(ptPat.num / ptCtrl.num, isiFactor);
+      setCalc(inrTarget, inrVal.toFixed(2));
+    }
+  }
+  if (ptActivityTarget && ptPat && ptCtrl) {
+    calculatedIds.add(ptActivityTarget.id);
+    if (!isNaN(ptPat.num) && ptPat.num > 0 && !isNaN(ptCtrl.num) && ptCtrl.num > 0) {
+      const activityVal = (ptCtrl.num / ptPat.num) * 100;
+      setCalc(ptActivityTarget, activityVal.toFixed(1));
     }
   }
 

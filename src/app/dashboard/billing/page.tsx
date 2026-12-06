@@ -30,7 +30,7 @@ import { printInvoiceElement } from "@/lib/print-invoice";
 import { getNativePdfBase64, downloadNativePdf, prefetchNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
 import { DateFilterRibbon } from "@/components/date-filter-ribbon";
-import { getTodayStr, getYesterdayStr, getRecordLocalDate, shiftDate as calcShiftDate } from "@/lib/date-utils";
+import { getTodayStr, getYesterdayStr, getStartOfMonthStr, getRecordLocalDate, shiftDate as calcShiftDate } from "@/lib/date-utils";
 import { formatPatientListDisplayName } from "@/lib/patient-title-helper";
 
 interface Patient {
@@ -367,8 +367,8 @@ export default function BillingPage() {
   const receptionistUsers = useMemo(() => staffUsers.filter(u => String(u.role).toUpperCase() === "RECEPTIONIST"), [staffUsers]);
 
   const [filterDate, setFilterDate] = useState(() => getTodayStr());
-  const [dateMode, setDateMode] = useState<"single" | "range">("single");
-  const [startDate, setStartDate] = useState(() => getTodayStr());
+  const [dateMode, setDateMode] = useState<"single" | "range">("range");
+  const [startDate, setStartDate] = useState(() => getStartOfMonthStr());
   const [endDate, setEndDate] = useState(() => getTodayStr());
   const [loading, setLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(true);
@@ -468,13 +468,13 @@ export default function BillingPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           const mapped = parsed.map((b: any) => normalizeBillObj(b));
           setBills(mapped);
-          // Only cancel skeleton if cached bills actually contain items matching today's active filter!
-          const todayStr = getTodayStr();
-          const hasTodayBills = mapped.some((b: any) => {
-            const billDate = (b.createdAt || b.created_at || "").toString();
-            return billDate.startsWith(todayStr);
+          // Only cancel skeleton if cached bills actually contain items matching current month default filter
+          const monthStartStr = getStartOfMonthStr();
+          const hasCurrentMonthBills = mapped.some((b: any) => {
+            const billDate = getRecordLocalDate(b.createdAt || b.created_at || "");
+            return Boolean(billDate && billDate >= monthStartStr);
           });
-          if (hasTodayBills) {
+          if (hasCurrentMonthBills) {
             setLoading(false);
           }
         }
@@ -1654,6 +1654,7 @@ export default function BillingPage() {
             endDate={endDate}
             onEndDateChange={(d) => { setEndDate(d); setCurrentPage(1); }}
             onShiftSingleDate={shiftDate}
+            hide30Days={true}
           />
 
           <div className="flex flex-wrap items-center gap-2">

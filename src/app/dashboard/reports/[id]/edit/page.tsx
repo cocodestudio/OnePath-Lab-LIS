@@ -191,12 +191,24 @@ function ResultEntryContent() {
   const fetchMachineResults = async () => {
     try {
       setLoadingMachineResults(true);
-      const data = await fetchFromLaravel("/instruments/results?per_page=20", { skipCache: true });
+      setMachineResults([]);
+      const activeReport = reportRef.current || report;
+      const reportQuery = activeReport?.id ? `&report_id=${encodeURIComponent(String(activeReport.id))}` : "";
+      const data = await fetchFromLaravel(`/instruments/results?per_page=20${reportQuery}`, { skipCache: true });
       if (data) {
-        setMachineResults(data.data || (Array.isArray(data) ? data : []));
+        const rawRows = data.data || (Array.isArray(data) ? data : []);
+        const currentUser = getStoredUser();
+        const expectedLabId = String(
+          currentUser?.lab_id || currentUser?.labId || (activeReport as any)?.labId || (activeReport as any)?.lab_id || activeReport?.lab?.id || ""
+        ).trim();
+        const isolatedRows = expectedLabId
+          ? rawRows.filter((run: any) => String(run?.lab_id || run?.labId || "").trim() === expectedLabId)
+          : [];
+        setMachineResults(isolatedRows);
       }
     } catch (err: any) {
       console.error("Failed to load machine results:", err);
+      setMachineResults([]);
     } finally {
       setLoadingMachineResults(false);
     }
@@ -639,6 +651,8 @@ function ResultEntryContent() {
       setParamRemarks({});
       setShowParamRemark({});
       setTestNotes({});
+      setMachineResults([]);
+      setIsMachineModalOpen(false);
       setError(null);
       setSuccess(null);
       fetchReport();

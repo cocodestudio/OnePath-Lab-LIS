@@ -44,4 +44,19 @@ export interface AssignableAccountRow {
   is_self: boolean;
   patient_rate_list_id: number | null;
   patient_rate_list_name: string | null;
+  allowed_rate_list_ids?: number[];
+  allowed_rate_list_names?: string[];
+}
+
+export interface AvailablePatientRateList {
+  id: number;
+  name: string;
+  description?: string | null;
+  is_default?: boolean;
+  rates: Record<string, number>;
+}
+
+export interface AvailablePatientRateListsPayload {
+  default_rate_list_id: number | null;
+  rate_lists: AvailablePatientRateList[];
 }

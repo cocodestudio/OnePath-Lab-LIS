@@ -22,6 +22,12 @@ import {
 } from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
 import { fetchFromLaravel, getStoredUser, getStoredToken, getAuthBaseUrl, updateStoredUser, clearApiCache, prependToApiCache, markApiCacheStale } from "@/lib/api-client";
+import { searchCatalogTests, resolveTemporaryTestPrice } from "@/lib/test-catalog-search";
+import {
+  resolveRateListTestPrice,
+  resolveRateListPackagePrice,
+  type PatientRateListOption,
+} from "@/lib/patient-rate-pricing";
 import {
   ALL_DESIGNATIONS,
   normalizeDesignation,
@@ -686,6 +692,10 @@ function RegisterPatientPage() {
     }
     return null;
   });
+  // Multi-Rate-List Switcher for Receptionists & Non-B2B Billing (General / CGHS / Custom)
+  const [availablePatientRateLists, setAvailablePatientRateLists] = useState<PatientRateListOption[]>([]);
+  const [defaultPatientRateListId, setDefaultPatientRateListId] = useState<string>("BASE_MRP");
+  const [selectedPatientRateListId, setSelectedPatientRateListId] = useState<string>("BASE_MRP");
 
   const b2bRatesMap = useMemo(() => {
     const map = new Map<string, { mrp: number; b2b_price: number; name: string }>();
@@ -837,13 +847,13 @@ function RegisterPatientPage() {
   const [availableTests, setAvailableTests] = useState<Test[]>([]);
   const [loadingTests, setLoadingTests] = useState<boolean>(true);
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
+  const [customTestPrices, setCustomTestPrices] = useState<Record<string, string>>({});
   const [discount, setDiscount] = useState("0");
   const [paidAmount, setPaidAmount] = useState("0");
   const [paymentStatus, setPaymentStatus] = useState("UNPAID");
   const [booking, setBooking] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [testSearch, setTestSearch] = useState("");
-  const [activeCategory, setActiveCategory] = useState("ALL");
   const [expandedTests, setExpandedTests] = useState<Record<string, boolean>>({});
 
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -1429,14 +1439,24 @@ function RegisterPatientPage() {
 
     (async () => {
       // Parallelize all catalog and setup fetches for instantaneous page readiness
-      const [testsResult, docsResult, labResult, ccResult, outsourceResult, rateListResult] = await Promise.allSettled([
+      const [testsResult, docsResult, labResult, ccResult, outsourceResult, rateListResult, patientRateListsResult] = await Promise.allSettled([
         fetchFromLaravel("/tests?compact=1", { skipCache: true }),
         fetchFromLaravel("/doctors?filter=all&include_inactive=1"),
         fetchFromLaravel("/lab", { skipCache: true }),
         fetchFromLaravel("/collection-centers"),
         fetchFromLaravel("/outsource/partner-labs"),
         fetchFromLaravel("/rate-lists/my-rate-list"),
+        fetchFromLaravel("/rate-lists/patient/my-available", { skipCache: true }),
       ]);
+
+      if (patientRateListsResult.status === "fulfilled" && patientRateListsResult.value?.data) {
+        const prData = patientRateListsResult.value.data;
+        const prLists: PatientRateListOption[] = Array.isArray(prData.rate_lists) ? prData.rate_lists : [];
+        setAvailablePatientRateLists(prLists);
+        const defId = prData.default_rate_list_id ? String(prData.default_rate_list_id) : "BASE_MRP";
+        setDefaultPatientRateListId(defId);
+        setSelectedPatientRateListId(defId);
+      }
 
       if (testsResult.status === "fulfilled" && testsResult.value) {
         const data = testsResult.value;
@@ -2770,6 +2790,12 @@ function RegisterPatientPage() {
       test.subTests.forEach((sub) => idsToRemove.add(sub.id));
     }
     setSelectedTests((prev) => prev.filter((id) => !idsToRemove.has(id)));
+    setCustomTestPrices((prev) => {
+      if (!(test.id in prev)) return prev;
+      const next = { ...prev };
+      delete next[test.id];
+      return next;
+    });
     if (selectedPackage) {
       const pkgTestIds = resolvePackageTestIds(selectedPackage, availableTests);
       if (pkgTestIds.includes(test.id)) {
@@ -2965,13 +2991,52 @@ function RegisterPatientPage() {
 
   const isEffectiveB2B = isB2B || !!selectedB2bCenter;
 
-  const rawSubtotal = selectedTestObjects.reduce((sum, t) => {
+  const activePatientRateList = useMemo<PatientRateListOption | null>(() => {
+    if (isEffectiveB2B || availablePatientRateLists.length === 0) return null;
+    if (!selectedPatientRateListId || selectedPatientRateListId === "BASE_MRP") return null;
+    return availablePatientRateLists.find((r) => String(r.id) === selectedPatientRateListId) || null;
+  }, [isEffectiveB2B, availablePatientRateLists, selectedPatientRateListId]);
+
+  const getDefaultSelectedTestPrice = useCallback((t: Test): number => {
     const rate = isEffectiveB2B ? getTestB2bPrice(t).b2bPrice : t.price;
-    return sum + (Number(rate) || 0);
+    if (isEffectiveB2B) {
+      return Number(rate) || 0;
+    }
+    if (availablePatientRateLists.length > 0) {
+      return resolveRateListTestPrice(t, activePatientRateList).price;
+    }
+    return Number(rate) || 0;
+  }, [isEffectiveB2B, getTestB2bPrice, availablePatientRateLists.length, activePatientRateList]);
+
+  const getEffectiveSelectedTestPrice = useCallback((t: Test): number => {
+    const defaultPrice = getDefaultSelectedTestPrice(t);
+    return Object.prototype.hasOwnProperty.call(customTestPrices, t.id)
+      ? resolveTemporaryTestPrice(defaultPrice, customTestPrices[t.id])
+      : defaultPrice;
+  }, [customTestPrices, getDefaultSelectedTestPrice]);
+
+  const getDefaultSelectedPackagePrice = useCallback((pkg: LabPackage): number => {
+    const pkgRate = isEffectiveB2B ? getPackageB2bPrice(pkg).b2bPrice : pkg.price;
+    if (isEffectiveB2B) {
+      return Number(pkgRate) || 0;
+    }
+    if (availablePatientRateLists.length > 0) {
+      return resolveRateListPackagePrice(pkg, activePatientRateList).price;
+    }
+    return Number(pkgRate) || 0;
+  }, [isEffectiveB2B, getPackageB2bPrice, availablePatientRateLists.length, activePatientRateList]);
+
+  const rawSubtotal = selectedTestObjects.reduce((sum, t) => {
+    return sum + getEffectiveSelectedTestPrice(t);
   }, 0);
   const outsourceSubtotal = selectedOutsourceTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
-  const inHouseSubtotal = selectedPackage
+  const basePackageSubtotal = selectedPackage
     ? (isEffectiveB2B ? getPackageB2bPrice(selectedPackage).b2bPrice : selectedPackage.price)
+    : 0;
+  const inHouseSubtotal = selectedPackage
+    ? (!isEffectiveB2B && availablePatientRateLists.length > 0
+        ? getDefaultSelectedPackagePrice(selectedPackage)
+        : basePackageSubtotal)
     : rawSubtotal;
   const subtotal = inHouseSubtotal + outsourceSubtotal;
   const parsedDiscount = Math.min(subtotal, Math.max(0, parseFloat(discount) || 0));
@@ -3281,6 +3346,10 @@ function RegisterPatientPage() {
             payment_mode: effectivePaymentMode,
             paymentMode: effectivePaymentMode,
             status: computedStatus,
+            rate_list_id: activePatientRateList?.id ?? null,
+            rateListId: activePatientRateList?.id ?? null,
+            rate_list_name: activePatientRateList?.name ?? null,
+            rateListName: activePatientRateList?.name ?? null,
           },
           outsource: {
             has_outsource: hasOutsource,
@@ -3353,7 +3422,7 @@ function RegisterPatientPage() {
           id: t.id,
           name: t.name,
           category: t.category,
-          price: Number(t.price) || 0,
+          price: getEffectiveSelectedTestPrice(t),
           code: (t as any).testCode || (t as any).test_code || (t as any).code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
           sampleType: (t as any).sampleType || (t as any).sample_type || undefined,
         }))
@@ -3414,6 +3483,7 @@ function RegisterPatientPage() {
 
   const handleResetFlow = () => {
     setSelectedPackage(null);
+    setSelectedPatientRateListId(defaultPatientRateListId || "BASE_MRP");
     setCatalogMode("TESTS");
     setSelectedOutsourceTests([]);
     setOutsourcePartnerLab("Dr. Lal PathLabs");
@@ -3473,6 +3543,7 @@ function RegisterPatientPage() {
     setFieldErrors({});
     setBookingError(null);
     setSelectedTests([]);
+    setCustomTestPrices({});
     setDiscount("0");
     setPaidAmount("0");
     setPaymentStatus("UNPAID");
@@ -3600,37 +3671,20 @@ function RegisterPatientPage() {
     return trimmed;
   };
 
-  const categories = useMemo(() => {
-    return Array.from(new Set(availableTests.map((t) => normalizeCat(t.category)).filter(Boolean)));
-  }, [availableTests]);
-
-  const groupedTests = useMemo(() => {
-    const grouped: Record<string, Test[]> = {};
-    availableTests.forEach((test) => {
-      const cat = normalizeCat(test.category);
-      (grouped[cat] ||= []).push(test);
-    });
-    return grouped;
-  }, [availableTests]);
-
   const deferredTestSearch = useDeferredValue(testSearch);
 
+  const searchCatalogResult = useMemo(() => {
+    return searchCatalogTests(availableTests, deferredTestSearch, 50);
+  }, [availableTests, deferredTestSearch]);
+
   const filteredGroups = useMemo(() => {
-    const term = deferredTestSearch.toLowerCase().trim();
     const filtered: Record<string, Test[]> = {};
-    Object.entries(groupedTests).forEach(([category, tests]) => {
-      if (activeCategory !== "ALL" && normalizeCat(category) !== normalizeCat(activeCategory)) return;
-      const matches = tests.filter((t) => {
-        if (!term) return true;
-        const name = (t.name || "").toLowerCase();
-        const code = ((t as any).testCode || (t as any).code || (t as any).test_code || (t as any).id || "").toLowerCase();
-        const cat = (t.category || "").toLowerCase();
-        return name.includes(term) || code.includes(term) || cat.includes(term);
-      });
-      if (matches.length > 0) filtered[category] = matches;
+    searchCatalogResult.items.forEach((t) => {
+      const cat = normalizeCat(t.category);
+      (filtered[cat] ||= []).push(t);
     });
     return filtered;
-  }, [groupedTests, deferredTestSearch, activeCategory]);
+  }, [searchCatalogResult]);
 
   const filteredPackagesForCatalog = useMemo(() => {
     const term = deferredTestSearch.toLowerCase().trim();
@@ -4939,7 +4993,11 @@ function RegisterPatientPage() {
 
               {/* Interactive Test Catalog Banner */}
               <div
-                onClick={() => newPatient && setIsModalOpen(true)}
+                onClick={() => {
+                  if (!newPatient) return;
+                  setTestSearch("");
+                  setIsModalOpen(true);
+                }}
                 className={`p-4 sm:p-6 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${newPatient
                   ? "bg-accent/60 border-primary cursor-pointer shadow-md hover:bg-accent/80"
                   : "bg-muted/30 border-dashed border-border/80 opacity-70 cursor-not-allowed"
@@ -5190,6 +5248,31 @@ function RegisterPatientPage() {
                   )}
                 </div>
 
+                {!isEffectiveB2B && availablePatientRateLists.length > 0 && (
+                  <div className="px-4 py-2.5 bg-primary/5 border-b border-border/70 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="invoice-rate-list-select"
+                      className="text-[11px] font-bold text-foreground flex items-center gap-1.5 shrink-0"
+                    >
+                      <Tag className="h-3.5 w-3.5 text-primary" />
+                      <span>Rate List:</span>
+                    </label>
+                    <select
+                      id="invoice-rate-list-select"
+                      value={selectedPatientRateListId}
+                      onChange={(e) => setSelectedPatientRateListId(e.target.value)}
+                      className="flex-1 max-w-[200px] h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+                    >
+                      <option value="BASE_MRP">Base Catalog (MRP)</option>
+                      {availablePatientRateLists.map((rl) => (
+                        <option key={rl.id} value={String(rl.id)}>
+                          {rl.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {/* Selected Tests Breakdown */}
                 <div className="p-4 min-h-[160px] max-h-[260px] overflow-y-auto space-y-2">
                   {isEditLoading ? (
@@ -5227,24 +5310,73 @@ function RegisterPatientPage() {
                       {selectedTestObjects.map((test) => {
                         const isEffectiveB2B = isB2B || !!selectedB2bCenter;
                         const b2bInfo = getTestB2bPrice(test);
+                        const defaultRate = getDefaultSelectedTestPrice(test);
+                        const hasCustomOverride = Object.prototype.hasOwnProperty.call(customTestPrices, test.id);
+                        const displayPrice = hasCustomOverride ? customTestPrices[test.id] : String(defaultRate);
                         return (
                           <li key={`inhouse-${test.id}`} className="py-2.5 flex justify-between items-center gap-2 group">
                             <div className="min-w-0 flex-1">
-                              <p className="notranslate text-xs font-bold text-foreground truncate" translate="no">{test.name}</p>
-                              <p className="text-[10px] text-muted-foreground">{test.category || "Pathology"}</p>
+                              <div className="flex items-center gap-1.5">
+                                <p className="notranslate text-xs font-bold text-foreground truncate" translate="no">{test.name}</p>
+                                {hasCustomOverride && (
+                                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 shrink-0">
+                                    Edited
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-muted-foreground">
+                                {test.category || "Pathology"}
+                                {isEffectiveB2B && (
+                                  <span className="ml-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                    · B2B ₹{b2bInfo.b2bPrice.toFixed(0)} (MRP ₹{b2bInfo.mrp.toFixed(0)})
+                                  </span>
+                                )}
+                              </p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {isEffectiveB2B ? (
-                                <div className="text-right leading-tight">
-                                  <div className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                                    B2B ₹{b2bInfo.b2bPrice.toFixed(0)}
-                                  </div>
-                                  <div className="text-[10px] text-muted-foreground font-medium line-through">
-                                    MRP ₹{b2bInfo.mrp.toFixed(0)}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="font-mono text-xs font-bold text-foreground">₹{Number(test.price).toFixed(0)}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <div className="flex items-center bg-muted/50 hover:bg-background focus-within:bg-background border border-border/80 focus-within:border-primary rounded-lg px-1.5 py-0.5 transition-colors">
+                                <span className="font-mono text-[11px] font-semibold text-muted-foreground mr-0.5">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  aria-label={`Price for ${test.name}`}
+                                  title="Edit temporary test price for this patient only"
+                                  value={displayPrice}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    setCustomTestPrices((prev) => ({
+                                      ...prev,
+                                      [test.id]: raw,
+                                    }));
+                                  }}
+                                  onBlur={(e) => {
+                                    if (e.target.value.trim() === "") {
+                                      setCustomTestPrices((prev) => {
+                                        const next = { ...prev };
+                                        delete next[test.id];
+                                        return next;
+                                      });
+                                    }
+                                  }}
+                                  className="w-16 text-right font-mono text-xs font-bold text-foreground bg-transparent outline-none"
+                                />
+                              </div>
+                              {hasCustomOverride && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCustomTestPrices((prev) => {
+                                      const next = { ...prev };
+                                      delete next[test.id];
+                                      return next;
+                                    })
+                                  }
+                                  className="text-muted-foreground hover:text-primary p-1 rounded-md hover:bg-primary/10 transition-colors cursor-pointer"
+                                  title={`Reset to default price (₹${defaultRate})`}
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                </button>
                               )}
                               <button
                                 type="button"
@@ -5260,7 +5392,7 @@ function RegisterPatientPage() {
                       })}
                       {selectedOutsourceTests.map((test, idx) => (
                         <li key={`outsource-${test.id || idx}`} className="py-2.5 flex justify-between items-center gap-2 bg-purple-500/5 px-2 -mx-2 rounded-lg">
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <p className="notranslate text-xs font-bold text-foreground truncate" translate="no">{test.name}</p>
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 shrink-0">
@@ -5270,7 +5402,23 @@ function RegisterPatientPage() {
                             <p className="text-[10px] text-muted-foreground truncate">{outsourcePartnerLab} • {test.category || "External Lab"}</p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="font-mono text-xs font-bold text-foreground">₹{Number(test.price).toFixed(0)}</span>
+                            <div className="flex items-center bg-background/80 border border-border/80 focus-within:border-purple-500 rounded-lg px-1.5 py-0.5 transition-colors">
+                              <span className="font-mono text-[11px] font-semibold text-muted-foreground mr-0.5">₹</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                aria-label={`Price for ${test.name}`}
+                                value={String(Number(test.price) || 0)}
+                                onChange={(e) => {
+                                  const nextPrice = Math.max(0, Number(e.target.value) || 0);
+                                  setSelectedOutsourceTests((prev) =>
+                                    prev.map((item, i) => (i === idx ? { ...item, price: nextPrice } : item))
+                                  );
+                                }}
+                                className="w-16 text-right font-mono text-xs font-bold text-foreground bg-transparent outline-none"
+                              />
+                            </div>
                             <button
                               type="button"
                               onClick={() => handleRemoveOutsourceTest(idx)}
@@ -5936,6 +6084,43 @@ function RegisterPatientPage() {
                 )}
               </button>
             </div>
+
+            {!isEffectiveB2B && availablePatientRateLists.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto pt-0.5 pb-0.5 scrollbar-none">
+                <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1 shrink-0">
+                  <Tag className="h-3 w-3 text-primary" />
+                  Rate List:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPatientRateListId("BASE_MRP")}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all shrink-0 cursor-pointer ${
+                    selectedPatientRateListId === "BASE_MRP"
+                      ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                      : "bg-background text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  Base MRP
+                </button>
+                {availablePatientRateLists.map((rl) => {
+                  const isActiveRl = selectedPatientRateListId === String(rl.id);
+                  return (
+                    <button
+                      key={rl.id}
+                      type="button"
+                      onClick={() => setSelectedPatientRateListId(String(rl.id))}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all shrink-0 cursor-pointer ${
+                        isActiveRl
+                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                          : "bg-background text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+                      }`}
+                    >
+                      {rl.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {bookingError && (
@@ -5945,57 +6130,52 @@ function RegisterPatientPage() {
             </div>
           )}
 
-          {/* Search Bar */}
-          <div className="p-4 border-b border-border/80 shrink-0 space-y-2.5 bg-card/60">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          {/* Premium Instant Search Bar */}
+          <div className="px-4 sm:px-6 py-4 border-b border-border/80 shrink-0 bg-gradient-to-b from-card to-muted/20">
+            <div className="relative group rounded-2xl border-2 border-primary/25 bg-background shadow-sm transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center pointer-events-none transition-colors group-focus-within:bg-primary group-focus-within:text-primary-foreground">
+                <Search className="h-4 w-4" />
+              </div>
               <input
                 ref={testSearchInputRef}
                 autoFocus
-                className="w-full pl-10 pr-4 py-2 bg-background border border-border/90 rounded-xl text-xs placeholder:text-muted-foreground/60 focus:border-primary outline-none text-foreground font-medium shadow-2xs"
+                className="w-full pl-14 pr-36 py-3.5 bg-transparent rounded-2xl text-sm placeholder:text-muted-foreground/70 outline-none text-foreground font-medium"
                 placeholder={
                   catalogMode === "TESTS"
-                    ? "Search test name or code (e.g. CBC, LFT, KFT, Glucose)…"
+                    ? "Type test name or code (e.g. CBC, LFT, KFT, Lipid, FNAC)…"
                     : catalogMode === "PACKAGES"
                       ? "Search diagnostic package name or code (e.g. Full Body, Cardiac)…"
-                      : "Search investigations to outsource (e.g. Biopsy, Vitamin D, Genetic Panel)…"
+                      : "Search investigation to outsource (e.g. Biopsy, Vitamin D, Genetic)…"
                 }
                 value={testSearch}
                 onChange={(e) => setTestSearch(e.target.value)}
               />
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                {testSearch.trim() !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTestSearch("");
+                      testSearchInputRef.current?.focus();
+                    }}
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {catalogMode !== "PACKAGES" && (
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted/80 border border-border/70 text-[11px] font-bold text-muted-foreground font-mono">
+                    {testSearch.trim() === ""
+                      ? `${availableTests.length} Indexed`
+                      : `${searchCatalogResult.totalMatches} Match${searchCatalogResult.totalMatches === 1 ? "" : "es"}`}
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* If Tests or Outsource mode: show Category Chips */}
-            {catalogMode === "TESTS" || catalogMode === "OUTSOURCE" ? (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs custom-scrollbar">
-                <button
-                  onClick={() => setActiveCategory("ALL")}
-                  className={`px-3 py-1 rounded-full font-bold text-[11px] transition-all shrink-0 cursor-pointer ${activeCategory === "ALL"
-                    ? catalogMode === "OUTSOURCE"
-                      ? "bg-purple-600 text-white shadow-sm"
-                      : "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                >
-                  All Categories
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveCategory(cat)}
-                    className={`px-3 py-1 rounded-full font-bold text-[11px] transition-all shrink-0 cursor-pointer ${activeCategory === cat
-                      ? catalogMode === "OUTSOURCE"
-                        ? "bg-purple-600 text-white shadow-sm"
-                        : "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted text-muted-foreground hover:text-foreground"
-                      }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between text-xs py-0.5">
+            {catalogMode === "PACKAGES" && (
+              <div className="flex items-center justify-between text-xs pt-2.5">
                 <div className="flex items-center gap-2">
                   <Boxes className="h-4 w-4 text-primary" />
                   <span className="font-bold text-foreground">Available Health Bundles & Packages</span>
@@ -6065,10 +6245,18 @@ function RegisterPatientPage() {
                                   </div>
                                 );
                               }
+                              const pkgRateInfo = resolveRateListPackagePrice(pkg, activePatientRateList);
                               return (
-                                <span className="font-mono text-sm font-extrabold text-primary">
-                                  ₹{pkg.price.toFixed(2)}
-                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-mono text-sm font-extrabold text-primary">
+                                    ₹{pkgRateInfo.price.toFixed(2)}
+                                  </span>
+                                  {pkgRateInfo.isOverridden && pkgRateInfo.price !== pkgRateInfo.baseMrp && (
+                                    <span className="text-[10px] font-semibold text-muted-foreground line-through">
+                                      ₹{pkgRateInfo.baseMrp.toFixed(0)}
+                                    </span>
+                                  )}
+                                </div>
                               );
                             })()}
                           </div>
@@ -6212,8 +6400,18 @@ function RegisterPatientPage() {
                   )}
                 </div>
 
-                {/* Outsource Catalog List (from availableTests) */}
-                {Object.keys(filteredGroups).length === 0 ? (
+                {/* Outsource Catalog List (search-first, zero initial dump) */}
+                {deferredTestSearch.trim() === "" ? (
+                  <div className="text-center py-10 px-4 rounded-2xl border border-dashed border-emerald-500/30 bg-emerald-500/5 space-y-2.5">
+                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                      <Search className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-bold text-foreground">Search Above to Add Outsource Investigations</p>
+                    <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
+                      Type any investigation name or code in the search bar to find instant partner pricing without lag.
+                    </p>
+                  </div>
+                ) : Object.keys(filteredGroups).length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground space-y-2">
                     <FlaskConical className="h-9 w-9 mx-auto opacity-30 text-emerald-500" />
                     <p className="text-xs font-bold text-foreground">No matching investigations found.</p>
@@ -6324,14 +6522,85 @@ function RegisterPatientPage() {
                   ))}
                 </div>
               </div>
+            ) : deferredTestSearch.trim() === "" ? (
+              <div className="space-y-5 py-2">
+                <div className="rounded-2xl border border-dashed border-primary/30 bg-gradient-to-br from-primary/5 via-background to-accent/20 p-6 sm:p-8 text-center space-y-3">
+                  <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-2xs">
+                    <Search className="h-6 w-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-foreground">Instant Investigation Search</h3>
+                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                      Start typing any test name or code above to view matching investigations instantly ({availableTests.length} tests ready).
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    {["CBC", "LFT", "KFT", "Lipid", "Thyroid", "Urine", "HbA1c", "Vitamin D"].map((quick) => (
+                      <button
+                        key={quick}
+                        type="button"
+                        onClick={() => {
+                          setTestSearch(quick);
+                          testSearchInputRef.current?.focus();
+                        }}
+                        className="px-3 py-1 rounded-full bg-background hover:bg-primary hover:text-primary-foreground border border-border/80 text-[11px] font-bold text-foreground transition-colors cursor-pointer shadow-2xs"
+                      >
+                        {quick}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {selectedTestObjects.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-primary uppercase tracking-widest">
+                        Selected for Patient ({selectedTestObjects.length})
+                      </span>
+                      <div className="h-px flex-1 bg-border/80" />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {selectedTestObjects.map((test) => (
+                        <div
+                          key={`sel-pill-${test.id}`}
+                          onClick={() => handleRemoveSelectedTest(test)}
+                          className="flex items-center justify-between p-3 rounded-xl border border-primary/40 bg-accent/60 cursor-pointer hover:bg-destructive/10 hover:border-destructive/40 transition-all group"
+                          title="Click to remove"
+                        >
+                          <div className="min-w-0 pr-2">
+                            <p className="notranslate text-xs font-bold text-foreground truncate" translate="no">{test.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{test.category || "Pathology"}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono text-xs font-bold text-foreground">
+                              ₹{getEffectiveSelectedTestPrice(test).toFixed(0)}
+                            </span>
+                            <X className="h-3.5 w-3.5 text-muted-foreground group-hover:text-destructive" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : Object.keys(filteredGroups).length === 0 ? (
-              <div className="text-center py-16 text-muted-foreground space-y-2">
+              <div className="text-center py-14 text-muted-foreground space-y-2">
                 <FlaskConical className="h-10 w-10 mx-auto opacity-30" />
-                <p className="text-xs font-bold text-foreground">No clinical investigations match your filter.</p>
-                <p className="text-[11px]">Try clearing your search query or selecting another category.</p>
+                <p className="text-xs font-bold text-foreground">No clinical investigations match &quot;{deferredTestSearch.trim()}&quot;</p>
+                <p className="text-[11px]">Check the spelling or try searching by short test code.</p>
               </div>
             ) : (
-              Object.entries(filteredGroups).map(([category, tests]) => (
+              <>
+                {searchCatalogResult.totalMatches > searchCatalogResult.items.length && (
+                  <div className="px-3 py-2 rounded-xl bg-muted/50 border border-border/70 text-[11px] font-medium text-muted-foreground flex items-center justify-between">
+                    <span>
+                      Showing top <strong className="text-foreground">{searchCatalogResult.items.length}</strong> of{" "}
+                      <strong className="text-foreground">{searchCatalogResult.totalMatches}</strong> matching investigations
+                    </span>
+                    <span>Type more letters to narrow results</span>
+                  </div>
+                )}
+                {Object.entries(filteredGroups).map(([category, tests]) => (
                 <div key={category} className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-bold text-primary uppercase tracking-widest">{category}</span>
@@ -6386,8 +6655,18 @@ function RegisterPatientPage() {
                                     </div>
                                   );
                                 }
+                                const testRateInfo = resolveRateListTestPrice(test, activePatientRateList);
                                 return (
-                                  <span className="font-mono text-xs font-bold text-foreground shrink-0">₹{Number(test.price).toFixed(0)}</span>
+                                  <div className="flex flex-col items-end shrink-0 leading-tight">
+                                    <span className="font-mono text-xs font-bold text-foreground">
+                                      ₹{testRateInfo.price.toFixed(0)}
+                                    </span>
+                                    {testRateInfo.isOverridden && testRateInfo.price !== testRateInfo.baseMrp && (
+                                      <span className="text-[10px] font-medium text-muted-foreground line-through">
+                                        MRP ₹{testRateInfo.baseMrp.toFixed(0)}
+                                      </span>
+                                    )}
+                                  </div>
                                 );
                               })()}
                               {test.subTests && test.subTests.length > 0 && (
@@ -6426,7 +6705,8 @@ function RegisterPatientPage() {
                     })}
                   </div>
                 </div>
-              ))
+              ))}
+              </>
             )}
           </div>
 
@@ -6624,7 +6904,7 @@ function RegisterPatientPage() {
                       id: t.id,
                       name: t.name,
                       code: t.code || t.testCode || t.test_code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
-                      price: Number(t.price || 0),
+                      price: successDetails?.tests && successDetails.tests.length > 0 ? Number(t.price || 0) : getEffectiveSelectedTestPrice(t),
                       category: t.category,
                       sampleType: t.sampleType || t.sample_type || undefined,
                       barcode: Object.values(vialBarcodes).find(Boolean) || (newPatient as any)?.vialBarcode || (newPatient as any)?.vial_barcode || "",

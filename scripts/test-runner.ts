@@ -20,6 +20,12 @@ import {
 import { clearApiCache } from "../src/lib/api-client";
 import { sanitizeHtml } from "../src/lib/sanitize";
 import { getTodayStr, getYesterdayStr, getDaysAgoStr, getStartOfMonthStr, getRecordLocalDate } from "../src/lib/date-utils";
+import { searchCatalogTests, resolveTemporaryTestPrice } from "../src/lib/test-catalog-search";
+import {
+  getTrueTestBaseMrp,
+  resolveRateListTestPrice,
+  resolveRateListPackagePrice,
+} from "../src/lib/patient-rate-pricing";
 import {
   isParamFormulaCalculated,
   canParamBeCalculatedInReport,
@@ -9254,6 +9260,266 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     patientRateCtrlSrc117.includes("applyUserPatientPricingScoping") &&
     patientRateCtrlSrc117.includes("SimpleXlsxService::buildXlsx"),
     "[PATIENT RATE LISTS E2E] Create, Clone, Excel Download/Upload, 1-Click Multi-Role Assign (Self/Centres/Receptionists), and Global Price Scoping wired (no top tab switcher)"
+  );
+
+  console.log("\n🧪 MODULE 118: Instant Search-First Investigation Catalog & Temporary Per-Patient Price Override");
+
+  // 118.1 Pure helper unit tests: empty query returns 0 cards (zero lag), ranked matches cap cleanly
+  const mockLargeCatalog = [
+    { id: "t-1", name: "Liver Function Test (LFT)", testCode: "LB124", category: "Biochemistry", price: 383 },
+    { id: "t-2", name: "Complete Blood Count (CBC)", testCode: "CBC", category: "Hematology", price: 300 },
+    { id: "t-3", name: "CBC with Automated Differential", testCode: "LB012", category: "Hematology", price: 230 },
+    ...Array.from({ length: 100 }, (_, idx) => ({
+      id: `bulk-${idx}`,
+      name: `Alpha Test Investigation ${idx}`,
+      testCode: `A${idx}`,
+      category: "Biochemistry",
+      price: 100 + idx,
+    })),
+  ];
+
+  const emptySearchRes118 = searchCatalogTests(mockLargeCatalog, "", 50);
+  const cbcSearchRes118 = searchCatalogTests(mockLargeCatalog, "cbc", 50);
+  const cappedSearchRes118 = searchCatalogTests(mockLargeCatalog, "Alpha Test", 50);
+
+  assert(
+    emptySearchRes118.items.length === 0 &&
+    emptySearchRes118.totalMatches === 0 &&
+    cbcSearchRes118.items[0]?.id === "t-2" &&
+    cbcSearchRes118.totalMatches === 2 &&
+    cappedSearchRes118.items.length === 50 &&
+    cappedSearchRes118.totalMatches === 100,
+    "[INSTANT CATALOG SEARCH] Empty query renders 0 cards (zero lag), ranks exact code matches first, and caps rendered results at 50"
+  );
+
+  assert(
+    resolveTemporaryTestPrice(1500, undefined) === 1500 &&
+    resolveTemporaryTestPrice(1500, "1250") === 1250 &&
+    resolveTemporaryTestPrice(1500, "0") === 0 &&
+    resolveTemporaryTestPrice(1500, "") === 0 &&
+    resolveTemporaryTestPrice(1500, "-10") === 1500 &&
+    resolveTemporaryTestPrice(1500, "abc") === 1500,
+    "[TEMP PATIENT PRICE RESOLVER] Resolves temporary per-patient overrides accurately with safe guards for invalid inputs"
+  );
+
+  // 118.2 Patient Registration UI & Subtotal integration verification
+  const regPageSrc118 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
+    "utf8"
+  );
+  assert(
+    regPageSrc118.includes("searchCatalogTests(availableTests, deferredTestSearch, 50)") &&
+    regPageSrc118.includes("Instant Investigation Search") &&
+    regPageSrc118.includes("customTestPrices") &&
+    regPageSrc118.includes("getEffectiveSelectedTestPrice") &&
+    regPageSrc118.includes("Edit temporary test price for this patient only") &&
+    regPageSrc118.includes("setCustomTestPrices({})") &&
+    !regPageSrc118.includes("All Categories"),
+    "[REGISTER CATALOG & EDITABLE PRICE UI] Investigation modal uses lag-free search-first UI without category dump, and Real-time Invoice Summary supports temporary per-patient test price editing"
+  );
+
+  console.log("\n🧪 MODULE 119: Prothrombin Time (PT/INR) & % Prothrombin Activity Auto-Calculation Formula");
+
+  const ptInrReport119: any = {
+    id: "rep-pt-119",
+    customId: "RPT-119",
+    status: "Pending",
+    createdAt: "2026-12-05T00:00:00Z",
+    patientId: "pat-119",
+    patient: { name: "Mrs. Loki", age: 33, gender: "Female", phone: "9999999999", customId: "P119" },
+    results: [
+      { id: "aptt_pat_119", resultValue: null, isAbnormal: false, test: { id: "t-a1", name: "Test (Patient) Time", testCode: "HAEM_APTT_PATIENT" } },
+      { id: "aptt_ctrl_119", resultValue: null, isAbnormal: false, test: { id: "t-a2", name: "Control Time", testCode: "HAEM_APTT_CONTROL" } },
+      { id: "pt_pat_119", resultValue: null, isAbnormal: false, test: { id: "t1", name: "Test (Patient) Time", testCode: "HAEM_PT_PATIENT", parentId: "pt-parent" } },
+      { id: "pt_ctrl_119", resultValue: null, isAbnormal: false, test: { id: "t2", name: "Control Time", testCode: "HAEM_PT_CONTROL", parentId: "pt-parent" } },
+      { id: "pt_inr_119", resultValue: null, isAbnormal: false, test: { id: "t3", name: "INR (International Normalized Ratio)", testCode: "HAEM_PT_INR", parentId: "pt-parent" } },
+      { id: "pt_act_119", resultValue: null, isAbnormal: false, test: { id: "t4", name: "% Prothrombin Activity", testCode: "HAEM_PT_ACTIVITY", parentId: "pt-parent" } },
+    ],
+  };
+
+  assert(
+    canParamBeCalculatedInReport(ptInrReport119.results[4].test, ptInrReport119, "pt_inr_119") === true &&
+    canParamBeCalculatedInReport(ptInrReport119.results[5].test, ptInrReport119, "pt_act_119") === true &&
+    isParamFormulaCalculated(ptInrReport119.results[4].test) === true &&
+    isParamFormulaCalculated(ptInrReport119.results[5].test) === true,
+    "[PT/INR ELIGIBILITY] Both INR and % Prothrombin Activity are detected as auto-calculated parameters in HAEM_024_PT_INR"
+  );
+
+  const ptInrCalc119 = computeAutomatedFormulas(
+    { aptt_pat_119: "34.0", aptt_ctrl_119: "30.0", pt_pat_119: "13.5", pt_ctrl_119: "12.0" },
+    ptInrReport119
+  );
+  assert(
+    ptInrCalc119.calculatedValues["pt_inr_119"] === "1.13" &&
+    ptInrCalc119.calculatedValues["pt_act_119"] === "88.9" &&
+    ptInrCalc119.calculatedIds.has("pt_inr_119") &&
+    ptInrCalc119.calculatedIds.has("pt_act_119"),
+    "[PT/INR FORMULA] Calculates INR (Patient / Control = 1.13) & % Prothrombin Activity ((Control / Patient)*100 = 88.9%) without APTT cross-collision"
+  );
+
+  const ptParentFallbackReport119: any = {
+    ...ptInrReport119,
+    results: [
+      { id: "fp1", resultValue: null, isAbnormal: false, test: { id: "f1", name: "Test (Patient) Time", parentId: "custom-pt", parent: { id: "custom-pt", name: "Prothrombin time, PT/INR" } } },
+      { id: "fp2", resultValue: null, isAbnormal: false, test: { id: "f2", name: "Control Time", parentId: "custom-pt", parent: { id: "custom-pt", name: "Prothrombin time, PT/INR" } } },
+      { id: "fp3", resultValue: null, isAbnormal: false, test: { id: "f3", name: "INR (International Normalized Ratio)", parentId: "custom-pt", parent: { id: "custom-pt", name: "Prothrombin time, PT/INR" } } },
+      { id: "fp4", resultValue: null, isAbnormal: false, test: { id: "f4", name: "% Prothrombin Activity", parentId: "custom-pt", parent: { id: "custom-pt", name: "Prothrombin time, PT/INR" } } },
+      { id: "fp5", resultValue: null, isAbnormal: false, test: { id: "f5", name: "ISI", parentId: "custom-pt", parent: { id: "custom-pt", name: "Prothrombin time, PT/INR" } } },
+    ],
+  };
+  const ptParentCalc119 = computeAutomatedFormulas(
+    { fp1: "15.0", fp2: "12.0", fp5: "1.1" },
+    ptParentFallbackReport119
+  );
+  assert(
+    ptParentCalc119.calculatedValues["fp3"] === "1.28" &&
+    ptParentCalc119.calculatedValues["fp4"] === "80.0",
+    "[PT/INR CUSTOM & ISI FALLBACK] Supports custom parent-grouped PT/INR tests and optional ISI exponent ((15/12)^1.1 = 1.28, Activity = 80.0%)"
+  );
+
+  console.log("\n🧪 MODULE 120: Multi-Tenant Instrument & Fetch-from-Machine Strict Lab Isolation");
+
+  const instCtrlSrc120 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/InstrumentController.php"),
+    "utf8"
+  );
+  const apiClientSrc120 = fs.readFileSync(
+    path.resolve(__dirname, "../src/lib/api-client.ts"),
+    "utf8"
+  );
+  const reportEditSrc120 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/reports/[id]/edit/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    instCtrlSrc120.includes("applyNoCacheHeaders") &&
+    instCtrlSrc120.includes("no-store, no-cache, must-revalidate, max-age=0, private") &&
+    instCtrlSrc120.includes("Vary', 'Authorization'") &&
+    instCtrlSrc120.includes("applyRoleTenantScopeToResults") &&
+    instCtrlSrc120.includes("setUserResolver") &&
+    !instCtrlSrc120.includes("'admin@onepathlab.com'"),
+    "[BACKEND INSTRUMENT ISOLATION] InstrumentController strictly isolates results per token lab_id, enforces no-store + Vary: Authorization headers, restricts B2B/CC access, and eliminates shared fallback lab"
+  );
+
+  assert(
+    apiClientSrc120.includes("getAuthCacheScope") &&
+    apiClientSrc120.includes("ensureScopedCacheFresh") &&
+    apiClientSrc120.includes("bypassClientCache") &&
+    apiClientSrc120.includes('cache: "no-store"') &&
+    reportEditSrc120.includes("report_id=") &&
+    String(reportEditSrc120).includes('String(run?.lab_id || run?.labId || "").trim() === expectedLabId'),
+    "[FRONTEND MACHINE ISOLATION] API memory cache is scoped per active lab/user/token session, instruments bypass browser/memory cache cleanly, and Fetch from Machine filters strictly by expectedLabId"
+  );
+
+  console.log("\n🧪 MODULE 121: Multiple Receptionist Rate Lists (General / CGHS / Custom) & Live Billing Switcher");
+
+  const generalListMock121 = {
+    id: 1,
+    name: "General",
+    is_default: true,
+    rates: { "t-cbc": 320, "t-vitd": 765, "pkg-1": 1299 },
+  };
+  const cghsListMock121 = {
+    id: 2,
+    name: "CGHS",
+    is_default: false,
+    rates: { "t-cbc": 135, "t-vitd": 550 },
+  };
+  const preScopedTest121 = { id: "t-cbc", price: 320, base_mrp: 300 };
+  const unmappedTest121 = { id: "t-other", price: 500, base_mrp: 500 };
+
+  const cbcGeneral121 = resolveRateListTestPrice(preScopedTest121, generalListMock121);
+  const cbcCghs121 = resolveRateListTestPrice(preScopedTest121, cghsListMock121);
+  const cbcBase121 = resolveRateListTestPrice(preScopedTest121, null);
+  const unmappedCghs121 = resolveRateListTestPrice(unmappedTest121, cghsListMock121);
+  const pkgGeneral121 = resolveRateListPackagePrice({ id: "pkg-1--labA", price: 1499 }, generalListMock121);
+
+  assert(
+    getTrueTestBaseMrp(preScopedTest121) === 300 &&
+    cbcGeneral121.price === 320 &&
+    cbcGeneral121.baseMrp === 300 &&
+    cbcCghs121.price === 135 &&
+    cbcCghs121.baseMrp === 300 &&
+    cbcBase121.price === 300 &&
+    unmappedCghs121.price === 500 &&
+    unmappedCghs121.isOverridden === false &&
+    pkgGeneral121.price === 1299,
+    "[MULTI-RATE PRICING RESOLVER] Switching between General, CGHS, and Base MRP resolves true Base MRP and overrides for tests & packages without corrupting unmapped tests"
+  );
+
+  const registerSrc121 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
+    "utf8"
+  );
+  const adminAssignSrc121 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/patient-rate-list-assignment-panel.tsx"),
+    "utf8"
+  );
+  const adminRatePageSrc121 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/tests/rate-lists/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    registerSrc121.includes("/rate-lists/patient/my-available") &&
+    registerSrc121.includes("selectedPatientRateListId") &&
+    registerSrc121.includes("invoice-rate-list-select") &&
+    registerSrc121.includes("resolveRateListTestPrice") &&
+    adminAssignSrc121.includes("handleToggleAllowedRateList") &&
+    adminAssignSrc121.includes("handleEnableForAllReceptionists") &&
+    adminRatePageSrc121.includes("auto_assign_receptionists") &&
+    adminRatePageSrc121.includes("createExcelFile") &&
+    !adminRatePageSrc121.includes("Initialize Rates From") &&
+    adminRatePageSrc121.includes('key={selectedListId ?? "none"}'),
+    "[MULTI-RATE UI WIRING] Admin Rate Lists supports multi-select assignment & direct Excel import without Initialize Rates From cloning, and Registration / Invoice Summary switches Receptionist rate lists live"
+  );
+
+  // =========================================================================
+  // MODULE 122: Due Reports & Billing Default Current Month Filter & 30-Day Removal
+  // =========================================================================
+  console.log("\n🧪 MODULE 122: Due Reports & Billing Default Current Month Filter (This Month)");
+  const { getTodayStr: getTodayStr122, getStartOfMonthStr: getStartOfMonthStr122 } = await import(
+    "../src/lib/date-utils"
+  );
+  const today122 = getTodayStr122();
+  const monthStart122 = getStartOfMonthStr122();
+  assert(
+    /^\d{4}-\d{2}-01$/.test(monthStart122) && monthStart122.slice(0, 7) === today122.slice(0, 7) && monthStart122 <= today122,
+    "[CURRENT MONTH BOUNDS] getStartOfMonthStr() returns the 1st day of the active IST month and <= today"
+  );
+
+  const duesSrc122 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/billing/dues/page.tsx"),
+    "utf8"
+  );
+  assert(
+    duesSrc122.includes('useState<string>(() => getStartOfMonthStr())') &&
+    duesSrc122.includes('useState<string>(() => getTodayStr())') &&
+    duesSrc122.includes('useState<string>("thisMonth")') &&
+    duesSrc122.includes('{ id: "thisMonth", label: "This Month" }') &&
+    !duesSrc122.includes('"30days"') &&
+    !duesSrc122.includes("Last 30 Days"),
+    "[DUE REPORTS THIS MONTH DEFAULT] billing/dues/page.tsx defaults to This Month (current month start to today) and removes Last 30 Days preset"
+  );
+
+  const billingSrc122 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/billing/page.tsx"),
+    "utf8"
+  );
+  const ribbonSrc122 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/date-filter-ribbon.tsx"),
+    "utf8"
+  );
+  assert(
+    billingSrc122.includes('useState<"single" | "range">("range")') &&
+    billingSrc122.includes("useState(() => getStartOfMonthStr())") &&
+    billingSrc122.includes("useState(() => getTodayStr())") &&
+    billingSrc122.includes("hide30Days={true}") &&
+    ribbonSrc122.includes("hide30Days?: boolean") &&
+    ribbonSrc122.includes("{!hide30Days && (") &&
+    ribbonSrc122.includes("This Month"),
+    "[BILLING THIS MONTH DEFAULT] billing/page.tsx defaults to range mode (This Month start to today) and hides Last 30D preset"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

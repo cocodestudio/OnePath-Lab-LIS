@@ -15,6 +15,7 @@ export interface DateFilterRibbonProps {
   endDate: string;
   onEndDateChange: (date: string) => void;
   onShiftSingleDate?: (days: number) => void;
+  hide30Days?: boolean;
   label?: string;
   className?: string;
 }
@@ -29,6 +30,7 @@ export function DateFilterRibbon({
   endDate,
   onEndDateChange,
   onShiftSingleDate,
+  hide30Days = false,
   label = "Filter Date",
   className = "",
 }: DateFilterRibbonProps) {
@@ -254,19 +256,21 @@ export function DateFilterRibbon({
               This Month
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleRangePreset("30days")}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
-                isRange30Days
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                  : "text-muted-foreground hover:text-foreground bg-background"
-              }`}
-            >
-              Last 30D
-            </Button>
+            {!hide30Days && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleRangePreset("30days")}
+                className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+                  isRange30Days
+                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    : "text-muted-foreground hover:text-foreground bg-background"
+                }`}
+              >
+                Last 30D
+              </Button>
+            )}
 
             <Button
               type="button"

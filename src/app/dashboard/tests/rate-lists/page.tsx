@@ -61,7 +61,8 @@ export default function TestsPatientRateListsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
-  const [initMode, setInitMode] = useState<string>("MRP");
+  const [autoAssignReceptionists, setAutoAssignReceptionists] = useState<boolean>(true);
+  const [createExcelFile, setCreateExcelFile] = useState<File | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
   const [renameTarget, setRenameTarget] = useState<PatientRateListSummary | null>(null);
@@ -171,10 +172,8 @@ export default function TestsPatientRateListsPage() {
       name: newName.trim(),
       description: newDesc.trim() || null,
       scope: "PATIENT",
+      auto_assign_receptionists: autoAssignReceptionists,
     };
-    if (initMode.startsWith("CLONE:")) {
-      payload.clone_from_id = Number(initMode.replace("CLONE:", ""));
-    }
 
     try {
       setIsCreating(true);
@@ -183,12 +182,34 @@ export default function TestsPatientRateListsPage() {
         body: JSON.stringify(payload),
       });
       if (res?.status === "success" && res?.data?.id) {
-        toast.success("Rate List Created", res.message || "New rate list created.");
+        const createdId = Number(res.data.id);
+        let importMessage = "";
+        if (createExcelFile) {
+          const token = getStoredToken();
+          if (token) {
+            const fd = new FormData();
+            fd.append("file", createExcelFile);
+            const impRes = await fetch(`${getApiBaseUrl()}/rate-lists/patient/${createdId}/import-excel`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+              body: fd,
+            });
+            const impJson = await impRes.json().catch(() => null);
+            if (impRes.ok && impJson?.status === "success") {
+              importMessage = impJson?.message ? ` (${impJson.message})` : "";
+            } else {
+              toast.error("Excel Notice", impJson?.message || "Rate list created, but Excel import reported an issue.");
+            }
+          }
+        }
+        invalidateClientCatalogCache();
+        toast.success("Rate List Created", (res.message || "New rate list created.") + importMessage);
         setCreateOpen(false);
         setNewName("");
         setNewDesc("");
-        setInitMode("MRP");
-        await loadRateLists(Number(res.data.id));
+        setAutoAssignReceptionists(true);
+        setCreateExcelFile(null);
+        await Promise.all([loadRateLists(createdId), loadAccounts()]);
       } else {
         toast.error("Error", res?.message || "Failed to create rate list.");
       }
@@ -362,7 +383,7 @@ export default function TestsPatientRateListsPage() {
   };
 
   const handleAssignUsers = async (
-    assignments: Array<{ user_id: number | string; rate_list_id: number | null }>
+    assignments: Array<{ user_id: number | string; rate_list_id: number | null; allowed_rate_list_ids?: number[] }>
   ) => {
     const res = await fetchFromLaravel("/rate-lists/patient/assign", {
       method: "POST",
@@ -572,6 +593,7 @@ export default function TestsPatientRateListsPage() {
 
           {workspaceTab === "RATES" ? (
             <PatientRateListRatesTable
+              key={selectedListId ?? "none"}
               rateListId={selectedListId}
               rateListName={selectedList?.name || "Rate List"}
               tests={tests}
@@ -604,7 +626,7 @@ export default function TestsPatientRateListsPage() {
           <DialogHeader>
             <DialogTitle>Create Patient / Branch Rate List</DialogTitle>
             <DialogDescription>
-              Initialize prices from Default Catalog MRP or clone an existing rate list.
+              Create a new rate list. Upload an Excel file to update prices only for matching tests (unlisted catalog tests remain unchanged at default prices).
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateRateList} className="space-y-3">
@@ -614,7 +636,7 @@ export default function TestsPatientRateListsPage() {
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. City Centre Price List, VIP Desk Rates"
+                placeholder="e.g. General, CGHS, City Centre, VIP Desk"
               />
             </div>
             <div className="space-y-1">
@@ -626,20 +648,28 @@ export default function TestsPatientRateListsPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Initialize Rates From</label>
-              <select
-                value={initMode}
-                onChange={(e) => setInitMode(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs font-semibold"
-              >
-                <option value="MRP">Default Test Catalog (Base MRP)</option>
-                {rateLists.map((rl) => (
-                  <option key={rl.id} value={`CLONE:${rl.id}`}>
-                    Clone from: {rl.name}
-                  </option>
-                ))}
-              </select>
+              <label className="text-xs font-semibold">Optional: Import Prices from Excel (.xlsx / .csv)</label>
+              <Input
+                type="file"
+                accept=".xlsx,.csv,.txt"
+                onChange={(e) => setCreateExcelFile(e.target.files?.[0] || null)}
+                className="text-xs h-9 cursor-pointer"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Matches tests from Excel against your catalog and updates only those prices for this rate list. Extra/missing tests are skipped safely.
+              </p>
             </div>
+            <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoAssignReceptionists}
+                onChange={(e) => setAutoAssignReceptionists(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-primary"
+              />
+              <span className="text-xs font-medium text-foreground">
+                Enable this rate list for all Receptionists automatically
+              </span>
+            </label>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
