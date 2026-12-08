@@ -22,10 +22,13 @@ import {
 } from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
 import { fetchFromLaravel, getStoredUser, getStoredToken, getAuthBaseUrl, updateStoredUser, clearApiCache, prependToApiCache, markApiCacheStale } from "@/lib/api-client";
+import { fetchPickerTestsFast, savePickerTestsCache } from "@/lib/test-catalog-cache";
+import { hasPermission, isReadOnlyUser } from "@/lib/permissions";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "@/lib/test-catalog-search";
 import {
   resolveRateListTestPrice,
   resolveRateListPackagePrice,
+  resolveRateListTestCode,
   type PatientRateListOption,
 } from "@/lib/patient-rate-pricing";
 import {
@@ -438,12 +441,12 @@ function RegisterPatientPage() {
     }
     return "STAFF";
   });
-  const [currentUserPermissions, setCurrentUserPermissions] = useState<any[]>(() => {
+  const [currentUserPermissions, setCurrentUserPermissions] = useState<any[] | undefined>(() => {
     if (typeof window !== "undefined") {
       const u = getStoredUser();
       if (Array.isArray(u?.permissions)) return u.permissions;
     }
-    return [];
+    return undefined;
   });
   const effectiveRole = (
     (typeof window !== "undefined" ? getStoredUser()?.role : "") ||
@@ -454,6 +457,14 @@ function RegisterPatientPage() {
   const isCollectionCenter = effectiveRole === "COLLECTION_CENTER" || effectiveRole === "COLLECTION_CENTRE";
   const isReceptionist = effectiveRole === "RECEPTIONIST";
   const isRestrictedRole = isB2B || isCollectionCenter || isReceptionist;
+  const currentUserAuthObj = useMemo(
+    () => ({ role: effectiveRole, permissions: currentUserPermissions }),
+    [effectiveRole, currentUserPermissions]
+  );
+  const canEditTestPrice = useMemo(
+    () => !isReadOnlyUser(currentUserAuthObj) && hasPermission(currentUserAuthObj, "can_edit_test_price"),
+    [currentUserAuthObj]
+  );
 
   const canEditDemographics = true;
 
@@ -1334,7 +1345,7 @@ function RegisterPatientPage() {
     const storedUser = getStoredUser();
     if (storedUser) {
       setCurrentUserRole(storedUser.role || "STAFF");
-      setCurrentUserPermissions(Array.isArray(storedUser.permissions) ? storedUser.permissions : []);
+      setCurrentUserPermissions(Array.isArray(storedUser.permissions) ? storedUser.permissions : undefined);
       if (storedUser.role === "COLLECTION_CENTER" || storedUser.role === "B2B") {
         const centerName = storedUser.lab_name || storedUser.labName || storedUser.name || (storedUser.role === "B2B" ? "B2B Partner" : "Collection Center");
         setCollectedAtSelect(centerName);
@@ -1356,7 +1367,7 @@ function RegisterPatientPage() {
           if (data?.user) {
             updateStoredUser(data.user);
             setCurrentUserRole(data.user.role || "STAFF");
-            setCurrentUserPermissions(Array.isArray(data.user.permissions) ? data.user.permissions : []);
+            setCurrentUserPermissions(Array.isArray(data.user.permissions) ? data.user.permissions : undefined);
           }
         })
         .catch(() => { });
@@ -1440,7 +1451,7 @@ function RegisterPatientPage() {
     (async () => {
       // Parallelize all catalog and setup fetches for instantaneous page readiness
       const [testsResult, docsResult, labResult, ccResult, outsourceResult, rateListResult, patientRateListsResult] = await Promise.allSettled([
-        fetchFromLaravel("/tests?compact=1", { skipCache: true }),
+        fetchPickerTestsFast(),
         fetchFromLaravel("/doctors?filter=all&include_inactive=1"),
         fetchFromLaravel("/lab", { skipCache: true }),
         fetchFromLaravel("/collection-centers"),
@@ -1459,11 +1470,11 @@ function RegisterPatientPage() {
       }
 
       if (testsResult.status === "fulfilled" && testsResult.value) {
-        const data = testsResult.value;
+        const data = testsResult.value as any;
         const list = Array.isArray(data) ? data : (data?.data || []);
         if (list.length > 0) {
           setAvailableTests(list);
-          try { localStorage.setItem("lis_cached_tests", JSON.stringify(list)); } catch { }
+          try { savePickerTestsCache(list); } catch { }
         }
       }
       setLoadingTests(false);
@@ -1607,12 +1618,10 @@ function RegisterPatientPage() {
     const handleCacheInvalidated = (e: any) => {
       const prefix = e?.detail?.prefix;
       if (!prefix || prefix.includes("test")) {
-        fetchFromLaravel("/tests?compact=1", { skipCache: true })
-          .then((data) => {
-            const list = Array.isArray(data) ? data : (data?.data || []);
-            if (list.length > 0) {
+        fetchPickerTestsFast({ force: true })
+          .then((list) => {
+            if (Array.isArray(list) && list.length > 0) {
               setAvailableTests(list);
-              try { localStorage.setItem("lis_cached_tests", JSON.stringify(list)); } catch { }
             }
           })
           .catch(() => { });
@@ -3010,10 +3019,11 @@ function RegisterPatientPage() {
 
   const getEffectiveSelectedTestPrice = useCallback((t: Test): number => {
     const defaultPrice = getDefaultSelectedTestPrice(t);
+    if (!canEditTestPrice) return defaultPrice;
     return Object.prototype.hasOwnProperty.call(customTestPrices, t.id)
       ? resolveTemporaryTestPrice(defaultPrice, customTestPrices[t.id])
       : defaultPrice;
-  }, [customTestPrices, getDefaultSelectedTestPrice]);
+  }, [canEditTestPrice, customTestPrices, getDefaultSelectedTestPrice]);
 
   const getDefaultSelectedPackagePrice = useCallback((pkg: LabPackage): number => {
     const pkgRate = isEffectiveB2B ? getPackageB2bPrice(pkg).b2bPrice : pkg.price;
@@ -3350,6 +3360,7 @@ function RegisterPatientPage() {
             rateListId: activePatientRateList?.id ?? null,
             rate_list_name: activePatientRateList?.name ?? null,
             rateListName: activePatientRateList?.name ?? null,
+            custom_test_prices: canEditTestPrice && Object.keys(customTestPrices).length > 0 ? customTestPrices : undefined,
           },
           outsource: {
             has_outsource: hasOutsource,
@@ -3423,7 +3434,7 @@ function RegisterPatientPage() {
           name: t.name,
           category: t.category,
           price: getEffectiveSelectedTestPrice(t),
-          code: (t as any).testCode || (t as any).test_code || (t as any).code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
+          code: resolveRateListTestCode(t, activePatientRateList).code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
           sampleType: (t as any).sampleType || (t as any).sample_type || undefined,
         }))
         : (selectedPackage?.tests || []).map((t: any) => ({
@@ -3674,8 +3685,25 @@ function RegisterPatientPage() {
   const deferredTestSearch = useDeferredValue(testSearch);
 
   const searchCatalogResult = useMemo(() => {
-    return searchCatalogTests(availableTests, deferredTestSearch, 50);
-  }, [availableTests, deferredTestSearch]);
+    const baseResult = searchCatalogTests(availableTests, deferredTestSearch, 50);
+    const codes = activePatientRateList?.codes;
+    const term = String(deferredTestSearch || "").trim().toLowerCase();
+    if (!codes || !term || Object.keys(codes).length === 0) {
+      return baseResult;
+    }
+    const existingIds = new Set(baseResult.items.map((t) => String(t.id)));
+    const extraMatches = availableTests.filter((t) => {
+      const id = String(t.id);
+      if (existingIds.has(id)) return false;
+      const customCode = String(codes[id] || "").trim().toLowerCase();
+      return Boolean(customCode && customCode.includes(term));
+    });
+    if (extraMatches.length === 0) return baseResult;
+    return {
+      items: [...extraMatches, ...baseResult.items].slice(0, 50),
+      totalMatches: baseResult.totalMatches + extraMatches.length,
+    };
+  }, [availableTests, deferredTestSearch, activePatientRateList]);
 
   const filteredGroups = useMemo(() => {
     const filtered: Record<string, Test[]> = {};
@@ -5311,7 +5339,7 @@ function RegisterPatientPage() {
                         const isEffectiveB2B = isB2B || !!selectedB2bCenter;
                         const b2bInfo = getTestB2bPrice(test);
                         const defaultRate = getDefaultSelectedTestPrice(test);
-                        const hasCustomOverride = Object.prototype.hasOwnProperty.call(customTestPrices, test.id);
+                        const hasCustomOverride = canEditTestPrice && Object.prototype.hasOwnProperty.call(customTestPrices, test.id);
                         const displayPrice = hasCustomOverride ? customTestPrices[test.id] : String(defaultRate);
                         return (
                           <li key={`inhouse-${test.id}`} className="py-2.5 flex justify-between items-center gap-2 group">
@@ -5334,49 +5362,61 @@ function RegisterPatientPage() {
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <div className="flex items-center bg-muted/50 hover:bg-background focus-within:bg-background border border-border/80 focus-within:border-primary rounded-lg px-1.5 py-0.5 transition-colors">
-                                <span className="font-mono text-[11px] font-semibold text-muted-foreground mr-0.5">₹</span>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  aria-label={`Price for ${test.name}`}
-                                  title="Edit temporary test price for this patient only"
-                                  value={displayPrice}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    setCustomTestPrices((prev) => ({
-                                      ...prev,
-                                      [test.id]: raw,
-                                    }));
-                                  }}
-                                  onBlur={(e) => {
-                                    if (e.target.value.trim() === "") {
-                                      setCustomTestPrices((prev) => {
-                                        const next = { ...prev };
-                                        delete next[test.id];
-                                        return next;
-                                      });
-                                    }
-                                  }}
-                                  className="w-16 text-right font-mono text-xs font-bold text-foreground bg-transparent outline-none"
-                                />
-                              </div>
-                              {hasCustomOverride && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setCustomTestPrices((prev) => {
-                                      const next = { ...prev };
-                                      delete next[test.id];
-                                      return next;
-                                    })
-                                  }
-                                  className="text-muted-foreground hover:text-primary p-1 rounded-md hover:bg-primary/10 transition-colors cursor-pointer"
-                                  title={`Reset to default price (₹${defaultRate})`}
+                              {canEditTestPrice ? (
+                                <>
+                                  <div className="flex items-center bg-muted/50 hover:bg-background focus-within:bg-background border border-border/80 focus-within:border-primary rounded-lg px-1.5 py-0.5 transition-colors">
+                                    <span className="font-mono text-[11px] font-semibold text-muted-foreground mr-0.5">₹</span>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="1"
+                                      aria-label={`Price for ${test.name}`}
+                                      title="Edit temporary test price for this patient only"
+                                      value={displayPrice}
+                                      onChange={(e) => {
+                                        const raw = e.target.value;
+                                        setCustomTestPrices((prev) => ({
+                                          ...prev,
+                                          [test.id]: raw,
+                                        }));
+                                      }}
+                                      onBlur={(e) => {
+                                        if (e.target.value.trim() === "") {
+                                          setCustomTestPrices((prev) => {
+                                            const next = { ...prev };
+                                            delete next[test.id];
+                                            return next;
+                                          });
+                                        }
+                                      }}
+                                      className="w-16 text-right font-mono text-xs font-bold text-foreground bg-transparent outline-none"
+                                    />
+                                  </div>
+                                  {hasCustomOverride && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCustomTestPrices((prev) => {
+                                          const next = { ...prev };
+                                          delete next[test.id];
+                                          return next;
+                                        })
+                                      }
+                                      className="text-muted-foreground hover:text-primary p-1 rounded-md hover:bg-primary/10 transition-colors cursor-pointer"
+                                      title={`Reset to default price (₹${defaultRate})`}
+                                    >
+                                      <RotateCcw className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                                <span
+                                  title="Manual test price editing disabled by Lab Admin (RBAC)"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-muted/60 border border-border/60 font-mono text-xs font-bold text-foreground cursor-not-allowed"
                                 >
-                                  <RotateCcw className="h-3 w-3" />
-                                </button>
+                                  <Lock className="h-3 w-3 text-muted-foreground" />
+                                  <span>₹{defaultRate}</span>
+                                </span>
                               )}
                               <button
                                 type="button"

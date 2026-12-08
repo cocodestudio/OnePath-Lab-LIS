@@ -4,6 +4,13 @@ export interface PatientRateListOption {
   description?: string | null;
   is_default?: boolean;
   rates: Record<string, number>;
+  codes?: Record<string, string>;
+}
+
+export interface ResolvedPatientRateCode {
+  code: string;
+  baseCode: string;
+  isCodeOverridden: boolean;
 }
 
 export interface ResolvedPatientRatePrice {
@@ -99,5 +106,38 @@ export function resolveRateListPackagePrice(
     baseMrp,
     rateListName: activeList.name,
     isOverridden: false,
+  };
+}
+
+/**
+ * Resolves the effective display/invoice test code under an active Patient Rate List
+ * without mutating the underlying catalog default code.
+ */
+export function resolveRateListTestCode(
+  test: {
+    id?: string;
+    testCode?: string | null;
+    test_code?: string | null;
+    code?: string | null;
+  },
+  activeList: PatientRateListOption | null | undefined
+): ResolvedPatientRateCode {
+  const baseCode = String(test?.testCode || test?.test_code || test?.code || "").trim();
+  const itemId = test?.id ? String(test.id) : "";
+  const rawOverride = itemId && activeList?.codes ? activeList.codes[itemId] : undefined;
+  const customCode = typeof rawOverride === "string" ? rawOverride.trim() : "";
+
+  if (customCode) {
+    return {
+      code: customCode,
+      baseCode,
+      isCodeOverridden: customCode !== baseCode,
+    };
+  }
+
+  return {
+    code: baseCode,
+    baseCode,
+    isCodeOverridden: false,
   };
 }

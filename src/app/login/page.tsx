@@ -9,7 +9,7 @@ import {
   Sparkles, CheckCircle2, X, Briefcase
 } from "lucide-react";
 import { getAuthBaseUrl, getStoredToken, clearApiCache } from "@/lib/api-client";
-import { getFirstAllowedAdminPath, isScopedStaffUser } from "@/lib/rbac-modules";
+import { getFirstAllowedAdminPath, isModuleScopedUser, isScopedStaffUser } from "@/lib/rbac-modules";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -189,7 +189,7 @@ export default function LoginPage() {
     sessionStorage.removeItem("lis_last_redirect");
 
     // Replace history so /login is never retained in the browser back stack
-    const targetPath = isScopedStaffUser(user) ? getFirstAllowedAdminPath(user) : "/dashboard";
+    const targetPath = (isModuleScopedUser(user) || isScopedStaffUser(user)) ? getFirstAllowedAdminPath(user) : "/dashboard";
     window.location.replace(targetPath);
   };
 

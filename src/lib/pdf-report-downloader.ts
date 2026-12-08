@@ -541,10 +541,15 @@ export async function generateNativePdfBlob(html: string, filename: string): Pro
   const timeoutId = setTimeout(() => controller.abort(), 25000);
 
   try {
+    let authToken = "";
+    try {
+      authToken = (typeof window !== "undefined" ? localStorage.getItem("lis_token") : "") || "";
+    } catch {}
     const res = await fetch("/api/reports/download-pdf", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       },
       body: JSON.stringify({ html, filename }),
       signal: controller.signal,

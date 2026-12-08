@@ -360,16 +360,7 @@ export default function PatientsPage() {
 
   const canEditDemographics = (() => {
     if (isReadOnly) return false;
-    // If not a Collection Centre (e.g. Admin, Receptionist, etc.), keep existing edit rights
-    if (!isCollectionCenter) return true;
-    const perms = currentUser?.permissions;
-    if (Array.isArray(perms)) {
-      return perms.includes("can_edit_demographics");
-    }
-    if (typeof perms === "object" && perms !== null) {
-      return Boolean(perms.can_edit_demographics);
-    }
-    return false;
+    return hasPermission(currentUser, "can_edit_demographics");
   })();
 
   useEffect(() => {

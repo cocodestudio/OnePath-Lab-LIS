@@ -25,6 +25,7 @@ import {
   Loader2
 } from "lucide-react";
 import { fetchFromLaravel } from "@/lib/api-client";
+import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,15 +92,13 @@ export function InventoryTestMappingModal({
     setLoading(true);
     try {
       const [testsRes, inventoryRes, mappingsRes] = await Promise.all([
-        fetchFromLaravel("/tests", { skipCache: false, timeoutMs: 15000 }),
+        fetchPickerTestsFast({ timeoutMs: 15000 }),
         fetchFromLaravel("/inventory", { skipCache: true, timeoutMs: 15000 }),
         fetchFromLaravel("/inventory/test-mappings", { skipCache: true, timeoutMs: 15000 }),
       ]);
 
       // Normalize tests list
-      const rawTests = Array.isArray(testsRes)
-        ? testsRes
-        : testsRes?.data || testsRes?.tests || [];
+      const rawTests = Array.isArray(testsRes) ? testsRes : [];
       const cleanTests = rawTests.filter((t: any) => !t.parent_id); // Pick root panels/tests
       setTests(cleanTests);
 

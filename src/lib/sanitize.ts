@@ -28,22 +28,25 @@ export function sanitizeHtml(dirtyHtml: string | null | undefined): string {
   // 2. Strict SSR / Fallback Multi-layer Sanitizer
   let clean = dirtyHtml;
 
-  // Remove script tags and contents
+  // Remove active content tags (including unclosed/nested forms)
   clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
-
-  // Remove iframe, object, embed tags
-  clean = clean.replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, "");
-  clean = clean.replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, "");
-  clean = clean.replace(/<embed\b[^>]*>/gi, "");
+  clean = clean.replace(/<(?:iframe|object|embed|svg|math|style|form|meta)\b[^>]*>(?:[\s\S]*?<\/(?:iframe|object|embed|svg|math|style|form)>)?/gi, "");
 
   // Remove inline event handlers (onload, onerror, onclick, etc.) with whitespace, slash, or quote delimiters
   clean = clean.replace(/[\s/\\"'`]+on[a-zA-Z0-9_]+\s*=\s*(?:'[^']*'|"[^"]*"|`[^`]*`|[^\s>]+)/gi, "");
 
-  // Remove javascript: and vbscript: URIs in href, src, action
-  clean = clean.replace(/(href|src|action)\s*=\s*(['"]?)\s*(?:javascript|vbscript):/gi, '$1=$2about:blank#blocked:');
-
-  // Remove data: URI execution risks (allow data:image/ for base64 inline images)
-  clean = clean.replace(/(href|src)\s*=\s*(['"]?)\s*data:(?!image\/)/gi, '$1=$2about:blank#blocked:');
+  // Decode numeric entities inside URL attributes before checking dangerous schemes
+  clean = clean.replace(/(href|src|xlink:href|action)\s*=\s*(['"]?)([^'">\s]+)([^>]*)/gi, (_m, attr, quote, urlVal, rest) => {
+    const decoded = String(urlVal || "")
+      .replace(/&#(\d+);?/g, (_e, dec) => String.fromCharCode(Number(dec) || 0))
+      .replace(/&#x([0-9a-f]+);?/gi, (_e, hex) => String.fromCharCode(parseInt(hex, 16) || 0))
+      .replace(/[\u0000-\u0020]+/g, "")
+      .toLowerCase();
+    if (decoded.startsWith("javascript:") || decoded.startsWith("vbscript:") || (decoded.startsWith("data:") && !decoded.startsWith("data:image/"))) {
+      return `${attr}=${quote}about:blank#blocked:${quote}${rest}`;
+    }
+    return `${attr}=${quote}${urlVal}${rest}`;
+  });
 
   return clean;
 }

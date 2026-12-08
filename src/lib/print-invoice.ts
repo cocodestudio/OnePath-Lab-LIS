@@ -44,6 +44,11 @@ export function printInvoiceElement(element: HTMLElement | null, pageTitle = "Me
   });
 
   const contentHtml = element.outerHTML;
+  const safeTitle = String(pageTitle || "Medical Invoice")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
   iframeDoc.open();
   iframeDoc.write(`
@@ -51,7 +56,7 @@ export function printInvoiceElement(element: HTMLElement | null, pageTitle = "Me
     <html lang="en">
       <head>
         <meta charset="utf-8" />
-        <title>${pageTitle}</title>
+        <title>${safeTitle}</title>
         ${stylesHtml}
         <style>
           @page {

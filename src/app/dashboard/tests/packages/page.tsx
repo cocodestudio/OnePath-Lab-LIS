@@ -9,6 +9,7 @@ import {
   Layers, FileSpreadsheet, Percent, Info
 } from "lucide-react";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -81,9 +82,8 @@ export default function PackagesPage() {
   const loadTests = async (skipCache = false) => {
     try {
       setLoadingTests(true);
-      const data = await fetchFromLaravel("/tests", { skipCache });
-      const list = Array.isArray(data) ? data : (data?.data || []);
-      setAllTests(list);
+      const list = await fetchPickerTestsFast({ force: skipCache });
+      setAllTests(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error("Error loading tests for packages:", err);
     } finally {

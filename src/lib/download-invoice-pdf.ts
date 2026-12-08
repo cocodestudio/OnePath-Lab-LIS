@@ -3,6 +3,15 @@
 import QRCode from "qrcode";
 import { type SubscriptionInvoiceData } from "@/components/subscription-tax-invoice";
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function downloadSubscriptionTaxInvoicePdf(invoice: SubscriptionInvoiceData) {
   // 1. Calculations
   const isInterState =
@@ -111,11 +120,11 @@ export async function downloadSubscriptionTaxInvoicePdf(invoice: SubscriptionInv
         <div style="flex: 1; padding-right: 16px;">
           <h1 style="font-size: 16px; font-weight: bold; color: #000000; margin: 0 0 8px 0;">Tax Invoice</h1>
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; font-size: 9.5px;">
-            <div><span style="font-weight: 600;">Order id: </span><span style="font-weight: bold;">${orderId}</span></div>
-            <div><span style="font-weight: 600;">Invoice No: </span><span style="font-weight: bold;">${invNumber}</span></div>
+            <div><span style="font-weight: 600;">Order id: </span><span style="font-weight: bold;">${escapeHtml(orderId)}</span></div>
+            <div><span style="font-weight: 600;">Invoice No: </span><span style="font-weight: bold;">${escapeHtml(invNumber)}</span></div>
             <div><span style="font-weight: 600;">GSTIN: </span><span style="font-weight: bold;">09EAMPA2104K3ZT</span></div>
-            <div><span style="font-weight: 600;">Order Date: </span><span>${formattedDate}</span></div>
-            <div><span style="font-weight: 600;">Invoice Date: </span><span>${formattedDate}</span></div>
+            <div><span style="font-weight: 600;">Order Date: </span><span>${escapeHtml(formattedDate)}</span></div>
+            <div><span style="font-weight: 600;">Invoice Date: </span><span>${escapeHtml(formattedDate)}</span></div>
             <div><span style="font-weight: 600;">PAN: </span><span style="font-weight: bold;">EAMPA2104K</span></div>
           </div>
         </div>
@@ -138,23 +147,23 @@ export async function downloadSubscriptionTaxInvoicePdf(invoice: SubscriptionInv
 
         <div>
           <p style="font-weight: bold; text-transform: uppercase; margin: 0 0 2px 0;">Billing Address</p>
-          <p style="font-weight: bold; margin: 0;">${invoice.customer.contactPerson || invoice.customer.name || "Authorized Customer"}</p>
-          ${invoice.customer.name && invoice.customer.contactPerson ? `<p style="font-weight: 600; margin: 0;">${invoice.customer.name}</p>` : ""}
-          ${invoice.customer.address ? `<p style="margin: 0;">${invoice.customer.address}</p>` : ""}
-          ${invoice.customer.city ? `<p style="margin: 0;">${invoice.customer.city}</p>` : ""}
-          <p style="margin: 0;">${invoice.customer.state || "Uttar Pradesh"}${invoice.customer.pincode ? ` - ${invoice.customer.pincode}` : ""}, IN-${isInterState ? "OS" : "UP"}</p>
-          ${invoice.customer.gstin ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">GSTIN:</span> ${invoice.customer.gstin}</p>` : ""}
-          ${invoice.customer.phone ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">Phone:</span> ${invoice.customer.phone}</p>` : ""}
+          <p style="font-weight: bold; margin: 0;">${escapeHtml(invoice.customer.contactPerson || invoice.customer.name || "Authorized Customer")}</p>
+          ${invoice.customer.name && invoice.customer.contactPerson ? `<p style="font-weight: 600; margin: 0;">${escapeHtml(invoice.customer.name)}</p>` : ""}
+          ${invoice.customer.address ? `<p style="margin: 0;">${escapeHtml(invoice.customer.address)}</p>` : ""}
+          ${invoice.customer.city ? `<p style="margin: 0;">${escapeHtml(invoice.customer.city)}</p>` : ""}
+          <p style="margin: 0;">${escapeHtml(invoice.customer.state || "Uttar Pradesh")}${invoice.customer.pincode ? ` - ${escapeHtml(invoice.customer.pincode)}` : ""}, IN-${isInterState ? "OS" : "UP"}</p>
+          ${invoice.customer.gstin ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">GSTIN:</span> ${escapeHtml(invoice.customer.gstin)}</p>` : ""}
+          ${invoice.customer.phone ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">Phone:</span> ${escapeHtml(invoice.customer.phone)}</p>` : ""}
         </div>
 
         <div>
           <p style="font-weight: bold; text-transform: uppercase; margin: 0 0 2px 0;">Shipping Address</p>
-          <p style="font-weight: bold; margin: 0;">${invoice.customer.contactPerson || invoice.customer.name || "Authorized Customer"}</p>
-          ${invoice.customer.name && invoice.customer.contactPerson ? `<p style="font-weight: 600; margin: 0;">${invoice.customer.name}</p>` : ""}
-          ${invoice.customer.address ? `<p style="margin: 0;">${invoice.customer.address}</p>` : ""}
-          ${invoice.customer.city ? `<p style="margin: 0;">${invoice.customer.city}</p>` : ""}
-          <p style="margin: 0;">${invoice.customer.state || "Uttar Pradesh"}${invoice.customer.pincode ? ` - ${invoice.customer.pincode}` : ""}, IN-${isInterState ? "OS" : "UP"}</p>
-          ${invoice.customer.phone ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">Phone:</span> ${invoice.customer.phone}</p>` : ""}
+          <p style="font-weight: bold; margin: 0;">${escapeHtml(invoice.customer.contactPerson || invoice.customer.name || "Authorized Customer")}</p>
+          ${invoice.customer.name && invoice.customer.contactPerson ? `<p style="font-weight: 600; margin: 0;">${escapeHtml(invoice.customer.name)}</p>` : ""}
+          ${invoice.customer.address ? `<p style="margin: 0;">${escapeHtml(invoice.customer.address)}</p>` : ""}
+          ${invoice.customer.city ? `<p style="margin: 0;">${escapeHtml(invoice.customer.city)}</p>` : ""}
+          <p style="margin: 0;">${escapeHtml(invoice.customer.state || "Uttar Pradesh")}${invoice.customer.pincode ? ` - ${escapeHtml(invoice.customer.pincode)}` : ""}, IN-${isInterState ? "OS" : "UP"}</p>
+          ${invoice.customer.phone ? `<p style="margin: 2px 0 0 0;"><span style="font-weight: 600;">Phone:</span> ${escapeHtml(invoice.customer.phone)}</p>` : ""}
         </div>
       </div>
 
@@ -185,7 +194,7 @@ export async function downloadSubscriptionTaxInvoicePdf(invoice: SubscriptionInv
                 <p style="font-size: 8.5px; color: #444444; margin: 2px 0 0 0;">${productDescription}</p>
               </td>
               <td style="border-right: 1px solid #000000; padding: 8px;">
-                <p style="margin: 0;">HSN/SAC: <span style="font-weight: 600;">${invoice.sacCode || "998314"}</span></p>
+                <p style="margin: 0;">HSN/SAC: <span style="font-weight: 600;">${escapeHtml(invoice.sacCode || "998314")}</span></p>
                 ${!isInterState ? `<p style="margin: 2px 0 0 0;">CGST: 9% | SGST: 9%</p>` : `<p style="margin: 2px 0 0 0;">IGST: 18%</p>`}
               </td>
               <td style="border-right: 1px solid #000000; padding: 8px; text-align: center; font-weight: bold;">1</td>

@@ -9,6 +9,7 @@ import {
   FileText, ArrowLeft, X, Receipt, Building2
 } from "lucide-react";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { hasPermission, isReadOnlyUser } from "@/lib/permissions";
 import { useToast } from "@/components/ui/toast";
 import { AcceptDueModal } from "@/components/accept-due-modal";
 import { InvoiceSheet } from "@/components/invoice-sheet";
@@ -65,6 +66,7 @@ export default function DueReportsPage() {
   }, []);
   const userRole = String(currentUser?.role || "").toUpperCase();
   const isCollectionCenter = userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE";
+  const canManageBilling = !isReadOnlyUser(currentUser) && hasPermission(currentUser, "can_manage_billing");
 
   // Date range defaults: Current month (This Month) by default
   const [startDate, setStartDate] = useState<string>(() => getStartOfMonthStr());
@@ -889,7 +891,7 @@ export default function DueReportsPage() {
                           {/* Actions */}
                           <td className="px-3 py-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              {b.calcDue > 0 && (
+                              {b.calcDue > 0 && canManageBilling && (
                                 <button
                                   type="button"
                                   onClick={() => setSelectedBillForDue(b)}
@@ -1042,7 +1044,7 @@ export default function DueReportsPage() {
 
                     {/* Actions Strip */}
                     <div className="flex items-center gap-2 pt-1">
-                      {b.calcDue > 0 && (
+                      {b.calcDue > 0 && canManageBilling && (
                         <button
                           type="button"
                           onClick={() => setSelectedBillForDue(b)}

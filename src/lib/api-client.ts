@@ -174,7 +174,19 @@ interface CacheEntry {
 
 const apiMemoryCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
+const testCacheClearListeners = new Set<() => void>();
 let lastAuthCacheScope = "";
+
+export function registerTestCacheClearListener(fn: () => void): () => void {
+  testCacheClearListeners.add(fn);
+  return () => testCacheClearListeners.delete(fn);
+}
+
+function notifyTestCacheCleared() {
+  testCacheClearListeners.forEach((fn) => {
+    try { fn(); } catch {}
+  });
+}
 
 function getAuthCacheScope(tokenOverride?: string | null): string {
   if (typeof window === "undefined") return "ssr";
@@ -209,7 +221,9 @@ export function clearApiCache(prefix?: string) {
     apiMemoryCache.clear();
     if (typeof window !== "undefined") {
       try { localStorage.removeItem("lis_cached_tests"); } catch {}
+      try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
     }
+    notifyTestCacheCleared();
   } else {
     const cleanPrefix = prefix.startsWith("/") ? prefix : `/${prefix}`;
     apiMemoryCache.forEach((_, key) => {
@@ -217,8 +231,12 @@ export function clearApiCache(prefix?: string) {
         apiMemoryCache.delete(key);
       }
     });
-    if (cleanPrefix.includes("test") && typeof window !== "undefined") {
-      try { localStorage.removeItem("lis_cached_tests"); } catch {}
+    if (cleanPrefix.includes("test")) {
+      if (typeof window !== "undefined") {
+        try { localStorage.removeItem("lis_cached_tests"); } catch {}
+        try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
+      }
+      notifyTestCacheCleared();
     }
   }
 
@@ -253,6 +271,8 @@ if (typeof window !== "undefined") {
           if (!pfx) {
             apiMemoryCache.clear();
             try { localStorage.removeItem("lis_cached_tests"); } catch {}
+            try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
+            notifyTestCacheCleared();
           } else {
             const cleanPrefix = pfx.startsWith("/") ? pfx : `/${pfx}`;
             apiMemoryCache.forEach((_, key) => {
@@ -262,6 +282,8 @@ if (typeof window !== "undefined") {
             });
             if (cleanPrefix.includes("test")) {
               try { localStorage.removeItem("lis_cached_tests"); } catch {}
+              try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
+              notifyTestCacheCleared();
             }
           }
           window.dispatchEvent(new CustomEvent("lis_cache_invalidated", { detail: { prefix: pfx } }));
@@ -277,6 +299,8 @@ if (typeof window !== "undefined") {
           if (!pfx) {
             apiMemoryCache.clear();
             try { localStorage.removeItem("lis_cached_tests"); } catch {}
+            try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
+            notifyTestCacheCleared();
           } else {
             const cleanPrefix = pfx.startsWith("/") ? pfx : `/${pfx}`;
             apiMemoryCache.forEach((_, key) => {
@@ -286,6 +310,8 @@ if (typeof window !== "undefined") {
             });
             if (cleanPrefix.includes("test")) {
               try { localStorage.removeItem("lis_cached_tests"); } catch {}
+              try { localStorage.removeItem("lis_cached_tests_picker"); } catch {}
+              notifyTestCacheCleared();
             }
           }
           window.dispatchEvent(new CustomEvent("lis_cache_invalidated", { detail: { prefix: pfx } }));

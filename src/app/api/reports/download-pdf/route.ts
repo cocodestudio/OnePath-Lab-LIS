@@ -251,21 +251,25 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
     const browser = await getOrLaunchBrowser();
     page = await browser.newPage();
 
-    // Security Hardening: Prevent SSRF and Local File Inclusion (SEC-09)
+    // Security Hardening: Disable script execution and block ALL outbound/local network requests
+    // (All images, fonts, and CSS are pre-inlined as data: URIs / local static stylesheets)
+    await page.setJavaScriptEnabled(false);
     await page.setRequestInterception(true);
     page.on("request", (interceptedReq: any) => {
-      const url = (interceptedReq.url() || "").toLowerCase();
-      if (
+      const url = (interceptedReq.url() || "").toLowerCase().trim();
+      const isExplicitlyBlocked =
         url.startsWith("file:") ||
         url.includes("169.254.169.254") ||
         url.includes("127.0.0.1") ||
-        url.includes("localhost") ||
-        url.startsWith("gopher:") ||
-        url.startsWith("ftp:")
+        url.includes("localhost");
+
+      if (
+        !isExplicitlyBlocked &&
+        (url.startsWith("data:") || url.startsWith("blob:") || url === "about:blank")
       ) {
-        interceptedReq.abort();
-      } else {
         interceptedReq.continue();
+      } else {
+        interceptedReq.abort();
       }
     });
 
@@ -276,8 +280,13 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
       deviceScaleFactor: 2,
     });
 
+    // Strip any unsafe inline scripts / event handlers before loading into Chromium
+    const sanitizedHtml = html
+      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+      .replace(/[\s/\\"'`]+on[a-zA-Z0-9_]+\s*=\s*(?:'[^']*'|"[^"]*"|`[^`]*`|[^\s>]+)/gi, "");
+
     // Load full HTML content with fast DOM stabilization (all assets already inlined)
-    await page.setContent(html, {
+    await page.setContent(sanitizedHtml, {
       waitUntil: "domcontentloaded",
       timeout: 12000,
     });
@@ -325,8 +334,64 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
   }
 }
 
+const pdfRateWindow = new Map<string, { count: number; resetAt: number }>();
+
+function checkPdfRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = pdfRateWindow.get(ip);
+  if (!entry || now > entry.resetAt) {
+    pdfRateWindow.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 25) return false;
+  entry.count += 1;
+  return true;
+}
+
+function isAuthorizedPdfRequest(req: NextRequest): boolean {
+  const authHeader = (req.headers.get("authorization") || "").trim();
+  if (authHeader.toLowerCase().startsWith("bearer ") && authHeader.length > 16) {
+    return true;
+  }
+  if (req.cookies.get("lis_token")?.value) {
+    return true;
+  }
+  // Allow same-origin public QR patient / doctor portal browser requests cleanly
+  const reqHost = req.headers.get("host") || req.nextUrl.host;
+  const origin = req.headers.get("origin") || req.headers.get("referer") || "";
+  if (origin && reqHost) {
+    try {
+      const originHost = new URL(origin).host;
+      if (originHost === reqHost) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthorizedPdfRequest(req)) {
+      return NextResponse.json(
+        { error: "Unauthorized PDF generation request" },
+        { status: 401 }
+      );
+    }
+
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
+    if (!checkPdfRateLimit(clientIp)) {
+      return NextResponse.json(
+        { error: "Too many PDF generation requests. Please wait a minute." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { html, filename } = body;
 
@@ -365,7 +430,7 @@ export async function POST(req: NextRequest) {
               "Content-Length": String(cachedBuffer.length),
               "X-PDF-Cache": "HIT",
               "ETag": `"${contentHash}"`,
-              "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+              "Cache-Control": "private, no-store",
             },
           });
         }
@@ -406,7 +471,7 @@ export async function POST(req: NextRequest) {
         "Content-Length": String(pdfBuffer.length),
         "X-PDF-Cache": "MISS",
         "ETag": `"${contentHash}"`,
-        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (err: any) {

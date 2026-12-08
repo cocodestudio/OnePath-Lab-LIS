@@ -10,6 +10,7 @@ import {
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight
 } from "lucide-react";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { getTodayStr, getRecordLocalDate, shiftDate } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -38,16 +39,7 @@ export default function B2BRevenuePage() {
     return [];
   });
   const [tests, setTests] = useState<any[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("lis_cached_tests");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
-    }
-    return [];
+    return getCachedPickerTestsSync();
   });
   const [labInfo, setLabInfo] = useState<any>(() => {
     if (typeof window !== "undefined") {
@@ -112,7 +104,7 @@ export default function B2BRevenuePage() {
       const [reportsRes, labRes, testsRes, myRateListRes] = await Promise.all([
         fetchFromLaravel("/reports?limit=100", { skipCache: true, timeoutMs: 25000 }).catch(() => []),
         fetchFromLaravel("/lab").catch(() => null),
-        fetchFromLaravel("/tests").catch(() => []),
+        fetchPickerTestsFast().catch(() => []),
         fetchFromLaravel("/rate-lists/my-rate-list").catch(() => null),
       ]);
 
@@ -131,7 +123,7 @@ export default function B2BRevenuePage() {
         } catch {}
       }
 
-      const testList = Array.isArray(testsRes) ? testsRes : (testsRes?.data || []);
+      const testList = Array.isArray(testsRes) ? testsRes : [];
       if (testList.length > 0) {
         setTests(testList);
       }

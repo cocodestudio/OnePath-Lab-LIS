@@ -4,13 +4,19 @@ import React from "react";
 import { CheckSquare, Square, Shield, Sparkles, Lock, Eye } from "lucide-react";
 import {
   ADMIN_MODULE_DEFINITIONS,
+  B2B_MODULE_DEFINITIONS,
   ALL_ADMIN_MODULE_KEYS,
   DEFAULT_LAB_TECHNICIAN_MODULES,
+  DEFAULT_RECEPTIONIST_MODULES,
+  DEFAULT_COLLECTION_CENTER_MODULES,
+  DEFAULT_B2B_MODULES,
   DEFAULT_VIEW_ONLY_MODULES,
+  RECEPTIONIST_ADMIN_ONLY_MODULES,
   RBAC_SCOPED_MARKER,
   READ_ONLY_MARKER,
   WRITE_PERMISSION_KEYS,
   type AdminModuleKey,
+  type PortalModuleKey,
 } from "@/lib/rbac-modules";
 
 export interface StaffActionOption {
@@ -56,6 +62,11 @@ const STAFF_CLINICAL_ACTIONS: StaffActionOption[] = [
     description: "Manage billing entries, discounts & due settlements",
   },
   {
+    key: "can_edit_test_price",
+    label: "Edit Test Prices (Manual Override)",
+    description: "Allow manually editing individual test prices in Real-time Summary during intake",
+  },
+  {
     key: "can_manage_settings",
     label: "Master Lab Settings",
     description: "Edit lab profile, letterhead, rates & RBAC accounts",
@@ -65,16 +76,40 @@ const STAFF_CLINICAL_ACTIONS: StaffActionOption[] = [
 interface StaffModuleSelectorProps {
   selectedPermissions: string[];
   onChange: (nextPermissions: string[]) => void;
+  roleType?: "STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B";
 }
 
 export function StaffModuleSelector({
   selectedPermissions,
   onChange,
+  roleType = "STAFF",
 }: StaffModuleSelectorProps) {
+  const isReceptionistMode = roleType === "RECEPTIONIST";
+  const isCcMode = roleType === "COLLECTION_CENTER";
+  const isB2bMode = roleType === "B2B";
+  const isNonStaffAdminLocked = isReceptionistMode || isCcMode;
+
   const permSet = new Set(selectedPermissions || []);
   const isReadOnly = permSet.has(READ_ONLY_MARKER);
-  const enabledModulesCount = ALL_ADMIN_MODULE_KEYS.filter(
-    (k) => permSet.has(k) && !(isReadOnly && (k === "mod_add_patient" || k === "mod_settings"))
+
+  const moduleDefinitions = isB2bMode ? B2B_MODULE_DEFINITIONS : ADMIN_MODULE_DEFINITIONS;
+  const availableModuleKeys: PortalModuleKey[] = moduleDefinitions
+    .map((m) => m.key)
+    .filter((k) => !(isNonStaffAdminLocked && RECEPTIONIST_ADMIN_ONLY_MODULES.includes(k as AdminModuleKey)));
+
+  const isModuleDisabled = (modKey: PortalModuleKey): boolean => {
+    if (isReadOnly && (modKey === "mod_add_patient" || modKey === "mod_settings")) return true;
+    if (isNonStaffAdminLocked && RECEPTIONIST_ADMIN_ONLY_MODULES.includes(modKey as AdminModuleKey)) return true;
+    return false;
+  };
+  const isActionDisabled = (actionKey: string): boolean => {
+    if (isReadOnly && WRITE_PERMISSION_KEYS.includes(actionKey)) return true;
+    if ((isNonStaffAdminLocked || isB2bMode) && actionKey === "can_manage_settings") return true;
+    if (isB2bMode && (actionKey === "can_enter_results" || actionKey === "can_approve_reports")) return true;
+    return false;
+  };
+  const enabledModulesCount = availableModuleKeys.filter(
+    (k) => permSet.has(k) && !isModuleDisabled(k)
   ).length;
 
   const ensureScopedMarker = (items: string[]): string[] => {
@@ -82,7 +117,14 @@ export function StaffModuleSelector({
     if (!clean.includes(RBAC_SCOPED_MARKER)) {
       clean.unshift(RBAC_SCOPED_MARKER);
     }
-    return clean;
+    if (isB2bMode) {
+      return clean.filter(
+        (k) => k !== "can_manage_settings" && k !== "can_enter_results" && k !== "can_approve_reports" && k !== "mod_settings" && k !== "mod_b2b"
+      );
+    }
+    return isNonStaffAdminLocked
+      ? clean.filter((k) => !RECEPTIONIST_ADMIN_ONLY_MODULES.includes(k as AdminModuleKey) && k !== "can_manage_settings")
+      : clean;
   };
 
   const sanitizeForReadOnly = (items: string[]): string[] => {
@@ -100,7 +142,7 @@ export function StaffModuleSelector({
   };
 
   const toggleKey = (key: string) => {
-    if (isReadOnly && (WRITE_PERMISSION_KEYS.includes(key) || key === "mod_add_patient" || key === "mod_settings")) {
+    if (isActionDisabled(key) || isModuleDisabled(key as PortalModuleKey)) {
       return;
     }
     const next = permSet.has(key)
@@ -109,38 +151,105 @@ export function StaffModuleSelector({
     onChange(isReadOnly ? sanitizeForReadOnly(next) : ensureScopedMarker(next));
   };
 
-  const applyPreset = (preset: "TECH_DEFAULT" | "VIEW_ONLY" | "SELECT_ALL" | "CLEAR_ALL") => {
+  const applyPreset = (preset: "ROLE_DEFAULT" | "VIEW_ONLY" | "SELECT_ALL" | "CLEAR_ALL") => {
     if (preset === "VIEW_ONLY") {
       onChange([...DEFAULT_VIEW_ONLY_MODULES]);
       return;
     }
-    if (preset === "TECH_DEFAULT") {
-      onChange([...DEFAULT_LAB_TECHNICIAN_MODULES]);
+    if (preset === "ROLE_DEFAULT") {
+      if (isReceptionistMode) {
+        onChange([...DEFAULT_RECEPTIONIST_MODULES]);
+      } else if (isCcMode) {
+        onChange([...DEFAULT_COLLECTION_CENTER_MODULES]);
+      } else if (isB2bMode) {
+        onChange([...DEFAULT_B2B_MODULES]);
+      } else {
+        onChange([...DEFAULT_LAB_TECHNICIAN_MODULES]);
+      }
       return;
     }
     if (preset === "SELECT_ALL") {
-      onChange(
-        ensureScopedMarker([
-          ...ALL_ADMIN_MODULE_KEYS,
-          ...STAFF_CLINICAL_ACTIONS.map((a) => a.key),
-        ])
-      );
+      const nextAll = ensureScopedMarker([
+        ...availableModuleKeys,
+        ...STAFF_CLINICAL_ACTIONS.map((a) => a.key).filter((k) => !isActionDisabled(k)),
+      ]);
+      onChange(isReadOnly ? sanitizeForReadOnly(nextAll) : nextAll);
       return;
     }
     onChange(isReadOnly ? [RBAC_SCOPED_MARKER, READ_ONLY_MARKER] : [RBAC_SCOPED_MARKER]);
   };
 
-  const toggleModuleKey = (key: AdminModuleKey) => toggleKey(key);
+  const toggleModuleKey = (key: PortalModuleKey) => toggleKey(key);
+
+  const wrapperColor = isReceptionistMode
+    ? "bg-indigo-500/[0.04] border-indigo-500/25"
+    : isCcMode
+    ? "bg-amber-500/[0.04] border-amber-500/25"
+    : isB2bMode
+    ? "bg-purple-500/[0.04] border-purple-500/25"
+    : "bg-emerald-500/[0.04] border-emerald-500/25";
+  const headerBorderColor = isReceptionistMode
+    ? "border-indigo-500/20"
+    : isCcMode
+    ? "border-amber-500/20"
+    : isB2bMode
+    ? "border-purple-500/20"
+    : "border-emerald-500/20";
+  const headerIconColor = isReceptionistMode
+    ? "text-indigo-600 dark:text-indigo-400"
+    : isCcMode
+    ? "text-amber-600 dark:text-amber-400"
+    : isB2bMode
+    ? "text-purple-600 dark:text-purple-400"
+    : "text-emerald-600 dark:text-emerald-400";
+  const badgeColor = isReceptionistMode
+    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+    : isCcMode
+    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+    : isB2bMode
+    ? "bg-purple-500/15 text-purple-700 dark:text-purple-300"
+    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+  const presetBtnColor = isReceptionistMode
+    ? "bg-indigo-600 hover:bg-indigo-700"
+    : isCcMode
+    ? "bg-amber-600 hover:bg-amber-700"
+    : isB2bMode
+    ? "bg-purple-600 hover:bg-purple-700"
+    : "bg-emerald-600 hover:bg-emerald-700";
+
+  const headingTitle = isReceptionistMode
+    ? "Receptionist Module & Component Checklist"
+    : isCcMode
+    ? "Collection Center Module & Component Checklist"
+    : isB2bMode
+    ? "B2B Partner Module & Component Checklist"
+    : "Admin Portal Module Checklist";
+
+  const headingDescription = isB2bMode
+    ? "Tick exact B2B Partner modules and actions visible in this partner's login. Unticked modules (Wallet, Revenue, Rate List, etc.) and actions are hidden and blocked at both URL and API level."
+    : isCcMode
+    ? "Tick exact modules and actions visible for this Collection Center. Unticked modules, buttons, and manual price editing are hidden and blocked at both URL and API level."
+    : isReceptionistMode
+    ? "Tick exact modules and actions visible for this Receptionist. Unticked modules, buttons, and manual price editing are hidden and blocked at both URL and API level."
+    : "Tick exact Admin modules visible under the Admin login tab. Unticked modules are hidden from sidebar and blocked at both URL and API level.";
+
+  const defaultBtnLabel = isReceptionistMode
+    ? "Receptionist Default"
+    : isCcMode
+    ? "Collection Center Default"
+    : isB2bMode
+    ? "B2B Default"
+    : "Lab Tech Default";
 
   return (
-    <div className="md:col-span-2 p-5 rounded-xl bg-emerald-500/[0.04] border border-emerald-500/25 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-500/20 pb-3">
+    <div className={`md:col-span-2 p-5 rounded-xl border space-y-4 ${wrapperColor}`}>
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 ${headerBorderColor}`}>
         <div>
           <h4 className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-            <Shield className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span>Admin Portal Module Checklist</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-              {enabledModulesCount} / {ALL_ADMIN_MODULE_KEYS.length} Modules
+            <Shield className={`h-4 w-4 ${headerIconColor}`} />
+            <span>{headingTitle}</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeColor}`}>
+              {enabledModulesCount} / {availableModuleKeys.length} Modules
             </span>
             {isReadOnly && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 inline-flex items-center gap-1">
@@ -149,9 +258,7 @@ export function StaffModuleSelector({
               </span>
             )}
           </h4>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Tick exact Admin modules visible under the Admin login tab. Unticked modules are hidden from sidebar and blocked at both URL and API level.
-          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">{headingDescription}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -165,11 +272,11 @@ export function StaffModuleSelector({
           </button>
           <button
             type="button"
-            onClick={() => applyPreset("TECH_DEFAULT")}
-            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+            onClick={() => applyPreset("ROLE_DEFAULT")}
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition-colors cursor-pointer inline-flex items-center gap-1 ${presetBtnColor}`}
           >
             <Sparkles className="h-3 w-3" />
-            <span>Lab Tech Default</span>
+            <span>{defaultBtnLabel}</span>
           </button>
           <button
             type="button"
@@ -226,20 +333,21 @@ export function StaffModuleSelector({
         </span>
       </button>
 
-      {/* 16 Admin Modules Grid */}
+      {/* Portal Modules Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        {ADMIN_MODULE_DEFINITIONS.map((mod) => {
-          const disabledByReadOnly =
-            isReadOnly && (mod.key === "mod_add_patient" || mod.key === "mod_settings");
-          const checked = !disabledByReadOnly && permSet.has(mod.key);
+        {moduleDefinitions.map((mod) => {
+          const disabledByReadOnly = isReadOnly && (mod.key === "mod_add_patient" || mod.key === "mod_settings");
+          const disabledByRoleLock = isNonStaffAdminLocked && RECEPTIONIST_ADMIN_ONLY_MODULES.includes(mod.key as AdminModuleKey);
+          const disabledMod = isModuleDisabled(mod.key);
+          const checked = !disabledMod && permSet.has(mod.key);
           return (
             <button
               key={mod.key}
               type="button"
-              disabled={disabledByReadOnly}
+              disabled={disabledMod}
               onClick={() => toggleModuleKey(mod.key)}
               className={`text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
-                disabledByReadOnly
+                disabledMod
                   ? "opacity-45 cursor-not-allowed bg-muted/40 border-border/50"
                   : checked
                   ? "bg-emerald-500/10 border-emerald-500/40 shadow-2xs cursor-pointer"
@@ -260,7 +368,7 @@ export function StaffModuleSelector({
                   </span>
                 </span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mt-0.5">
-                  {disabledByReadOnly ? "Locked (View-Only)" : mod.category}
+                  {disabledByRoleLock ? "Admin / Lab Staff Only" : disabledByReadOnly ? "Locked (View-Only)" : mod.category}
                 </span>
                 <span className="block text-[10.5px] text-muted-foreground mt-1 leading-snug">
                   {mod.description}
@@ -285,15 +393,18 @@ export function StaffModuleSelector({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {STAFF_CLINICAL_ACTIONS.map((action) => {
             const disabledByReadOnly = isReadOnly && WRITE_PERMISSION_KEYS.includes(action.key);
-            const checked = !disabledByReadOnly && permSet.has(action.key);
+            const disabledByB2bClinical = isB2bMode && (action.key === "can_enter_results" || action.key === "can_approve_reports");
+            const disabledByAdminLock = (isNonStaffAdminLocked || isB2bMode) && action.key === "can_manage_settings";
+            const disabledAct = isActionDisabled(action.key);
+            const checked = !disabledAct && permSet.has(action.key);
             return (
               <button
                 key={action.key}
                 type="button"
-                disabled={disabledByReadOnly}
+                disabled={disabledAct}
                 onClick={() => toggleKey(action.key)}
                 className={`text-left px-3 py-2 rounded-lg border transition-all flex items-start gap-2 ${
-                  disabledByReadOnly
+                  disabledAct
                     ? "opacity-45 cursor-not-allowed bg-muted/40 border-border/50"
                     : checked
                     ? "bg-primary/10 border-primary/35 cursor-pointer"
@@ -312,7 +423,13 @@ export function StaffModuleSelector({
                     {action.label}
                   </span>
                   <span className="block text-[10px] text-muted-foreground mt-0.5 leading-snug">
-                    {disabledByReadOnly ? "Disabled in View-Only mode" : action.description}
+                    {disabledByB2bClinical
+                      ? "Central Lab Only"
+                      : disabledByAdminLock
+                      ? "Admin / Lab Staff Only"
+                      : disabledByReadOnly
+                      ? "Disabled in View-Only mode"
+                      : action.description}
                   </span>
                 </span>
               </button>

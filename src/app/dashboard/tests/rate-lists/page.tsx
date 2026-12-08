@@ -377,7 +377,7 @@ export default function TestsPatientRateListsPage() {
     if (selfAccount && Number(selfAccount.patient_rate_list_id) === Number(selectedListId)) {
       invalidateClientCatalogCache();
     }
-    toast.success("Excel Imported", data?.message || "Rate list prices updated from Excel.");
+    toast.success("Excel Imported", data?.message || "Rate list prices and test codes updated from Excel.");
     await loadRateListDetails(selectedListId);
     await loadRateLists(selectedListId);
   };
@@ -626,7 +626,7 @@ export default function TestsPatientRateListsPage() {
           <DialogHeader>
             <DialogTitle>Create Patient / Branch Rate List</DialogTitle>
             <DialogDescription>
-              Create a new rate list. Upload an Excel file to update prices only for matching tests (unlisted catalog tests remain unchanged at default prices).
+              Create a new rate list. Upload an Excel file to update prices and test codes only for matching tests in this rate list (base catalog tests remain unchanged).
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateRateList} className="space-y-3">
@@ -656,7 +656,7 @@ export default function TestsPatientRateListsPage() {
                 className="text-xs h-9 cursor-pointer"
               />
               <p className="text-[11px] text-muted-foreground">
-                Matches tests from Excel against your catalog and updates only those prices for this rate list. Extra/missing tests are skipped safely.
+                Matches tests from Excel against your catalog and updates prices &amp; test codes only for this rate list. Extra/missing tests are skipped safely.
               </p>
             </div>
             <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">

@@ -89,6 +89,7 @@ export function PatientRateListRatesTable({
       return (
         item.name.toLowerCase().includes(q) ||
         (item.test_code && item.test_code.toLowerCase().includes(q)) ||
+        (item.default_test_code && item.default_test_code.toLowerCase().includes(q)) ||
         (item.category && item.category.toLowerCase().includes(q))
       );
     });
@@ -327,11 +328,24 @@ export function PatientRateListRatesTable({
                       </td>
                       <td className="py-2.5 px-4">
                         <div className="font-bold text-foreground">{item.name}</div>
-                        {item.test_code && (
-                          <span className="font-mono text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border/60 inline-block mt-0.5">
-                            {item.test_code}
-                          </span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {item.test_code && (
+                            <span
+                              className={`font-mono text-[10px] px-1.5 py-0.5 rounded border inline-block ${
+                                item.is_code_overridden
+                                  ? "text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/30 font-semibold"
+                                  : "text-muted-foreground bg-muted border-border/60"
+                              }`}
+                            >
+                              {item.test_code}
+                            </span>
+                          )}
+                          {item.is_code_overridden && item.default_test_code && item.default_test_code !== item.test_code && (
+                            <span className="text-[10px] text-muted-foreground font-mono">
+                              (Default: {item.default_test_code})
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-4">
                         <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">

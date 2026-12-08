@@ -9522,6 +9522,370 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[BILLING THIS MONTH DEFAULT] billing/page.tsx defaults to range mode (This Month start to today) and hides Last 30D preset"
   );
 
+  // =========================================================================
+  // MODULE 123: Per-Rate-List Custom Test Code Override (Excel Upload / Show / Search / Invoice)
+  // =========================================================================
+  console.log("\n🧪 MODULE 123: Per-Rate-List Custom Test Code Override Without Mutating Base Catalog");
+  const { resolveRateListTestCode: resolveRateListTestCode123 } = await import("../src/lib/patient-rate-pricing");
+  const baseTest123 = { id: "t-aptt-123", test_code: "HAEM_025_APTT" };
+  const cghsList123 = {
+    id: 2,
+    name: "CGHS",
+    rates: { "t-aptt-123": 222 },
+    codes: { "t-aptt-123": "LB025" },
+  };
+  const generalList123 = {
+    id: 1,
+    name: "General",
+    rates: { "t-aptt-123": 320 },
+    codes: {},
+  };
+
+  const cghsResolved123 = resolveRateListTestCode123(baseTest123, cghsList123);
+  const generalResolved123 = resolveRateListTestCode123(baseTest123, generalList123);
+  const mrpResolved123 = resolveRateListTestCode123(baseTest123, null);
+
+  assert(
+    cghsResolved123.code === "LB025" &&
+    cghsResolved123.baseCode === "HAEM_025_APTT" &&
+    cghsResolved123.isCodeOverridden === true &&
+    generalResolved123.code === "HAEM_025_APTT" &&
+    generalResolved123.isCodeOverridden === false &&
+    mrpResolved123.code === "HAEM_025_APTT" &&
+    baseTest123.test_code === "HAEM_025_APTT",
+    "[PER-RATE-LIST TEST CODE RESOLVER] Custom test code applies ONLY to the targeted rate list while default catalog & other rate lists preserve base test_code"
+  );
+
+  const patientRlCtrlSrc123 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/PatientRateListController.php"),
+    "utf8"
+  );
+  const rlCtrlSrc123 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/RateListController.php"),
+    "utf8"
+  );
+  const ratesTableSrc123 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/patient-rate-list-rates-table.tsx"),
+    "utf8"
+  );
+  const regSrc123 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    patientRlCtrlSrc123.includes("'custom_test_code'") &&
+    patientRlCtrlSrc123.includes("applyUserPatientPricingScoping") &&
+    rlCtrlSrc123.includes("'default_test_code'") &&
+    rlCtrlSrc123.includes("'is_code_overridden'") &&
+    ratesTableSrc123.includes("item.is_code_overridden") &&
+    ratesTableSrc123.includes("item.default_test_code") &&
+    regSrc123.includes("resolveRateListTestCode(t, activePatientRateList)"),
+    "[PER-RATE-LIST TEST CODE WIRING] Backend Excel import/export, RateList show, Rates Table, and Registration invoice wire custom_test_code strictly per rate list"
+  );
+
+  // =========================================================================
+  // MODULE 124: Receptionist Granular Module RBAC & Manual Test Price Permission
+  // =========================================================================
+  console.log("\n🧪 MODULE 124: Receptionist Granular Module RBAC & can_edit_test_price Guard");
+  const {
+    isScopedReceptionistUser: isScopedRec124,
+    isModuleScopedUser: isModScoped124,
+    DEFAULT_RECEPTIONIST_MODULES: DEFAULT_REC_MODS_124,
+    RECEPTIONIST_ADMIN_ONLY_MODULES: REC_ADMIN_ONLY_124,
+  } = await import("../src/lib/rbac-modules");
+
+  const scopedRecepLimited124 = {
+    role: "RECEPTIONIST",
+    permissions: [
+      RBAC_SCOPED_MARKER,
+      "mod_overview",
+      "mod_add_patient",
+      "mod_patients",
+      "can_register_patients",
+    ],
+  };
+  const scopedRecepPriceEnabled124 = {
+    role: "RECEPTIONIST",
+    permissions: [...DEFAULT_REC_MODS_124],
+  };
+  const legacyRecep124 = {
+    role: "RECEPTIONIST",
+    permissions: ["can_register_patients", "can_edit_demographics", "can_manage_billing", "can_print_reports"],
+  };
+  const scopedRecepZero124 = { role: "RECEPTIONIST", permissions: [RBAC_SCOPED_MARKER] };
+
+  assert(
+    isScopedRec124(scopedRecepLimited124) &&
+    isModScoped124(scopedRecepLimited124) &&
+    isScopedRec124(scopedRecepZero124) &&
+    !isScopedRec124(legacyRecep124) &&
+    !isScopedStaffUser(scopedRecepLimited124) &&
+    hasModuleAccess(scopedRecepLimited124, "mod_add_patient") &&
+    hasModuleAccess(scopedRecepLimited124, "mod_patients") &&
+    !hasModuleAccess(scopedRecepLimited124, "mod_billing") &&
+    !hasModuleAccess(scopedRecepLimited124, "mod_dues") &&
+    !hasModuleAccess(scopedRecepLimited124, "mod_reports") &&
+    !hasModuleAccess(scopedRecepZero124, "mod_overview") &&
+    REC_ADMIN_ONLY_124.every((mk) => !hasModuleAccess(scopedRecepPriceEnabled124, mk)) &&
+    !hasPermission(scopedRecepLimited124, "can_edit_test_price") &&
+    hasPermission(scopedRecepPriceEnabled124, "can_edit_test_price") &&
+    hasPermission(ownerAdmin, "can_edit_test_price"),
+    "[RECEPTIONIST RBAC HELPERS] Scoped Receptionist strictly honors ticked modules and can_edit_test_price while isolating Admin-only modules"
+  );
+
+  assert(
+    isPathAllowedForUser(scopedRecepLimited124, "/dashboard/patients/register") &&
+    isPathAllowedForUser(scopedRecepLimited124, "/dashboard/patients") &&
+    !isPathAllowedForUser(scopedRecepLimited124, "/dashboard/billing") &&
+    !isPathAllowedForUser(scopedRecepLimited124, "/dashboard/billing/dues") &&
+    !isPathAllowedForUser(scopedRecepLimited124, "/dashboard/reports") &&
+    !isPathAllowedForUser(scopedRecepLimited124, "/dashboard/billing/monthly-expenses") &&
+    getFirstAllowedAdminPath({ role: "RECEPTIONIST", permissions: [RBAC_SCOPED_MARKER, "mod_dues"] }) === "/dashboard/billing/dues",
+    "[RECEPTIONIST URL GUARD] Direct route access enforces Receptionist ticked modules with zero UI URL bypass"
+  );
+
+  const registerSrc124 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  const bookingCtrlSrc124 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/BookingController.php"),
+    "utf8"
+  );
+  const ccTabSrc124 = fs.readFileSync(path.resolve(__dirname, "../src/components/collection-centers-tab.tsx"), "utf8");
+  const staffSelSrc124 = fs.readFileSync(path.resolve(__dirname, "../src/components/staff-module-selector.tsx"), "utf8");
+  const sidebarSrc124 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf8");
+  const guardSrc124 = fs.readFileSync(path.resolve(__dirname, "../src/components/module-access-guard.tsx"), "utf8");
+  const mwSrc124 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Middleware/EnforceStaffModuleAccess.php"),
+    "utf8"
+  );
+
+  assert(
+    ccTabSrc124.includes('role === "STAFF" || role === "RECEPTIONIST"') &&
+    staffSelSrc124.includes("can_edit_test_price") &&
+    staffSelSrc124.includes("Receptionist Default") &&
+    sidebarSrc124.includes("isScopedReceptionist ? filterAdminNavForStaff(navigation) : receptionistNav") &&
+    guardSrc124.includes("isModuleScopedUser(liveUser)") &&
+    mwSrc124.includes("PortalAccessService::isModuleScopedUser") &&
+    registerSrc124.includes('hasPermission(currentUserAuthObj, "can_edit_test_price")') &&
+    bookingCtrlSrc124.includes("'can_edit_test_price'") &&
+    bookingCtrlSrc124.includes("can_register_patients"),
+    "[RECEPTIONIST RBAC E2E WIRING] Settings checklist, Sidebar filter, Route Guard, API middleware, and Backend price-edit guard are wired end-to-end"
+  );
+
+  // =========================================================================
+  // MODULE 125: Collection Center & B2B Partner Granular Module RBAC
+  // =========================================================================
+  console.log("\n🧪 MODULE 125: Collection Center & B2B Partner Granular Module & Action RBAC");
+  const {
+    isScopedCollectionCenterUser: isScopedCC125,
+    isScopedB2bUser: isScopedB2b125,
+    getRequiredModuleForUserAndPath: getReqModUserPath125,
+    B2B_MODULE_DEFINITIONS: B2B_MOD_DEFS_125,
+    DEFAULT_COLLECTION_CENTER_MODULES: DEFAULT_CC_MODS_125,
+    DEFAULT_B2B_MODULES: DEFAULT_B2B_MODS_125,
+  } = await import("../src/lib/rbac-modules");
+
+  const scopedCcLimited125 = {
+    role: "COLLECTION_CENTER",
+    permissions: [RBAC_SCOPED_MARKER, "mod_today_samples", "mod_patients", "can_scan_barcodes"],
+  };
+  const legacyCc125 = {
+    role: "COLLECTION_CENTER",
+    permissions: ["can_scan_barcodes", "can_manage_billing", "can_print_reports"],
+  };
+  const scopedB2bLimited125 = {
+    role: "B2B",
+    permissions: [RBAC_SCOPED_MARKER, "mod_overview", "mod_wallet", "mod_ratelist"],
+  };
+  const legacyB2b125 = {
+    role: "B2B",
+    permissions: ["can_register_patients", "can_print_reports"],
+  };
+
+  assert(
+    isScopedCC125(scopedCcLimited125) &&
+    !isScopedCC125(legacyCc125) &&
+    isScopedB2b125(scopedB2bLimited125) &&
+    !isScopedB2b125(legacyB2b125) &&
+    DEFAULT_CC_MODS_125.includes("can_edit_test_price") &&
+    DEFAULT_B2B_MODS_125.includes("mod_wallet") &&
+    B2B_MOD_DEFS_125.some((d) => d.key === "mod_revenue") &&
+    hasModuleAccess(scopedCcLimited125, "mod_today_samples") &&
+    !hasModuleAccess(scopedCcLimited125, "mod_billing") &&
+    !hasModuleAccess(scopedCcLimited125, "mod_settings") &&
+    hasModuleAccess(scopedB2bLimited125, "mod_wallet") &&
+    hasModuleAccess(scopedB2bLimited125, "mod_ratelist") &&
+    !hasModuleAccess(scopedB2bLimited125, "mod_revenue") &&
+    !hasModuleAccess(scopedB2bLimited125, "mod_reports") &&
+    !hasModuleAccess(scopedB2bLimited125, "mod_b2b") &&
+    !hasPermission(scopedCcLimited125, "can_edit_test_price") &&
+    !hasPermission(scopedB2bLimited125, "can_edit_test_price"),
+    "[CC & B2B RBAC HELPERS] Scoped Collection Center and B2B accounts strictly isolate ticked modules and action permissions while preserving legacy compatibility"
+  );
+
+  assert(
+    getReqModUserPath125(scopedB2bLimited125, "/dashboard/wallet") === "mod_wallet" &&
+    getReqModUserPath125(scopedB2bLimited125, "/dashboard/revenue") === "mod_revenue" &&
+    getReqModUserPath125(scopedB2bLimited125, "/dashboard/ratelist") === "mod_ratelist" &&
+    getRequiredModuleForPath("/dashboard/ratelist") === "mod_b2b" &&
+    isPathAllowedForUser(scopedCcLimited125, "/dashboard/today-samples") &&
+    !isPathAllowedForUser(scopedCcLimited125, "/dashboard/billing") &&
+    isPathAllowedForUser(scopedB2bLimited125, "/dashboard/wallet") &&
+    isPathAllowedForUser(scopedB2bLimited125, "/dashboard/ratelist") &&
+    !isPathAllowedForUser(scopedB2bLimited125, "/dashboard/revenue") &&
+    !isPathAllowedForUser(scopedB2bLimited125, "/dashboard/b2b") &&
+    getFirstAllowedAdminPath({ role: "B2B", permissions: [RBAC_SCOPED_MARKER, "mod_wallet"] }) === "/dashboard/wallet",
+    "[CC & B2B URL GUARD] Collection Center & B2B URL guards isolate routes accurately without affecting Admin mod_ratelist mapping"
+  );
+
+  assert(
+    ccTabSrc124.includes("isScopedCollectionCenterUser") &&
+    ccTabSrc124.includes("isScopedB2bUser") &&
+    staffSelSrc124.includes("Collection Center Default") &&
+    staffSelSrc124.includes("B2B Default") &&
+    staffSelSrc124.includes("B2B_MODULE_DEFINITIONS") &&
+    sidebarSrc124.includes("filterB2bNav(b2bNav)") &&
+    sidebarSrc124.includes("isScopedCollectionCenter ? filterAdminNavForStaff(navigation) : collectionNav"),
+    "[CC & B2B RBAC E2E WIRING] Settings checklist, presets, and Sidebar filtering wired cleanly for Collection Center and B2B roles"
+  );
+
+  // =========================================================================
+  // MODULE 126: FAST TEST PICKER CACHE & SUPERADMIN LAB CATALOG SCOPING
+  // =========================================================================
+  console.log("--- MODULE 126: FAST TEST PICKER CACHE & LAB DEPARTMENT SCOPING ---");
+  const testCatalogCacheMod = await import("../src/lib/test-catalog-cache");
+  const { stripToPickerTest } = testCatalogCacheMod;
+
+  const heavySampleTest = {
+    id: "t-cbc-1",
+    name: "Complete Blood Count",
+    test_code: "CBC01",
+    category: "Hematology",
+    type: "Pathology",
+    field_type: "Group",
+    price: 350,
+    b2b_price: 220,
+    base_mrp: 400,
+    patient_rate_list_name: "Corporate Wellness",
+    customLayout: "<table><tr><td>Huge Table HTML Layout</td></tr></table>",
+    custom_layout: "<table><tr><td>Huge Table HTML Layout</td></tr></table>",
+    interpretation: "<p>Long medical clinical interpretation block</p>",
+    ageRanges: [{ label: "Adult", min: 12, max: 16 }],
+    customOptions: ["Option A", "Option B"],
+    subTests: [
+      {
+        id: "t-hb-1",
+        name: "Hemoglobin",
+        testCode: "HB01",
+        price: 100,
+        interpretation: "<p>Heavy sub interpretation</p>",
+        ageRanges: [{ min: 13, max: 17 }],
+      },
+    ],
+  };
+
+  const slimPicker = stripToPickerTest(heavySampleTest);
+  assert(
+    slimPicker.id === "t-cbc-1" &&
+    slimPicker.testCode === "CBC01" &&
+    slimPicker.price === 350 &&
+    slimPicker.b2bPrice === 220 &&
+    slimPicker.base_mrp === 400 &&
+    slimPicker.patient_rate_list_name === "Corporate Wellness" &&
+    slimPicker.isPickerOnly === true &&
+    slimPicker.subTestsCount === 1 &&
+    slimPicker.customLayout === undefined &&
+    slimPicker.custom_layout === undefined &&
+    slimPicker.interpretation === undefined &&
+    slimPicker.ageRanges === undefined &&
+    slimPicker.customOptions === undefined &&
+    Array.isArray(slimPicker.subTests) &&
+    slimPicker.subTests.length === 1 &&
+    slimPicker.subTests[0].name === "Hemoglobin" &&
+    slimPicker.subTests[0].interpretation === undefined &&
+    slimPicker.subTests[0].ageRanges === undefined,
+    "[PICKER PROJECTION] stripToPickerTest removes heavy HTML layouts, interpretations, and reference ranges while keeping pricing, codes, and slim subTests"
+  );
+
+  const registerSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  const billingSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/billing/page.tsx"), "utf8");
+  const outsourceSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/cases/outsource/page.tsx"), "utf8");
+  const revenueSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/revenue/page.tsx"), "utf8");
+  const packagesSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/tests/packages/page.tsx"), "utf8");
+  const testsPageSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/tests/page.tsx"), "utf8");
+  const reportEditSrc126 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/reports/[id]/edit/page.tsx"), "utf8");
+  const invModalSrc126 = fs.readFileSync(path.join(__dirname, "../src/components/inventory-test-mapping-modal.tsx"), "utf8");
+  const backendTestCtrlSrc126 = fs.readFileSync(path.join(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/TestController.php"), "utf8");
+  const adminModalSrc126 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/components/LabCatalogModal.tsx"), "utf8");
+  const adminApprovedSrc126 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/dashboard/approved/page.tsx"), "utf8");
+
+  assert(
+    registerSrc126.includes("fetchPickerTestsFast") &&
+    billingSrc126.includes("fetchPickerTestsFast") &&
+    outsourceSrc126.includes("fetchPickerTestsFast") &&
+    revenueSrc126.includes("fetchPickerTestsFast") &&
+    packagesSrc126.includes("fetchPickerTestsFast") &&
+    reportEditSrc126.includes("fetchPickerTestsFast") &&
+    invModalSrc126.includes("fetchPickerTestsFast") &&
+    testsPageSrc126.includes("fetchFullTestsFast") &&
+    !billingSrc126.includes('localStorage.setItem("lis_cached_tests"') &&
+    !registerSrc126.includes('localStorage.setItem("lis_cached_tests"') &&
+    !testsPageSrc126.includes('localStorage.setItem("lis_cached_tests"'),
+    "[FAST CATALOG CLIENTS] All picker pages use fetchPickerTestsFast & IndexedDB-backed versioned cache without overflowing localStorage"
+  );
+
+  assert(
+    backendTestCtrlSrc126.includes("pickerTestItem") &&
+    backendTestCtrlSrc126.includes("resolveAllowedCategoriesForLabId") &&
+    adminModalSrc126.includes("/api/admin/catalog-presets") &&
+    adminModalSrc126.includes("/api/admin/update-lab-catalog") &&
+    adminApprovedSrc126.includes("LabCatalogModal"),
+    "[SUPERADMIN CATALOG SCOPE E2E] Backend picker/category filtering and OnePath-Lab-Admin LabCatalogModal are completely wired"
+  );
+
+  // =========================================================================
+  // MODULE 127: COMPREHENSIVE SECURITY HARDENING REGRESSION SUITE
+  // =========================================================================
+  console.log("--- MODULE 127: COMPREHENSIVE SECURITY HARDENING REGRESSION SUITE ---");
+  const { sanitizeHtml: ssrSanitize } = await import("../src/lib/sanitize");
+  const xssAttempt1 = '<a href="&#106;avascript:alert(1)">Click</a><svg onload="alert(2)"><script>alert(3)</script><iframe src="http://127.0.0.1"></iframe>';
+  const ssrCleaned = ssrSanitize(xssAttempt1);
+  assert(
+    !ssrCleaned.toLowerCase().includes("javascript:") &&
+    !ssrCleaned.toLowerCase().includes("<script") &&
+    !ssrCleaned.toLowerCase().includes("<svg") &&
+    !ssrCleaned.toLowerCase().includes("onload") &&
+    !ssrCleaned.toLowerCase().includes("<iframe"),
+    "[SSR SANITIZER HARDENING] SSR sanitizeHtml neutralizes numeric-entity javascript: URIs, SVG event handlers, script tags, and iframes"
+  );
+
+  const adminPaySrc127 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/dashboard/api-integration/page.tsx"), "utf8");
+  const adminEditorSrc127 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/components/rich-text-editor.tsx"), "utf8");
+  const websiteBlogSrc127 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Website/app/blogs/[id]/BlogPostClient.tsx"), "utf8");
+  const pdfRouteSrc127 = fs.readFileSync(path.join(__dirname, "../src/app/api/reports/download-pdf/route.ts"), "utf8");
+  const invPdfSrc127 = fs.readFileSync(path.join(__dirname, "../src/lib/download-invoice-pdf.ts"), "utf8");
+  const lisPrintInv127 = fs.readFileSync(path.join(__dirname, "../src/lib/print-invoice.ts"), "utf8");
+  const backendSvc127 = fs.readFileSync(path.join(__dirname, "../../Backend/config/services.php"), "utf8");
+
+  assert(
+    !adminPaySrc127.includes("BUxCOK9C7lvuMKATrCOVgGKFJEavfuvb") &&
+    !adminPaySrc127.includes("pPojnk4nhHInXJj5DUdGkUxCondLoeon") &&
+    !backendSvc127.includes("EAAPp5xQ5") &&
+    !backendSvc127.includes("eka_cba279934832400ba64a0ec4"),
+    "[SECRET HYGIENE] No hardcoded live PayU salts, Meta WhatsApp tokens, or Eka ABDM client secrets remain in source files"
+  );
+
+  assert(
+    pdfRouteSrc127.includes("setJavaScriptEnabled(false)") &&
+    pdfRouteSrc127.includes("isAuthorizedPdfRequest") &&
+    pdfRouteSrc127.includes("private, no-store") &&
+    invPdfSrc127.includes("escapeHtml(") &&
+    lisPrintInv127.includes("safeTitle") &&
+    adminEditorSrc127.includes("sanitizeEditorHtml") &&
+    websiteBlogSrc127.includes("about:blank#blocked:"),
+    "[SSRF & XSS HARDENING] PDF engine blocks outbound requests/JS without public caching, and invoice/blog/editor sinks sanitize HTML"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

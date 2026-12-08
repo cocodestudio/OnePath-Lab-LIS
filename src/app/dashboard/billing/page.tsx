@@ -24,6 +24,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 import { normalizeBillSettings, type BillLayoutSettings } from "@/lib/bill-settings";
 import { printInvoiceElement } from "@/lib/print-invoice";
@@ -330,30 +331,11 @@ export default function BillingPage() {
     return normalizeBillSettings({});
   });
   const [allRawTests, setAllRawTests] = useState<Test[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("lis_cached_tests");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch { }
-    }
-    return [];
+    return getCachedPickerTestsSync();
   });
   const [availableMainTests, setAvailableMainTests] = useState<Test[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("lis_cached_tests");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed.filter((t: any) => !t.parentId && !t.parent_id);
-          }
-        }
-      } catch { }
-    }
-    return [];
+    const cached = getCachedPickerTestsSync();
+    return cached.filter((t: any) => !t.parentId && !t.parent_id);
   });
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<any[] | null>(null);
@@ -453,13 +435,10 @@ export default function BillingPage() {
         setBillSettings(normalizeBillSettings(JSON.parse(cachedBillSettings)));
       }
 
-      const cachedTests = localStorage.getItem("lis_cached_tests");
-      if (cachedTests && allRawTests.length === 0) {
-        const parsed = JSON.parse(cachedTests);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setAllRawTests(parsed);
-          setAvailableMainTests(parsed.filter((t: any) => !t.parentId && !t.parent_id));
-        }
+      const cachedTests = getCachedPickerTestsSync();
+      if (cachedTests.length > 0 && allRawTests.length === 0) {
+        setAllRawTests(cachedTests);
+        setAvailableMainTests(cachedTests.filter((t: any) => !t.parentId && !t.parent_id));
       }
 
       const cachedBills = localStorage.getItem("lis_cached_bills");
@@ -688,16 +667,12 @@ export default function BillingPage() {
 
   const fetchAvailableTests = async (force = false) => {
     try {
-      const data = await fetchFromLaravel("/tests", { skipCache: force });
-      const list = Array.isArray(data) ? data : (data?.data || []);
-      if (list.length > 0) {
+      const list = await fetchPickerTestsFast({ force });
+      if (Array.isArray(list) && list.length > 0) {
         setAllRawTests(list);
         // Filter ONLY Main / Top-Level tests (no sub-parameters)
         const mainTestsOnly = list.filter((t: any) => !t.parentId && !t.parent_id);
         setAvailableMainTests(mainTestsOnly);
-        try {
-          localStorage.setItem("lis_cached_tests", JSON.stringify(list));
-        } catch { }
       }
     } catch (err) {
       console.error("Error fetching tests:", err);

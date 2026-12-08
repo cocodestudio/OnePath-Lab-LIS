@@ -15,10 +15,16 @@ import { isSubscriptionExpired } from "@/lib/subscription";
 import {
   hasModuleAccess,
   isScopedStaffUser,
+  isScopedReceptionistUser,
+  isScopedCollectionCenterUser,
+  isScopedB2bUser,
+  isModuleScopedUser,
   isReadOnlyUser,
   isReadOnlyBlockedPath,
   getRequiredModuleForPath,
+  getRequiredModuleForUserAndPath,
 } from "@/lib/rbac-modules";
+import { hasPermission } from "@/lib/permissions";
 
 interface NavChild {
   name: string;
@@ -345,8 +351,12 @@ export default function Sidebar() {
   const isReceptionist = role === "RECEPTIONIST";
   const isAdmin = !role || role === "ADMIN" || role === "PATHOLOGIST" || role === "SUPER_ADMIN" || role === "LAB_ADMIN";
   const isScopedStaff = isScopedStaffUser(user);
+  const isScopedReceptionist = isScopedReceptionistUser(user);
+  const isScopedCollectionCenter = isScopedCollectionCenterUser(user);
+  const isScopedB2b = isScopedB2bUser(user);
+  const isModuleScoped = isModuleScopedUser(user);
   const isReadOnly = isReadOnlyUser(user);
-  const canAddPatient = !isReadOnly && (!isScopedStaff || hasModuleAccess(user, "mod_add_patient"));
+  const canAddPatient = !isReadOnly && (!isModuleScoped || (hasModuleAccess(user, "mod_add_patient") && hasPermission(user, "can_register_patients")));
   const isRoleResolved = isMounted || isB2B || isCollectionCenter || isReceptionist || isAdmin || role === "STAFF";
   const effectiveLocked = isLocked && isAdmin;
 
@@ -470,11 +480,11 @@ export default function Sidebar() {
         }
       }
 
-      // Inject dedicated Today Samples & Barcoding shortcut right after Patients when allowed for scoped Lab Staff
+      // Inject dedicated Today Samples & Barcoding shortcut right after Patients when allowed for scoped Staff / Receptionist
       if (item.name === "Patients" && hasModuleAccess(user, "mod_today_samples")) {
         filtered.push({
-          name: "Today Samples",
-          href: "/dashboard/today-samples",
+          name: isReceptionist ? "Track Samples" : "Today Samples",
+          href: isReceptionist ? "/dashboard/track-samples" : "/dashboard/today-samples",
           icon: Activity,
         });
       }
@@ -482,12 +492,35 @@ export default function Sidebar() {
     return filtered;
   };
 
+  const filterB2bNav = (items: NavItem[]): NavItem[] => {
+    const filtered: NavItem[] = [];
+    for (const item of items) {
+      if (item.children && item.children.length > 0) {
+        const allowedChildren = item.children.filter((child) => {
+          if (isReadOnly && isReadOnlyBlockedPath(child.href)) return false;
+          const reqMod = getRequiredModuleForUserAndPath(user, child.href);
+          return !reqMod || hasModuleAccess(user, reqMod);
+        });
+        if (allowedChildren.length > 0) {
+          filtered.push({ ...item, children: allowedChildren });
+        }
+      } else if (item.href) {
+        if (isReadOnly && isReadOnlyBlockedPath(item.href)) continue;
+        const reqMod = getRequiredModuleForUserAndPath(user, item.href);
+        if (!reqMod || hasModuleAccess(user, reqMod)) {
+          filtered.push(item);
+        }
+      }
+    }
+    return filtered;
+  };
+
   const visibleNav = isB2B
-    ? b2bNav
+    ? (isScopedB2b ? filterB2bNav(b2bNav) : b2bNav)
     : isCollectionCenter
-      ? collectionNav
+      ? (isScopedCollectionCenter ? filterAdminNavForStaff(navigation) : collectionNav)
       : isReceptionist
-        ? receptionistNav
+        ? (isScopedReceptionist ? filterAdminNavForStaff(navigation) : receptionistNav)
         : isScopedStaff
           ? filterAdminNavForStaff(navigation)
           : navigation;

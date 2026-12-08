@@ -13,9 +13,18 @@ import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import {
   DEFAULT_LAB_TECHNICIAN_MODULES,
+  DEFAULT_RECEPTIONIST_MODULES,
+  LEGACY_RECEPTIONIST_MODULE_KEYS,
+  DEFAULT_COLLECTION_CENTER_MODULES,
+  LEGACY_COLLECTION_CENTER_MODULE_KEYS,
+  DEFAULT_B2B_MODULES,
+  LEGACY_B2B_MODULE_KEYS,
   RBAC_SCOPED_MARKER,
   WRITE_PERMISSION_KEYS,
   isScopedStaffUser,
+  isScopedReceptionistUser,
+  isScopedCollectionCenterUser,
+  isScopedB2bUser,
   isReadOnlyUser,
 } from "@/lib/rbac-modules";
 import { StaffModuleSelector } from "@/components/staff-module-selector";
@@ -31,6 +40,7 @@ export type PermissionKey =
   | "can_edit_demographics"
   | "can_scan_barcodes"
   | "can_manage_billing"
+  | "can_edit_test_price"
   | "can_print_reports"
   | "can_enter_results"
   | "can_approve_reports"
@@ -64,6 +74,13 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
     label: "Billing, Cashier & Invoices",
     description: "Access billing tab, record cash/online collections, apply discounts, and print tax receipts.",
     icon: Receipt,
+    category: "Intake & Billing",
+  },
+  {
+    key: "can_edit_test_price",
+    label: "Edit Test Prices (Manual Override)",
+    description: "Allow manually modifying individual test prices in Real-time Invoice Summary during registration.",
+    icon: Sliders,
     category: "Intake & Billing",
   },
   {
@@ -104,22 +121,9 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
 ];
 
 export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
-  RECEPTIONIST: [
-    "can_register_patients",
-    "can_edit_demographics",
-    "can_manage_billing",
-    "can_print_reports",
-  ],
-  COLLECTION_CENTER: [
-    "can_scan_barcodes",
-    "can_manage_billing",
-    "can_print_reports",
-  ],
-  B2B: [
-    "can_register_patients",
-    "can_manage_billing",
-    "can_print_reports",
-  ],
+  RECEPTIONIST: DEFAULT_RECEPTIONIST_MODULES,
+  COLLECTION_CENTER: DEFAULT_COLLECTION_CENTER_MODULES,
+  B2B: DEFAULT_B2B_MODULES,
   STAFF: DEFAULT_LAB_TECHNICIAN_MODULES,
 };
 
@@ -143,6 +147,10 @@ export function hasPermission(
     if (!isScopedStaffUser(user)) return true;
     if (isReadOnlyUser(user) && WRITE_PERMISSION_KEYS.includes(permission)) return false;
     return Array.isArray(user.permissions) && user.permissions.includes(permission);
+  }
+
+  if (isReadOnlyUser(user) && WRITE_PERMISSION_KEYS.includes(permission)) {
+    return false;
   }
 
   if (Array.isArray(user.permissions)) {
@@ -403,7 +411,7 @@ export function CollectionCentersTab() {
       }
 
       const finalPermissions =
-        role === "STAFF"
+        role === "STAFF" || role === "RECEPTIONIST" || role === "COLLECTION_CENTER" || role === "B2B"
           ? Array.from(new Set([RBAC_SCOPED_MARKER, ...(permissions || [])]))
           : permissions;
 
@@ -523,11 +531,29 @@ export function CollectionCentersTab() {
     const rawPerms = Array.isArray(c.permissions)
       ? (c.permissions as string[])
       : [...(ROLE_DEFAULT_PERMISSIONS[activeRole] || [])];
-    setEditPermissions(
-      activeRole === "STAFF"
+    let normalizedEditPerms = rawPerms;
+    if (activeRole === "STAFF") {
+      normalizedEditPerms = Array.from(new Set([RBAC_SCOPED_MARKER, ...rawPerms]));
+    } else if (activeRole === "RECEPTIONIST") {
+      const hasExplicitModules =
+        rawPerms.includes(RBAC_SCOPED_MARKER) || rawPerms.some((p) => typeof p === "string" && p.startsWith("mod_"));
+      normalizedEditPerms = hasExplicitModules
         ? Array.from(new Set([RBAC_SCOPED_MARKER, ...rawPerms]))
-        : rawPerms
-    );
+        : Array.from(new Set([RBAC_SCOPED_MARKER, ...LEGACY_RECEPTIONIST_MODULE_KEYS, ...rawPerms]));
+    } else if (activeRole === "COLLECTION_CENTER") {
+      const hasExplicitModules =
+        rawPerms.includes(RBAC_SCOPED_MARKER) || rawPerms.some((p) => typeof p === "string" && p.startsWith("mod_"));
+      normalizedEditPerms = hasExplicitModules
+        ? Array.from(new Set([RBAC_SCOPED_MARKER, ...rawPerms]))
+        : Array.from(new Set([RBAC_SCOPED_MARKER, ...LEGACY_COLLECTION_CENTER_MODULE_KEYS, ...rawPerms]));
+    } else if (activeRole === "B2B") {
+      const hasExplicitModules =
+        rawPerms.includes(RBAC_SCOPED_MARKER) || rawPerms.some((p) => typeof p === "string" && p.startsWith("mod_"));
+      normalizedEditPerms = hasExplicitModules
+        ? Array.from(new Set([RBAC_SCOPED_MARKER, ...rawPerms]))
+        : Array.from(new Set([RBAC_SCOPED_MARKER, ...LEGACY_B2B_MODULE_KEYS, ...rawPerms]));
+    }
+    setEditPermissions(normalizedEditPerms);
 
     if (c.rate_list_id) {
       setEditRateTier(`RATELIST_${c.rate_list_id}`);
@@ -547,7 +573,7 @@ export function CollectionCentersTab() {
     try {
       setIsSubmitting(true);
       const finalEditPermissions =
-        editRole === "STAFF"
+        editRole === "STAFF" || editRole === "RECEPTIONIST" || editRole === "COLLECTION_CENTER" || editRole === "B2B"
           ? Array.from(new Set([RBAC_SCOPED_MARKER, ...(editPermissions || [])]))
           : editPermissions;
 
@@ -733,7 +759,7 @@ export function CollectionCentersTab() {
                     )}
                     {role === "RECEPTIONIST" && (
                       <span className="text-indigo-600 dark:text-indigo-400 font-medium">
-                        ✦ <strong>Receptionist Access:</strong> Patient registration, demographic editing, billing collection, invoice print, and printing approved diagnostic reports. (Medical results and signing are restricted).
+                        ✦ <strong>Receptionist Access:</strong> Logs in via Receptionist Portal and sees ONLY the exact modules, components, and price-edit permissions you tick below.
                       </span>
                     )}
                     {role === "COLLECTION_CENTER" && (
@@ -984,8 +1010,9 @@ export function CollectionCentersTab() {
                 </div>
               </div>
 
-              {role === "STAFF" && (
+              {(role === "STAFF" || role === "RECEPTIONIST" || role === "COLLECTION_CENTER" || role === "B2B") && (
                 <StaffModuleSelector
+                  roleType={role}
                   selectedPermissions={permissions}
                   onChange={setPermissions}
                 />
@@ -1200,8 +1227,9 @@ export function CollectionCentersTab() {
                 </div>
               </div>
 
-              {editRole === "STAFF" && (
+              {(editRole === "STAFF" || editRole === "RECEPTIONIST" || editRole === "COLLECTION_CENTER" || editRole === "B2B") && (
                 <StaffModuleSelector
+                  roleType={editRole}
                   selectedPermissions={editPermissions}
                   onChange={setEditPermissions}
                 />
@@ -1450,20 +1478,46 @@ export function CollectionCentersTab() {
                                 </div>
                               </div>
                             ) : isReceptionist ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                                <Users className="h-3 w-3" />
-                                <span>Receptionist</span>
-                              </span>
+                              <div>
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                  isReadOnlyUser(c)
+                                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                                    : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                                }`}>
+                                  <Users className="h-3 w-3" />
+                                  <span>{isReadOnlyUser(c) ? "Receptionist (View-Only)" : "Receptionist"}</span>
+                                </span>
+                                {isScopedReceptionistUser(c) && (
+                                  <div className="mt-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                    {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
+                                  </div>
+                                )}
+                              </div>
                             ) : isCC ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                                <Building2 className="h-3 w-3" />
-                                <span>Collection Center</span>
-                              </span>
+                              <div>
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                  isReadOnlyUser(c)
+                                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                }`}>
+                                  <Building2 className="h-3 w-3" />
+                                  <span>{isReadOnlyUser(c) ? "Collection Center (View-Only)" : "Collection Center"}</span>
+                                </span>
+                                {isScopedCollectionCenterUser(c) && (
+                                  <div className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                    {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
+                                  </div>
+                                )}
+                              </div>
                             ) : (
                               <div>
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                  isReadOnlyUser(c)
+                                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20"
+                                    : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                }`}>
                                   <Briefcase className="h-3 w-3" />
-                                  <span>B2B Partner</span>
+                                  <span>{isReadOnlyUser(c) ? "B2B Partner (View-Only)" : "B2B Partner"}</span>
                                 </span>
                                 <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-purple-600 dark:text-purple-400">
                                   <Sliders className="h-3 w-3 shrink-0" />
@@ -1471,6 +1525,11 @@ export function CollectionCentersTab() {
                                     {c.rate_list_name ? c.rate_list_name : `Tier ${c.rate_tier || c.rateTier || "HIGH"}`}
                                   </span>
                                 </div>
+                                {isScopedB2bUser(c) && (
+                                  <div className="mt-0.5 text-[10px] font-semibold text-purple-600 dark:text-purple-400">
+                                    {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
+                                  </div>
+                                )}
                               </div>
                             )}
                           </td>

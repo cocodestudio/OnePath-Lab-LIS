@@ -21,7 +21,7 @@ import { changeLanguage } from "@/components/google-translator";
 import { getStoredUser, logout, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import { formatPatientListDisplayName } from "@/lib/patient-title-helper";
-import { hasModuleAccess, isScopedStaffUser, isReadOnlyUser } from "@/lib/rbac-modules";
+import { hasModuleAccess, isScopedStaffUser, isModuleScopedUser, isReadOnlyUser } from "@/lib/rbac-modules";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
@@ -77,15 +77,20 @@ export default function Navbar() {
   const isReceptionist = normalizedRole === "RECEPTIONIST";
   const isAdmin = normalizedRole === "ADMIN" || normalizedRole === "PATHOLOGIST" || normalizedRole === "SUPER_ADMIN" || normalizedRole === "LAB_ADMIN";
   const isScopedStaff = isScopedStaffUser(user);
+  const isModuleScoped = isModuleScopedUser(user);
   const isReadOnly = isReadOnlyUser(user);
   const canViewTodaySales =
-    !isScopedStaff ||
+    !isModuleScoped ||
     hasModuleAccess(user, "mod_overview") ||
     hasModuleAccess(user, "mod_billing") ||
     hasModuleAccess(user, "mod_monthly_business") ||
     hasModuleAccess(user, "mod_dues");
   const canOpenLabAccount = isAdmin || (isScopedStaff && hasModuleAccess(user, "mod_settings"));
-  const canOpenSupport = !isScopedStaff || hasModuleAccess(user, "mod_support");
+  const canOpenSupport = !isModuleScoped || hasModuleAccess(user, "mod_support");
+  const canUseGlobalSearch =
+    !isModuleScoped ||
+    hasModuleAccess(user, "mod_patients") ||
+    hasModuleAccess(user, "mod_reports");
 
   // Global search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -269,6 +274,11 @@ export default function Navbar() {
     }
 
     const timer = setTimeout(async () => {
+      if (!canUseGlobalSearch) {
+        setSearchResults({ patients: [], reports: [], bills: [] });
+        setIsSearching(false);
+        return;
+      }
       setIsSearching(true);
       try {
         // High performance targeted single query for instant patient search (< 50ms)

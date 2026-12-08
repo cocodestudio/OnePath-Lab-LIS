@@ -8,6 +8,7 @@ import {
   ADMIN_MODULE_DEFINITIONS,
   getFirstAllowedAdminPath,
   getRequiredModuleForPath,
+  isModuleScopedUser,
   isPathAllowedForUser,
   isReadOnlyBlockedPath,
   isReadOnlyUser,
@@ -40,9 +41,9 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
   }
 
   const liveUser = getStoredUser() ?? user;
-  const scopedStaff = isScopedStaffUser(liveUser);
+  const scopedUser = isModuleScopedUser(liveUser);
   const readOnly = isReadOnlyUser(liveUser);
-  const allowed = !scopedStaff || isPathAllowedForUser(liveUser, pathname);
+  const allowed = !scopedUser || isPathAllowedForUser(liveUser, pathname);
 
   if (!allowed) {
     const blockedWritePath = readOnly && isReadOnlyBlockedPath(pathname);
@@ -75,7 +76,7 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
                 </>
               ) : (
                 <>
-                  Your Lab Staff account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
+                  Your {isScopedStaffUser(liveUser) ? "Lab Staff" : "Receptionist"} account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
                 </>
               )}
             </p>

@@ -231,7 +231,13 @@ export default function ReportsListPage() {
   const isReceptionist = currentUser?.role === "RECEPTIONIST";
   const isPartnerOrCC = isCollectionCenter || isB2B || isReceptionist;
   const isReadOnly = isReadOnlyUser(currentUser);
-  const canPrintReports = !isReadOnly || hasPermission(currentUser, "can_print_reports");
+  const canPrintReports = hasPermission(currentUser, "can_print_reports");
+  const canEnterOrApproveReports =
+    !isB2B &&
+    !isReadOnly &&
+    ((!isCollectionCenter && !isReceptionist) ||
+      hasPermission(currentUser, "can_enter_results") ||
+      hasPermission(currentUser, "can_approve_reports"));
 
   const shiftDate = (days: number) => {
     setCurrentPage(1);
@@ -1787,7 +1793,7 @@ export default function ReportsListPage() {
 
                             return (
                               <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                {!isPartnerOrCC && !isReadOnly && (
+                                {canEnterOrApproveReports && (
                                   <Link href={`/dashboard/reports/${rep.id}/edit`}>
                                     <Button size="sm" className="h-8 px-2 xl:px-2.5 gap-1 sm:gap-1.5 font-bold text-xs cursor-pointer shadow-xs rounded-xl" title="Enter Results">
                                       <Edit3 className="h-3.5 w-3.5" />

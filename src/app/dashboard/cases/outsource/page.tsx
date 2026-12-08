@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel } from "@/lib/api-client";
+import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   type OutsourcePartnerLab,
@@ -202,20 +203,13 @@ export default function OutsourceCasesPage() {
 
   const fetchMasterTests = async () => {
     try {
-      const cached = localStorage.getItem("lis_cached_tests");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setAvailableMasterTests(parsed);
-        }
+      const cached = getCachedPickerTestsSync();
+      if (cached.length > 0) {
+        setAvailableMasterTests(cached);
       }
-      const res = await fetchFromLaravel("/tests");
-      const list = Array.isArray(res) ? res : (res?.data || []);
-      if (list.length > 0) {
+      const list = await fetchPickerTestsFast();
+      if (Array.isArray(list) && list.length > 0) {
         setAvailableMasterTests(list);
-        try {
-          localStorage.setItem("lis_cached_tests", JSON.stringify(list));
-        } catch {}
       }
     } catch (e) {
       console.error("Error fetching master tests for outsource:", e);

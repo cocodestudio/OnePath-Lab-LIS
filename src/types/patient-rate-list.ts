@@ -23,6 +23,9 @@ export interface PatientRateItemRow {
   id: string;
   name: string;
   test_code?: string | null;
+  default_test_code?: string | null;
+  custom_test_code?: string | null;
+  is_code_overridden?: boolean;
   category?: string | null;
   description?: string | null;
   tests_count?: number;
@@ -54,6 +57,7 @@ export interface AvailablePatientRateList {
   description?: string | null;
   is_default?: boolean;
   rates: Record<string, number>;
+  codes?: Record<string, string>;
 }
 
 export interface AvailablePatientRateListsPayload {

@@ -10,6 +10,7 @@ import { ClinicalResultDropdown } from "@/components/clinical-result-dropdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
+import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import {
   FlaskConical, ArrowLeft, Loader2, CheckCircle2, AlertTriangle,
   User, AlertCircle, TrendingUp, History, ExternalLink, ClipboardList, Plus, Trash2,
@@ -665,8 +666,7 @@ function ResultEntryContent() {
     if ((availableTests.length > 0 && !force) || loadingAvailableTests) return;
     try {
       setLoadingAvailableTests(true);
-      const data = await fetchFromLaravel("/tests?compact=1", { skipCache: force });
-      const list = Array.isArray(data) ? data : (data?.data || []);
+      const list = await fetchPickerTestsFast({ force });
       const filtered = list.filter((t: any) => t.fieldType === "Group" || (!t.parent && !t.parentId && !t.parent_id));
       globalAvailableTestsCache = filtered;
       setAvailableTests(filtered);

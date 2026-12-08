@@ -20,6 +20,7 @@ import {
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, clearApiCache, getStoredUser } from "@/lib/api-client";
+import { getCachedPickerTestsSync, fetchFullTestsFast } from "@/lib/test-catalog-cache";
 import { TestPriceExcelActions } from "@/components/test-price-excel-actions";
 import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { TipTapEditor } from "@/components/tiptap-editor";
@@ -407,13 +408,10 @@ export default function TestMasterPage() {
 
     // 1. Instant cache load on client mount (0ms)
     try {
-      const cached = localStorage.getItem("lis_cached_tests");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTests(parsed);
-          setLoading(false);
-        }
+      const cached = getCachedPickerTestsSync();
+      if (cached.length > 0) {
+        setTests(cached);
+        setLoading(false);
       }
     } catch {}
 
@@ -441,17 +439,10 @@ export default function TestMasterPage() {
       if (isForce && tests.length === 0) {
         setLoading(true);
       }
-      const endpoint = isForce ? "/tests?fresh=1" : "/tests";
-      const data = await fetchFromLaravel(endpoint, { skipCache: isForce, timeoutMs: 30000 });
-      const testList = Array.isArray(data)
-        ? data
-        : (Array.isArray(data?.data) ? data.data : (Array.isArray(data?.tests) ? data.tests : null));
+      const testList = await fetchFullTestsFast({ force: isForce, timeoutMs: 30000 });
 
-      if (testList && testList.length > 0) {
+      if (Array.isArray(testList) && testList.length > 0) {
         setTests(testList);
-        try {
-          localStorage.setItem("lis_cached_tests", JSON.stringify(testList));
-        } catch {}
         return testList;
       } else if (Array.isArray(testList) && testList.length === 0) {
         setTests([]);
@@ -461,13 +452,10 @@ export default function TestMasterPage() {
       console.error("Failed to fetch tests:", err);
       // Graceful fallback to cached tests if network had a glitch
       try {
-        const cached = localStorage.getItem("lis_cached_tests");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setTests(parsed);
-            return parsed;
-          }
+        const cached = getCachedPickerTestsSync();
+        if (cached.length > 0) {
+          setTests(cached);
+          return cached;
         }
       } catch {}
     } finally {

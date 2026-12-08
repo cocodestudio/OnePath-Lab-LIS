@@ -16,6 +16,20 @@ export type AdminModuleKey =
   | "mod_support"
   | "mod_refer";
 
+export type B2bModuleKey =
+  | "mod_overview"
+  | "mod_add_patient"
+  | "mod_patients"
+  | "mod_today_samples"
+  | "mod_reports"
+  | "mod_wallet"
+  | "mod_billing"
+  | "mod_revenue"
+  | "mod_ratelist"
+  | "mod_support";
+
+export type PortalModuleKey = AdminModuleKey | B2bModuleKey;
+
 export const RBAC_SCOPED_MARKER = "rbac_scoped" as const;
 export const READ_ONLY_MARKER = "read_only" as const;
 
@@ -24,9 +38,15 @@ export const WRITE_PERMISSION_KEYS: readonly string[] = [
   "can_edit_demographics",
   "can_scan_barcodes",
   "can_manage_billing",
+  "can_edit_test_price",
   "can_enter_results",
   "can_approve_reports",
   "can_manage_settings",
+];
+
+export const RECEPTIONIST_ADMIN_ONLY_MODULES: readonly AdminModuleKey[] = [
+  "mod_settings",
+  "mod_b2b",
 ];
 
 export interface AdminModuleDefinition {
@@ -180,6 +200,181 @@ export const DEFAULT_VIEW_ONLY_MODULES: string[] = [
   "can_print_reports",
 ];
 
+export const DEFAULT_RECEPTIONIST_MODULES: string[] = [
+  RBAC_SCOPED_MARKER,
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_billing",
+  "mod_dues",
+  "mod_monthly_business",
+  "mod_support",
+  "can_register_patients",
+  "can_edit_demographics",
+  "can_manage_billing",
+  "can_scan_barcodes",
+  "can_print_reports",
+  "can_edit_test_price",
+];
+
+export const LEGACY_RECEPTIONIST_MODULE_KEYS: readonly AdminModuleKey[] = [
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_billing",
+  "mod_dues",
+  "mod_monthly_business",
+  "mod_support",
+];
+
+export const DEFAULT_COLLECTION_CENTER_MODULES: string[] = [
+  RBAC_SCOPED_MARKER,
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_billing",
+  "mod_dues",
+  "mod_monthly_business",
+  "mod_support",
+  "can_register_patients",
+  "can_edit_demographics",
+  "can_scan_barcodes",
+  "can_manage_billing",
+  "can_edit_test_price",
+  "can_print_reports",
+];
+
+export const LEGACY_COLLECTION_CENTER_MODULE_KEYS: readonly AdminModuleKey[] = [
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_billing",
+  "mod_dues",
+  "mod_monthly_business",
+  "mod_support",
+];
+
+export interface PortalModuleDefinition {
+  key: B2bModuleKey;
+  label: string;
+  description: string;
+  category: "Core Operations" | "Clinical & Lab" | "Finance & Wallet" | "Support";
+  defaultHref: string;
+}
+
+export const B2B_MODULE_DEFINITIONS: PortalModuleDefinition[] = [
+  {
+    key: "mod_overview",
+    label: "Overview Dashboard",
+    description: "Partner summary KPIs, booking volume, and pending sample overview",
+    category: "Core Operations",
+    defaultHref: "/dashboard",
+  },
+  {
+    key: "mod_add_patient",
+    label: "New Requisition (+ Registration)",
+    description: "Register new B2B patient samples and apply partner rate tariff",
+    category: "Core Operations",
+    defaultHref: "/dashboard/patients/register",
+  },
+  {
+    key: "mod_patients",
+    label: "Patients Directory",
+    description: "View partner patient list, test orders, and requisition details",
+    category: "Core Operations",
+    defaultHref: "/dashboard/patients",
+  },
+  {
+    key: "mod_today_samples",
+    label: "Today Samples & Barcoding",
+    description: "Sample pickup queue, vacutainer tube barcoding, and tracking status",
+    category: "Clinical & Lab",
+    defaultHref: "/dashboard/today-samples",
+  },
+  {
+    key: "mod_reports",
+    label: "Reports & PDF Downloads",
+    description: "View finalized lab reports and download/print authorized PDFs",
+    category: "Clinical & Lab",
+    defaultHref: "/dashboard/reports",
+  },
+  {
+    key: "mod_wallet",
+    label: "Wallet & Payments",
+    description: "View B2B prepaid wallet balance, recharge funds, and passbook history",
+    category: "Finance & Wallet",
+    defaultHref: "/dashboard/wallet",
+  },
+  {
+    key: "mod_billing",
+    label: "Billing & Invoices",
+    description: "View partner patient bills and invoice records",
+    category: "Finance & Wallet",
+    defaultHref: "/dashboard/billing",
+  },
+  {
+    key: "mod_revenue",
+    label: "Revenue & Ledger",
+    description: "Track B2B margins, billed volume, and partner financial statements",
+    category: "Finance & Wallet",
+    defaultHref: "/dashboard/revenue",
+  },
+  {
+    key: "mod_ratelist",
+    label: "B2B Rate List",
+    description: "View confidential wholesale B2B partner rate tariff",
+    category: "Finance & Wallet",
+    defaultHref: "/dashboard/ratelist",
+  },
+  {
+    key: "mod_support",
+    label: "Help & Support",
+    description: "Partner support tickets and assistance",
+    category: "Support",
+    defaultHref: "/dashboard/support",
+  },
+];
+
+export const DEFAULT_B2B_MODULES: string[] = [
+  RBAC_SCOPED_MARKER,
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_wallet",
+  "mod_billing",
+  "mod_revenue",
+  "mod_ratelist",
+  "mod_support",
+  "can_register_patients",
+  "can_edit_demographics",
+  "can_manage_billing",
+  "can_edit_test_price",
+  "can_print_reports",
+];
+
+export const LEGACY_B2B_MODULE_KEYS: readonly B2bModuleKey[] = [
+  "mod_overview",
+  "mod_add_patient",
+  "mod_patients",
+  "mod_today_samples",
+  "mod_reports",
+  "mod_wallet",
+  "mod_billing",
+  "mod_revenue",
+  "mod_ratelist",
+  "mod_support",
+];
+
 const UNRESTRICTED_ADMIN_ROLES = new Set([
   "ADMIN",
   "SUPER_ADMIN",
@@ -214,23 +409,72 @@ export function isScopedStaffUser(user?: RbacUserLike | null): boolean {
 }
 
 /**
- * Determines whether an Admin-tab STAFF user is strictly locked to View-Only / Read-Only access.
+ * Determines whether a RECEPTIONIST account uses Admin-configured granular module scoping.
+ * Legacy RECEPTIONIST accounts with no rbac_scoped/mod_* keys preserve backwards compatibility.
+ */
+export function isScopedReceptionistUser(user?: RbacUserLike | null): boolean {
+  if (!user) return false;
+  const role = (user.role || "").toUpperCase();
+  if (role !== "RECEPTIONIST") return false;
+  const perms = normalizeUserPermissions(user.permissions);
+  if (perms.includes(RBAC_SCOPED_MARKER) || perms.includes(READ_ONLY_MARKER)) return true;
+  return perms.some((p) => p.startsWith("mod_"));
+}
+
+/**
+ * True when either STAFF or RECEPTIONIST uses granular module permissions.
+ */
+export function isScopedCollectionCenterUser(user?: RbacUserLike | null): boolean {
+  if (!user) return false;
+  const role = (user.role || "").toUpperCase().trim();
+  if (role !== "COLLECTION_CENTER" && role !== "COLLECTION_CENTRE") return false;
+  const perms = normalizeUserPermissions(user.permissions);
+  if (perms.includes(RBAC_SCOPED_MARKER) || perms.includes(READ_ONLY_MARKER)) return true;
+  return perms.some((p) => p.startsWith("mod_"));
+}
+
+/**
+ * Determines whether a B2B partner account uses Admin-configured granular module scoping.
+ */
+export function isScopedB2bUser(user?: RbacUserLike | null): boolean {
+  if (!user) return false;
+  const role = (user.role || "").toUpperCase().trim();
+  if (role !== "B2B") return false;
+  const perms = normalizeUserPermissions(user.permissions);
+  if (perms.includes(RBAC_SCOPED_MARKER) || perms.includes(READ_ONLY_MARKER)) return true;
+  return perms.some((p) => p.startsWith("mod_"));
+}
+
+/**
+ * True when STAFF, RECEPTIONIST, COLLECTION_CENTER, or B2B uses granular module permissions.
+ */
+export function isModuleScopedUser(user?: RbacUserLike | null): boolean {
+  return (
+    isScopedStaffUser(user) ||
+    isScopedReceptionistUser(user) ||
+    isScopedCollectionCenterUser(user) ||
+    isScopedB2bUser(user)
+  );
+}
+
+/**
+ * Determines whether a scoped STAFF, RECEPTIONIST, COLLECTION_CENTER, or B2B user is locked to View-Only access.
  */
 export function isReadOnlyUser(user?: RbacUserLike | null): boolean {
-  if (!isScopedStaffUser(user)) return false;
+  if (!isModuleScopedUser(user)) return false;
   const perms = normalizeUserPermissions(user?.permissions);
   return perms.includes(READ_ONLY_MARKER);
 }
 
 /**
- * Checks if an Admin or Staff user can access a specific Admin portal module.
+ * Checks if an Admin, Staff, Receptionist, Collection Center, or B2B user can access a portal module.
  */
 export function hasModuleAccess(
   user: RbacUserLike | null | undefined,
-  moduleKey: AdminModuleKey
+  moduleKey: PortalModuleKey
 ): boolean {
   if (!user) return false;
-  const role = (user.role || "").toUpperCase();
+  const role = (user.role || "").toUpperCase().trim();
 
   if (!role || UNRESTRICTED_ADMIN_ROLES.has(role)) {
     return true;
@@ -241,6 +485,51 @@ export function hasModuleAccess(
       return true;
     }
     if (isReadOnlyUser(user) && (moduleKey === "mod_add_patient" || moduleKey === "mod_settings")) {
+      return false;
+    }
+    const perms = normalizeUserPermissions(user.permissions);
+    return perms.includes(moduleKey);
+  }
+
+  if (role === "RECEPTIONIST") {
+    if (RECEPTIONIST_ADMIN_ONLY_MODULES.includes(moduleKey as AdminModuleKey)) {
+      return false;
+    }
+    if (!isScopedReceptionistUser(user)) {
+      return LEGACY_RECEPTIONIST_MODULE_KEYS.includes(moduleKey as AdminModuleKey);
+    }
+    if (isReadOnlyUser(user) && (moduleKey === "mod_add_patient" || moduleKey === "mod_settings")) {
+      return false;
+    }
+    const perms = normalizeUserPermissions(user.permissions);
+    return perms.includes(moduleKey);
+  }
+
+  if (role === "COLLECTION_CENTER" || role === "COLLECTION_CENTRE") {
+    if (RECEPTIONIST_ADMIN_ONLY_MODULES.includes(moduleKey as AdminModuleKey)) {
+      return false;
+    }
+    if (moduleKey === "mod_wallet" || moduleKey === "mod_revenue" || moduleKey === "mod_ratelist") {
+      return false;
+    }
+    if (!isScopedCollectionCenterUser(user)) {
+      return LEGACY_COLLECTION_CENTER_MODULE_KEYS.includes(moduleKey as AdminModuleKey);
+    }
+    if (isReadOnlyUser(user) && (moduleKey === "mod_add_patient" || moduleKey === "mod_settings")) {
+      return false;
+    }
+    const perms = normalizeUserPermissions(user.permissions);
+    return perms.includes(moduleKey);
+  }
+
+  if (role === "B2B") {
+    if (!LEGACY_B2B_MODULE_KEYS.includes(moduleKey as B2bModuleKey)) {
+      return false;
+    }
+    if (!isScopedB2bUser(user)) {
+      return true;
+    }
+    if (isReadOnlyUser(user) && moduleKey === "mod_add_patient") {
       return false;
     }
     const perms = normalizeUserPermissions(user.permissions);
@@ -360,25 +649,49 @@ export function isReadOnlyBlockedPath(pathname?: string | null): boolean {
   );
 }
 
+export function getRequiredModuleForUserAndPath(
+  user: RbacUserLike | null | undefined,
+  pathname?: string | null
+): PortalModuleKey | null {
+  if (!pathname) return null;
+  const normalized = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+  const role = (user?.role || "").toUpperCase().trim();
+
+  if (role === "B2B") {
+    if (normalized === "/dashboard/wallet" || normalized.startsWith("/dashboard/wallet/")) {
+      return "mod_wallet";
+    }
+    if (normalized === "/dashboard/revenue" || normalized.startsWith("/dashboard/revenue/")) {
+      return "mod_revenue";
+    }
+    if (normalized === "/dashboard/ratelist" || normalized.startsWith("/dashboard/ratelist/")) {
+      return "mod_ratelist";
+    }
+  }
+
+  return getRequiredModuleForPath(pathname);
+}
+
 export function isPathAllowedForUser(
   user: RbacUserLike | null | undefined,
   pathname?: string | null
 ): boolean {
   if (!user) return true;
-  const role = (user.role || "").toUpperCase();
-  if (role !== "STAFF" || !isScopedStaffUser(user)) {
+  if (!isModuleScopedUser(user)) {
     return true;
   }
   if (isReadOnlyUser(user) && isReadOnlyBlockedPath(pathname)) {
     return false;
   }
-  const required = getRequiredModuleForPath(pathname);
+  const required = getRequiredModuleForUserAndPath(user, pathname);
   if (!required) return true;
   return hasModuleAccess(user, required);
 }
 
 export function getFirstAllowedAdminPath(user: RbacUserLike | null | undefined): string {
-  for (const def of ADMIN_MODULE_DEFINITIONS) {
+  const role = (user?.role || "").toUpperCase().trim();
+  const defs = role === "B2B" ? B2B_MODULE_DEFINITIONS : ADMIN_MODULE_DEFINITIONS;
+  for (const def of defs) {
     if (hasModuleAccess(user, def.key)) {
       return def.defaultHref;
     }
