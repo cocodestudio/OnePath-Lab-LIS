@@ -24,9 +24,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { hasPermission } from "@/lib/permissions";
 import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 import { normalizeBillSettings, type BillLayoutSettings } from "@/lib/bill-settings";
+import { buildPackageAwareBillItems, type PackageBillMeta } from "@/lib/package-bill-items";
 import { printInvoiceElement } from "@/lib/print-invoice";
 import { getNativePdfBase64, downloadNativePdf, prefetchNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
@@ -119,15 +121,38 @@ function resolvePaymentMode(b: any): "CASH" | "UPI" | "ONLINE" | "UNPAID" {
   return "CASH";
 }
 
-// Helper: Extract only distinct Main Diagnostic Panels from a Bill (resolving sub-parameters to top parent)
+// Helper: Extract distinct Main Diagnostic Panels from a Bill (honoring rate-list custom codes & package display mode)
 function getMainBillItems(
   bill: Bill | null,
-  allTestsMap?: Map<string, any>
-): { id?: string; name: string; code?: string; category?: string; sampleType?: string; price: number; barcode?: string }[] {
+  allTestsMap?: Map<string, any>,
+  showPackageTests: boolean = true
+): { id?: string; name: string; code?: string; category?: string; sampleType?: string; price: number; barcode?: string; isPackage?: boolean }[] {
   if (!bill) return [];
 
-  const itemsMap = new Map<string, { id?: string; name: string; code?: string; category?: string; sampleType?: string; price: number; barcode?: string }>();
-  const billBarcode = (bill.patient as any)?.vial_barcode || (bill.patient as any)?.vialBarcode || (bill.patient as any)?.meta?.vial_barcode || (bill.patient as any)?.meta?.vialBarcode || "";
+  const itemsMap = new Map<string, { id?: string; name: string; code?: string; category?: string; sampleType?: string; price: number; barcode?: string; isPackage?: boolean }>();
+  const patMeta = (bill.patient as any)?.meta || {};
+  const billBarcode = (bill.patient as any)?.vial_barcode || (bill.patient as any)?.vialBarcode || patMeta?.vial_barcode || patMeta?.vialBarcode || "";
+
+  const r0Meta = (bill.reports && (bill.reports[0] as any)?.meta) || {};
+  const billedTestCodes: Record<string, string> =
+    r0Meta?.billed_test_codes ||
+    r0Meta?.billedTestCodes ||
+    patMeta?.billed_test_codes ||
+    patMeta?.billedTestCodes ||
+    {};
+  const packageDetails: PackageBillMeta | null =
+    r0Meta?.package_details ||
+    r0Meta?.packageDetails ||
+    patMeta?.package_details ||
+    patMeta?.packageDetails ||
+    null;
+
+  const resolveItemCode = (obj: any): string => {
+    const idStr = obj?.id ? String(obj.id) : "";
+    const snapCode = idStr && billedTestCodes[idStr] ? String(billedTestCodes[idStr]).trim() : "";
+    if (snapCode) return snapCode;
+    return obj?.code || obj?.testCode || obj?.test_code || `T-${(obj?.name || "").substring(0, 3).toUpperCase()}`;
+  };
 
   // 1. First, check if report has booked_test_ids in its meta
   if (bill.reports && bill.reports.length > 0) {
@@ -143,7 +168,7 @@ function getMainBillItems(
               itemsMap.set(panelKey, {
                 id: root.id,
                 name: root.name,
-                code: root.code || root.testCode || root.test_code || `T-${(root.name || "").substring(0, 3).toUpperCase()}`,
+                code: resolveItemCode(root),
                 category: root.category,
                 sampleType: (root as any).sampleType || (root as any).sample_type || undefined,
                 price: Number(root.price || 0),
@@ -193,7 +218,7 @@ function getMainBillItems(
               itemsMap.set(panelKey, {
                 id: testObj.id,
                 name: testObj.name,
-                code: testObj.code || (testObj as any).testCode || (testObj as any).test_code || `T-${(testObj.name || "").substring(0, 3).toUpperCase()}`,
+                code: resolveItemCode(testObj),
                 category: testObj.category,
                 sampleType: (testObj as any).sampleType || (testObj as any).sample_type || (testObj as any).sample || undefined,
                 price: Number(testObj.price || 0),
@@ -208,22 +233,21 @@ function getMainBillItems(
 
   const list = Array.from(itemsMap.values());
   const grandTotal = Number(bill.total || 0) + Number(bill.discount || 0);
+  const pkgName = (bill.reports && (
+    (bill.reports[0] as any)?.package_name ||
+    (bill.reports[0] as any)?.packageName
+  )) || (bill as any)?.packageName || (bill as any)?.package_name || packageDetails?.name || getReportPackage(bill.custom_id) || getReportPackage(bill.id) || (bill.patient?.custom_id ? getReportPackage(bill.patient.custom_id) : null) || null;
 
   if (list.length === 0) {
-    // Check if package name or stored report package exists
-    const pkgName = (bill.reports && (
-      (bill.reports[0] as any)?.package_name ||
-      (bill.reports[0] as any)?.packageName
-    )) || (bill as any)?.packageName || (bill as any)?.package_name || getReportPackage(bill.custom_id) || getReportPackage(bill.id) || null;
-
     return [{
-      id: "T-DEF",
-      code: "T-PANEL",
+      id: packageDetails?.id || "T-DEF",
+      code: packageDetails?.code || "T-PANEL",
       name: pkgName || "Diagnostic Investigation Panel",
       price: grandTotal > 0 ? grandTotal : Number(bill.total || 0),
-      category: "Pathology",
+      category: pkgName ? "Health Package" : "Pathology",
       sampleType: undefined,
       barcode: billBarcode,
+      isPackage: Boolean(pkgName),
     }];
   }
 
@@ -232,7 +256,14 @@ function getMainBillItems(
     list[0].price = grandTotal;
   }
 
-  return list;
+  return buildPackageAwareBillItems({
+    items: list,
+    packageName: pkgName,
+    packageDetails,
+    showPackageTests,
+    grossTotal: grandTotal,
+    primaryBarcode: billBarcode,
+  });
 }
 
 function formatBillDate(dStr: string | null | undefined): string {
@@ -311,6 +342,10 @@ function normalizeBillObj(b: any): Bill {
 }
 
 export default function BillingPage() {
+  const canGenerateOrderBill = useMemo(() => {
+    const u = typeof window !== "undefined" ? getStoredUser() : null;
+    return hasPermission(u, "can_generate_order_bill");
+  }, []);
   const [bills, setBills] = useState<Bill[]>([]);
   const [labData, setLabData] = useState<any>(() => {
     if (typeof window !== "undefined") {
@@ -1344,8 +1379,8 @@ export default function BillingPage() {
   }, [availablePackages, testSearchInput]);
 
   const invoiceMainItems = useMemo(() => {
-    return getMainBillItems(selectedBillForInvoice, allTestsMap);
-  }, [selectedBillForInvoice, allTestsMap]);
+    return getMainBillItems(selectedBillForInvoice, allTestsMap, Boolean(billSettings.showPackageTests));
+  }, [selectedBillForInvoice, allTestsMap, billSettings.showPackageTests]);
 
   // True only when completely empty and fetching from scratch
   const isTableLoading = (loading && bills.length === 0) || (isFetching && bills.length === 0);
@@ -1981,14 +2016,16 @@ export default function BillingPage() {
 
                       <td className="py-3 px-3.5 text-center align-middle">
                         <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenInvoiceModal(bill)}
-                            className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                            title="Preview / Print Invoice"
-                          >
-                            <Printer className="h-4 w-4" />
-                          </button>
+                          {canGenerateOrderBill && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenInvoiceModal(bill)}
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                              title="Preview / Print Invoice"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </button>
+                          )}
 
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -2371,6 +2408,7 @@ export default function BillingPage() {
                       (selectedBillForInvoice.reports[0] as any)?.package_name ||
                       (selectedBillForInvoice.reports[0] as any)?.packageName
                     )) || (selectedBillForInvoice as any)?.packageName || (selectedBillForInvoice as any)?.package_name || getReportPackage(getBillInvoiceNo(selectedBillForInvoice)) || getReportPackage(selectedBillForInvoice.id) || (selectedBillForInvoice.patient?.custom_id ? getReportPackage(selectedBillForInvoice.patient.custom_id) : null) || null,
+                    packageDetails: (selectedBillForInvoice.reports?.[0] as any)?.meta?.package_details || (selectedBillForInvoice.reports?.[0] as any)?.meta?.packageDetails || (selectedBillForInvoice.patient as any)?.meta?.package_details || (selectedBillForInvoice.patient as any)?.meta?.packageDetails || null,
                     patient: {
                       customId: selectedBillForInvoice.patient?.custom_id || (selectedBillForInvoice.patient as any)?.customId || "",
                       name: selectedBillForInvoice.patient?.name || "",
@@ -2389,19 +2427,25 @@ export default function BillingPage() {
                       abhaNumber: (selectedBillForInvoice.patient as any)?.abha_number || (selectedBillForInvoice.patient as any)?.abhaNumber || (selectedBillForInvoice.patient as any)?.meta?.abha_number || "",
                       abhaAddress: (selectedBillForInvoice.patient as any)?.abha_address || (selectedBillForInvoice.patient as any)?.abhaAddress || (selectedBillForInvoice.patient as any)?.meta?.abha_address || "",
                       ownerName: (selectedBillForInvoice.patient as any)?.owner_name || (selectedBillForInvoice.patient as any)?.ownerName || "",
+                      tpa: (selectedBillForInvoice.patient as any)?.tpa || (selectedBillForInvoice.patient as any)?.meta?.tpa || (selectedBillForInvoice.patient as any)?.meta?.patient_rate_list_name || "",
+                      meta: (selectedBillForInvoice.patient as any)?.meta || {},
                     },
                     lab: {
-                      name: labData?.name || labData?.centre_name || selectedBillForInvoice.lab?.name || "OnePath Pathology Laboratory",
+                      name: (labData?.white_label?.enabled ? labData.white_label.brand_name : null) || ((selectedBillForInvoice.lab as any)?.white_label?.enabled ? (selectedBillForInvoice.lab as any).white_label.brand_name : null) || labData?.name || labData?.centre_name || selectedBillForInvoice.lab?.name || "OnePath Pathology Laboratory",
                       email: labData?.email || selectedBillForInvoice.lab?.email || "support@onepathlab.com",
                       address: labData?.address || selectedBillForInvoice.lab?.address || "Medical Diagnostic Center",
                       phone: labData?.phone || (selectedBillForInvoice.lab as any)?.phone || "",
-                      logoUrl: billSettings.logoImage || labData?.logo_url || (selectedBillForInvoice.lab as any)?.logo_url || (selectedBillForInvoice.lab as any)?.logoUrl || "/onepath-logo.png",
+                      logoUrl: billSettings.logoImage || (labData?.white_label?.enabled ? labData.white_label.brand_logo_url : null) || ((selectedBillForInvoice.lab as any)?.white_label?.enabled ? (selectedBillForInvoice.lab as any).white_label.brand_logo_url : null) || labData?.logo_url || (selectedBillForInvoice.lab as any)?.logo_url || (selectedBillForInvoice.lab as any)?.logoUrl || "/onepath-logo.png",
                       pincode: labData?.pincode || (selectedBillForInvoice.lab as any)?.pincode || "",
                       city: labData?.city || (selectedBillForInvoice.lab as any)?.city || "",
                       district: labData?.district || labData?.city || "",
                       state: labData?.state || (selectedBillForInvoice.lab as any)?.state || "",
                       gstin: billSettings.gst?.number || labData?.gstin || (selectedBillForInvoice.lab as any)?.gstin || "",
                       bill_settings: billSettings,
+                      white_label: labData?.white_label || (selectedBillForInvoice.lab as any)?.white_label,
+                      brand_name: labData?.brand_name || (selectedBillForInvoice.lab as any)?.brand_name,
+                      brand_logo_url: labData?.brand_logo_url || (selectedBillForInvoice.lab as any)?.brand_logo_url,
+                      white_label_active: labData?.white_label_active ?? (selectedBillForInvoice.lab as any)?.white_label_active,
                     },
                     tests: invoiceMainItems.map(item => ({
                       id: item.id || item.name,
@@ -2411,6 +2455,7 @@ export default function BillingPage() {
                       category: item.category,
                       sampleType: (item as any).sampleType || (item as any).sample_type || undefined,
                       barcode: (item as any).barcode || (selectedBillForInvoice.patient as any)?.vial_barcode || (selectedBillForInvoice.patient as any)?.vialBarcode || "",
+                      isPackage: Boolean((item as any).isPackage),
                     })),
                   }}
                 />

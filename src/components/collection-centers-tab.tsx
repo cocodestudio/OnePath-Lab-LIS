@@ -40,6 +40,7 @@ export type PermissionKey =
   | "can_edit_demographics"
   | "can_scan_barcodes"
   | "can_manage_billing"
+  | "can_generate_order_bill"
   | "can_edit_test_price"
   | "can_print_reports"
   | "can_enter_results"
@@ -73,6 +74,13 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
     key: "can_manage_billing",
     label: "Billing, Cashier & Invoices",
     description: "Access billing tab, record cash/online collections, apply discounts, and print tax receipts.",
+    icon: Receipt,
+    category: "Intake & Billing",
+  },
+  {
+    key: "can_generate_order_bill",
+    label: "Generate / Print Order Bill",
+    description: "Allow generating and printing Order Bills & receipts during intake (disabled by default for Collection Centres).",
     icon: Receipt,
     category: "Intake & Billing",
   },
@@ -154,7 +162,16 @@ export function hasPermission(
   }
 
   if (Array.isArray(user.permissions)) {
-    return user.permissions.includes(permission);
+    if (user.permissions.includes(permission)) return true;
+    if (
+      permission === "can_generate_order_bill" &&
+      role !== "COLLECTION_CENTER" &&
+      role !== "COLLECTION_CENTRE" &&
+      user.permissions.includes("can_manage_billing")
+    ) {
+      return true;
+    }
+    return false;
   }
 
   const defaultPerms = ROLE_DEFAULT_PERMISSIONS[role] || [];

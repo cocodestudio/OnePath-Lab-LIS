@@ -21,6 +21,7 @@ export const ALL_BILL_ORDERING_FIELDS = [
   "HFR ID",
   "Aadhaar no.",
   "Insurance no.",
+  "TPA / Insurance",
   "GSTIN",
   "Owner Name",
 ] as const;

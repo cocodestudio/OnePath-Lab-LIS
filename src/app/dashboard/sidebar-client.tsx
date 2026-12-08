@@ -11,6 +11,7 @@ import {
   Stethoscope, PanelLeftClose, PanelLeftOpen, Plus
 } from "lucide-react";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
+import { resolveWhiteLabelBranding } from "@/lib/white-label";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import {
   hasModuleAccess,
@@ -153,6 +154,15 @@ export default function Sidebar() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [labProfile, setLabProfile] = useState<any>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("lis_cached_lab");
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return null;
+  });
   const [isMounted, setIsMounted] = useState(false);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [isAiGuideOpen, setIsAiGuideOpen] = useState(false);
@@ -284,14 +294,26 @@ export default function Sidebar() {
       const u = getStoredUser();
       setUser(u);
       const uRole = (u?.role || "").toUpperCase().trim();
+      if (u?.lab) {
+        setLabProfile(u.lab);
+      }
       if (uRole === "B2B" || uRole === "COLLECTION_CENTER" || uRole === "COLLECTION_CENTRE" || uRole === "RECEPTIONIST") {
         setIsLocked(false);
         try { sessionStorage.removeItem("lis_subscription_locked"); } catch { }
+        try {
+          const labRes = await fetchFromLaravel("/lab", { skipCache: true });
+          if (labRes && typeof labRes === "object") {
+            setLabProfile(labRes);
+            localStorage.setItem("lis_cached_lab", JSON.stringify(labRes));
+          }
+        } catch {}
         return;
       }
       try {
         const labRes = await fetchFromLaravel("/lab", { skipCache: true });
         if (labRes) {
+          setLabProfile(labRes);
+          try { localStorage.setItem("lis_cached_lab", JSON.stringify(labRes)); } catch {}
           const expired = isSubscriptionExpired(labRes, u);
           setIsLocked(expired);
           if (expired) {
@@ -342,6 +364,14 @@ export default function Sidebar() {
     user?.lab?.centreName ||
     user?.name ||
     "Diagnostic Laboratory";
+
+  const branding = resolveWhiteLabelBranding(labProfile, user);
+
+  useEffect(() => {
+    if (typeof document !== "undefined" && branding.isWhiteLabelled && branding.brandName) {
+      document.title = branding.brandName;
+    }
+  }, [branding.isWhiteLabelled, branding.brandName]);
 
   const userAvatar = user?.avatarUrl || user?.avatar_url || (user as any)?.avatar || user?.lab?.logoUrl || user?.lab?.logo_url;
 
@@ -555,7 +585,11 @@ export default function Sidebar() {
               aria-label="Expand Sidebar"
             >
               <div className="relative h-7 w-7 shrink-0 group-hover:scale-95 transition-transform">
-                <Image src="/onepath-logo.png" alt="OnePath" fill sizes="28px" className="object-contain" />
+                {branding.isWhiteLabelled && branding.brandLogoUrl && branding.brandLogoUrl !== "/onepath-logo.png" ? (
+                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-7 w-7 object-contain rounded" />
+                ) : (
+                  <Image src="/onepath-logo.png" alt={branding.brandName} fill sizes="28px" className="object-contain" />
+                )}
               </div>
               <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
                 <PanelLeftOpen className="h-2.5 w-2.5" />
@@ -566,11 +600,23 @@ export default function Sidebar() {
           <div className="flex h-[68px] items-center justify-between px-5 shrink-0 border-b border-border/60">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
               <div className="relative h-8 w-8 shrink-0">
-                <Image src="/onepath-logo.png" alt="OnePath" fill sizes="32px" className="object-contain" />
+                {branding.isWhiteLabelled && branding.brandLogoUrl && branding.brandLogoUrl !== "/onepath-logo.png" ? (
+                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-8 w-8 object-contain rounded" />
+                ) : (
+                  <Image src="/onepath-logo.png" alt={branding.brandName} fill sizes="32px" className="object-contain" />
+                )}
               </div>
-              <div className="flex items-center tracking-tight leading-none">
-                <span className="text-[17.5px] font-extrabold text-foreground tracking-tight">OnePath</span>
-                <span className="text-[17.5px] font-bold text-primary ml-1 tracking-tight">Lab</span>
+              <div className="flex items-center tracking-tight leading-none min-w-0">
+                {branding.isWhiteLabelled ? (
+                  <span className="text-[16px] font-extrabold text-foreground tracking-tight truncate" title={branding.brandName}>
+                    {branding.brandName}
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-[17.5px] font-extrabold text-foreground tracking-tight">OnePath</span>
+                    <span className="text-[17.5px] font-bold text-primary ml-1 tracking-tight">Lab</span>
+                  </>
+                )}
               </div>
             </Link>
             {!isMobile && (

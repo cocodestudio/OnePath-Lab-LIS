@@ -32,6 +32,17 @@ import {
   type PatientRateListOption,
 } from "@/lib/patient-rate-pricing";
 import {
+  buildTpaDropdownOptions,
+  findMatchingRateListForTpa,
+  isCustomManualTpaValue,
+  TPA_MANUAL_VALUE,
+} from "@/lib/tpa-options";
+import {
+  buildPackageAwareBillItems,
+  sanitizePackageDisplayTitle,
+  type PackageBillMeta,
+} from "@/lib/package-bill-items";
+import {
   ALL_DESIGNATIONS,
   normalizeDesignation,
   DEFAULT_INTAKE_FIELDS,
@@ -46,6 +57,7 @@ import { getStoredPackages, fetchPackagesFromApi, type LabPackage, saveReportPac
 const InvoiceSheet = dynamic(() => import("@/components/invoice-sheet").then(m => m.InvoiceSheet), { ssr: false });
 import { normalizeBillSettings, type BillLayoutSettings } from "@/lib/bill-settings";
 import { printInvoiceElement } from "@/lib/print-invoice";
+import { printBarcodeLabels, getSavedThermalLabelPreset } from "@/lib/print-barcode";
 import { getNativePdfBase64, downloadNativePdf, prefetchNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
 import type { AbhaVerifiedPatient } from "@/components/abha-link-modal";
@@ -465,6 +477,10 @@ function RegisterPatientPage() {
     () => !isReadOnlyUser(currentUserAuthObj) && hasPermission(currentUserAuthObj, "can_edit_test_price"),
     [currentUserAuthObj]
   );
+  const canGenerateOrderBill = useMemo(
+    () => !isReadOnlyUser(currentUserAuthObj) && hasPermission(currentUserAuthObj, "can_generate_order_bill"),
+    [currentUserAuthObj]
+  );
 
   const canEditDemographics = true;
 
@@ -478,6 +494,7 @@ function RegisterPatientPage() {
 
   // Multi-Vial Barcode Mapping: tubeType => barcode string
   const [vialBarcodes, setVialBarcodes] = useState<Record<string, string>>({});
+  const autoBarcodeLockRef = useRef<boolean>(false);
 
   // Dynamic Intake Field Rules State
   const [intakeFields, setIntakeFields] = useState<IntakeFieldConfig[]>(DEFAULT_INTAKE_FIELDS);
@@ -632,6 +649,7 @@ function RegisterPatientPage() {
   const [aadhaarNo, setAadhaarNo] = useState("");
   const [insuranceNo, setInsuranceNo] = useState("");
   const [tpa, setTpa] = useState("");
+  const [tpaManualMode, setTpaManualMode] = useState(false);
   const [hfrId, setHfrId] = useState("");
   const [uhid, setUhid] = useState("");
   const [passportNumber, setPassportNumber] = useState("");
@@ -887,7 +905,8 @@ function RegisterPatientPage() {
     refDoctor?: string;
     collectedAt?: string;
     packageName?: string | null;
-    tests?: Array<{ id: string; name: string; category?: string; price: number; sampleType?: string; code?: string }>;
+    packageDetails?: PackageBillMeta | null;
+    tests?: Array<{ id?: string; name: string; category?: string; price: number; sampleType?: string; code?: string; isPackage?: boolean }>;
     vialBarcodes?: Record<string, string>;
   } | null>(null);
 
@@ -1747,7 +1766,14 @@ function RegisterPatientPage() {
     // Identification & Corporate
     setAadhaarNo(patientData.aadhaar_no || patientData.aadhaarNo || "");
     setInsuranceNo(patientData.insurance_no || patientData.insuranceNo || "");
-    setTpa(patientData.tpa || "");
+    const loadedTpa = patientData.tpa || patMeta?.tpa || "";
+    setTpa(loadedTpa);
+    const loadedOptions = buildTpaDropdownOptions(availablePatientRateLists);
+    setTpaManualMode(Boolean(loadedTpa && isCustomManualTpaValue(loadedTpa, loadedOptions)));
+    const loadedRlId = patMeta?.patient_rate_list_id || patMeta?.patientRateListId;
+    if (loadedRlId && availablePatientRateLists.some((r) => String(r.id) === String(loadedRlId))) {
+      setSelectedPatientRateListId(String(loadedRlId));
+    }
     setHfrId(patientData.hfr_id || patientData.hfrId || "");
     setUhid(patientData.uhid || "");
     setPassportNumber(patientData.passport_number || patientData.passportNumber || "");
@@ -2973,32 +2999,116 @@ function RegisterPatientPage() {
 
   const specimenTubes = useMemo(() => classifyTestsIntoTubes(selectedTestObjects), [selectedTestObjects]);
 
-  // Map generic loaded barcodes (like VIAL_1 or PRIMARY) to tubes once specimenTubes are calculated
+  // Map generic loaded barcodes (like VIAL_1 or PRIMARY) AND auto-generate sequential barcodes for unlabeled tubes
   useEffect(() => {
-    if (specimenTubes.length > 0) {
-      setVialBarcodes((prev) => {
-        const updated = { ...prev };
-        let changed = false;
-        specimenTubes.forEach((tube, idx) => {
-          if (!updated[tube.tubeType] || updated[tube.tubeType].trim() === "") {
-            const genericKey = `VIAL_${idx + 1}`;
-            if (updated[genericKey]) {
-              updated[tube.tubeType] = updated[genericKey];
-              delete updated[genericKey];
-              changed = true;
-            } else if (updated["PRIMARY"] && idx === 0) {
-              updated[tube.tubeType] = updated["PRIMARY"];
-              delete updated["PRIMARY"];
-              changed = true;
-            }
-          }
-        });
-        return changed ? updated : prev;
-      });
+    if (specimenTubes.length === 0 || isEditLoading) return;
+
+    let mappedFromLegacy = false;
+    const preMapped: Record<string, string> = { ...vialBarcodes };
+    specimenTubes.forEach((tube, idx) => {
+      if (!preMapped[tube.tubeType] || preMapped[tube.tubeType].trim() === "") {
+        const genericKey = `VIAL_${idx + 1}`;
+        if (preMapped[genericKey]) {
+          preMapped[tube.tubeType] = preMapped[genericKey];
+          delete preMapped[genericKey];
+          mappedFromLegacy = true;
+        } else if (preMapped["PRIMARY"] && idx === 0) {
+          preMapped[tube.tubeType] = preMapped["PRIMARY"];
+          delete preMapped["PRIMARY"];
+          mappedFromLegacy = true;
+        }
+      }
+    });
+
+    if (mappedFromLegacy) {
+      setVialBarcodes(preMapped);
+      return;
     }
-  }, [specimenTubes]);
+
+    const missingTubes = specimenTubes.filter((tube) => !preMapped[tube.tubeType] || preMapped[tube.tubeType].trim() === "");
+    if (missingTubes.length === 0 || autoBarcodeLockRef.current) {
+      return;
+    }
+
+    autoBarcodeLockRef.current = true;
+    let cancelled = false;
+    (async () => {
+      try {
+        const configuredSeries =
+          reportSettings?.barcodeSeries ||
+          labInfo?.report_settings?.barcodeSeries ||
+          labInfo?.report_settings?.barcode_series ||
+          labInfo?.reportSettings?.barcodeSeries ||
+          labInfo?.reportSettings?.barcode_series;
+        const currentLabId = labInfo?.id || "default";
+        const existingInModal = Object.values(preMapped).map((v) => String(v).trim()).filter(Boolean);
+        const { barcodes } = await requestAtomicSequentialBarcodes(
+          missingTubes.length,
+          configuredSeries,
+          currentLabId,
+          existingInModal
+        );
+        if (cancelled) return;
+        setVialBarcodes((prev) => {
+          const next = { ...prev };
+          let changed = false;
+          missingTubes.forEach((t, idx) => {
+            if (!next[t.tubeType] || next[t.tubeType].trim() === "") {
+              const generated = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
+              if (generated) {
+                next[t.tubeType] = generated;
+                changed = true;
+              }
+            }
+          });
+          return changed ? next : prev;
+        });
+      } catch {
+        // Non-blocking fallback still happens cleanly inside handleConfirmBooking
+      } finally {
+        autoBarcodeLockRef.current = false;
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [specimenTubes, vialBarcodes, isEditLoading, reportSettings?.barcodeSeries, labInfo]);
 
   const isEffectiveB2B = isB2B || !!selectedB2bCenter;
+
+  const tpaDropdownOptions = useMemo(
+    () => buildTpaDropdownOptions(availablePatientRateLists),
+    [availablePatientRateLists]
+  );
+
+  const tpaMatchedRateList = useMemo(
+    () => findMatchingRateListForTpa(tpa, availablePatientRateLists),
+    [tpa, availablePatientRateLists]
+  );
+
+  const handleTpaSelectChange = useCallback((selectedVal: string) => {
+    if (selectedVal === "__NONE__") {
+      setTpaManualMode(false);
+      setTpa("");
+      setSelectedPatientRateListId(defaultPatientRateListId || "BASE_MRP");
+      return;
+    }
+    if (selectedVal === TPA_MANUAL_VALUE) {
+      setTpaManualMode(true);
+      setTpa("");
+      return;
+    }
+    setTpaManualMode(false);
+    setTpa(selectedVal);
+    if (!selectedVal.trim()) {
+      return;
+    }
+    const matched = findMatchingRateListForTpa(selectedVal, availablePatientRateLists);
+    if (matched) {
+      setSelectedPatientRateListId(String(matched.id));
+    }
+  }, [availablePatientRateLists, defaultPatientRateListId]);
 
   const activePatientRateList = useMemo<PatientRateListOption | null>(() => {
     if (isEffectiveB2B || availablePatientRateLists.length === 0) return null;
@@ -3125,11 +3235,60 @@ function RegisterPatientPage() {
       const calculatedAge = parseInt(ageYears) || (parseInt(ageMonths) > 0 ? 1 : 0) || 0;
 
       const activeVialBarcodes = { ...vialBarcodes };
+      // Automatically generate unique sequential barcodes for any sample tube not yet labeled
+      const missingTubesAtConfirm = specimenTubes.filter(
+        (t) => !activeVialBarcodes[t.tubeType] || activeVialBarcodes[t.tubeType].trim() === ""
+      );
+      if (missingTubesAtConfirm.length > 0) {
+        const configuredSeries =
+          reportSettings?.barcodeSeries ||
+          labInfo?.report_settings?.barcodeSeries ||
+          labInfo?.report_settings?.barcode_series ||
+          labInfo?.reportSettings?.barcodeSeries ||
+          labInfo?.reportSettings?.barcode_series;
+        const currentLabId = labInfo?.id || "default";
+        const existingInModal = Object.values(activeVialBarcodes).map((v) => String(v).trim()).filter(Boolean);
+        const { barcodes } = await requestAtomicSequentialBarcodes(
+          missingTubesAtConfirm.length,
+          configuredSeries,
+          currentLabId,
+          existingInModal
+        );
+        missingTubesAtConfirm.forEach((t, idx) => {
+          activeVialBarcodes[t.tubeType] = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
+        });
+        setVialBarcodes(activeVialBarcodes);
+      }
       const barcodeValues = Object.values(activeVialBarcodes).map(b => String(b).trim()).filter(Boolean);
       const primaryBarcode = barcodeValues[0] || sampleBarcode.trim() || newPatient?.vial_barcode || null;
       const joinedBarcodes = barcodeValues.length > 0 ? barcodeValues.join(",") : primaryBarcode;
 
       const effectiveCollectionDateTime = collectionDateTime || (isEditMode ? (newPatient?.meta?.collection_date_time || newPatient?.meta?.collectionDateTime || newPatient?.collection_date_time || newPatient?.collectionDateTime || newPatient?.created_at) : null) || new Date().toISOString();
+
+      const billedTestCodesSnapshot: Record<string, string> = {};
+      selectedTestObjects.forEach((t: any) => {
+        const resolved = resolveRateListTestCode(t, activePatientRateList);
+        const effCode = resolved.code || t.code || t.testCode || t.test_code || "";
+        if (effCode) {
+          billedTestCodesSnapshot[String(t.id)] = effCode;
+        }
+      });
+
+      const pkgTestIdsSnapshot = selectedPackage
+        ? resolvePackageTestIds(selectedPackage, availableTests).map(String)
+        : [];
+      const pkgResolvedCode = selectedPackage
+        ? (resolveRateListTestCode(selectedPackage, activePatientRateList).code || selectedPackage.code || "")
+        : "";
+      const pkgDetailsPayload: PackageBillMeta | null = selectedPackage
+        ? {
+            id: selectedPackage.id,
+            name: sanitizePackageDisplayTitle(selectedPackage.name),
+            code: pkgResolvedCode || null,
+            price: inHouseSubtotal,
+            test_ids: pkgTestIdsSnapshot,
+          }
+        : null;
 
       let report: any = null;
       let createdBill: any = null;
@@ -3171,6 +3330,12 @@ function RegisterPatientPage() {
                   ...(existingReport.meta || {}),
                   collection_date_time: effectiveCollectionDateTime,
                   collectionDateTime: effectiveCollectionDateTime,
+                  billed_test_codes: billedTestCodesSnapshot,
+                  billedTestCodes: billedTestCodesSnapshot,
+                  package_details: pkgDetailsPayload,
+                  packageDetails: pkgDetailsPayload,
+                  patient_rate_list_id: activePatientRateList ? Number(activePatientRateList.id) : null,
+                  patient_rate_list_name: activePatientRateList?.name ?? null,
                 },
               }),
             });
@@ -3235,6 +3400,7 @@ function RegisterPatientPage() {
           vial_barcode: joinedBarcodes,
           vialBarcode: joinedBarcodes,
           vial_barcodes: activeVialBarcodes,
+          tpa: tpa.trim() || null,
           meta: {
             ...(newPatient.meta || {}),
             collection_date_time: effectiveCollectionDateTime,
@@ -3245,6 +3411,12 @@ function RegisterPatientPage() {
             ageDays: ageDays ? parseInt(ageDays) || 0 : 0,
             vial_barcode: joinedBarcodes,
             vial_barcodes: activeVialBarcodes,
+            billed_test_codes: billedTestCodesSnapshot,
+            billedTestCodes: billedTestCodesSnapshot,
+            package_details: pkgDetailsPayload,
+            packageDetails: pkgDetailsPayload,
+            patient_rate_list_id: activePatientRateList ? Number(activePatientRateList.id) : null,
+            patient_rate_list_name: activePatientRateList?.name ?? null,
             ...outsourceMeta,
           },
         };
@@ -3360,6 +3532,10 @@ function RegisterPatientPage() {
             rateListId: activePatientRateList?.id ?? null,
             rate_list_name: activePatientRateList?.name ?? null,
             rateListName: activePatientRateList?.name ?? null,
+            billed_test_codes: billedTestCodesSnapshot,
+            billedTestCodes: billedTestCodesSnapshot,
+            package_details: pkgDetailsPayload,
+            packageDetails: pkgDetailsPayload,
             custom_test_prices: canEditTestPrice && Object.keys(customTestPrices).length > 0 ? customTestPrices : undefined,
           },
           outsource: {
@@ -3428,7 +3604,7 @@ function RegisterPatientPage() {
         }
       }
 
-      const inHouseInvoiceTests = selectedTestObjects.length > 0
+      const rawInHouseInvoiceTests = selectedTestObjects.length > 0
         ? selectedTestObjects.map(t => ({
           id: t.id,
           name: t.name,
@@ -3442,7 +3618,7 @@ function RegisterPatientPage() {
           name: t.name,
           category: t.category || "General",
           price: Number(t.price) || 0,
-          code: t.code || t.testCode || t.test_code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
+          code: resolveRateListTestCode(t, activePatientRateList).code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
           sampleType: t.sampleType || t.sample_type || undefined,
         }));
 
@@ -3454,11 +3630,20 @@ function RegisterPatientPage() {
         code: t.code || "OUTSOURCE",
       }));
 
-      const invoiceTests = [...inHouseInvoiceTests, ...outsourceInvoiceTests];
+      const invoiceTests = buildPackageAwareBillItems({
+        items: [...rawInHouseInvoiceTests, ...outsourceInvoiceTests],
+        packageName: selectedPackage?.name || null,
+        packageDetails: pkgDetailsPayload,
+        showPackageTests: Boolean(billSettings?.showPackageTests),
+        grossTotal: subtotal,
+        primaryBarcode: joinedBarcodes || "",
+      });
 
       setBookingSuccess(true);
       scrollToTop(false);
-      const initialMode = computedStatus === "PAID" ? (selectedPaymentMode === "UPI" ? "UPI" : "CASH") : (computedPaid > 0 ? "ADVANCE" : "UNPAID");
+      const initialMode = !canGenerateOrderBill
+        ? "UNPAID"
+        : (computedStatus === "PAID" ? (selectedPaymentMode === "UPI" ? "UPI" : "CASH") : (computedPaid > 0 ? "ADVANCE" : "UNPAID"));
       setSelectedPaymentMode(initialMode as any);
       setPaymentUpdateMessage(null);
       setSuccessDetails({
@@ -3480,8 +3665,9 @@ function RegisterPatientPage() {
         refDoctor: refDoctorSelect || newPatient.refDoctor,
         collectedAt: effectiveCollectedAt || newPatient.collectedAt,
         packageName: selectedPackage?.name || null,
+        packageDetails: pkgDetailsPayload,
         tests: invoiceTests,
-        vialBarcodes: { ...vialBarcodes },
+        vialBarcodes: activeVialBarcodes,
       });
       setIsModalOpen(false);
     } catch (err: any) {
@@ -3535,6 +3721,7 @@ function RegisterPatientPage() {
     setUhid("");
     setInsuranceNo("");
     setTpa("");
+    setTpaManualMode(false);
     setPassportNumber("");
     setCorporateName("");
     setCorporatePlan("");
@@ -4731,17 +4918,63 @@ function RegisterPatientPage() {
                       {isFieldEnabled("tpa") && (
                         <div className="space-y-1.5">
                           <label className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider">
-                            TPA / Insurance Desk {isFieldRequired("tpa") && <span className="text-rose-500 font-extrabold">*</span>}
+                            TPA / Insurance {isFieldRequired("tpa") && <span className="text-rose-500 font-extrabold">*</span>}
                           </label>
-                          <input
-                            type="text"
-                            className="w-full px-4 h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl text-sm placeholder:text-muted-foreground/50 focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white outline-none text-foreground font-medium transition-all shadow-2xs"
-                            placeholder="Enter TPA Name"
-                            value={tpa}
-                            onChange={(e) => setTpa(e.target.value)}
-                            disabled={registering || (!!newPatient && !isEditMode)}
-                            required={isFieldRequired("tpa")}
-                          />
+                          {!tpaManualMode ? (
+                            <Select
+                              value={tpa || ""}
+                              onValueChange={handleTpaSelectChange}
+                              disabled={registering || (!!newPatient && !isEditMode)}
+                            >
+                              <SelectTrigger className="h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl font-medium text-foreground focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white shadow-2xs">
+                                <SelectValue placeholder="Select TPA / Insurance" />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-72">
+                                <SelectItem value="__NONE__">
+                                  <span className="text-muted-foreground italic">None (Walk-in / Self)</span>
+                                </SelectItem>
+                                {tpaDropdownOptions.map((opt) => (
+                                  <SelectItem key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </SelectItem>
+                                ))}
+                                <SelectItem value={TPA_MANUAL_VALUE}>
+                                  <span className="text-primary font-semibold">+ Other (Enter Manually)</span>
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                className="flex-1 min-w-0 px-4 h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl text-sm placeholder:text-muted-foreground/50 focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white outline-none text-foreground font-medium transition-all shadow-2xs"
+                                placeholder="Enter custom TPA / Insurance name"
+                                value={tpa}
+                                onChange={(e) => setTpa(e.target.value)}
+                                disabled={registering || (!!newPatient && !isEditMode)}
+                                required={isFieldRequired("tpa")}
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTpaManualMode(false);
+                                  setTpa("");
+                                }}
+                                disabled={registering || (!!newPatient && !isEditMode)}
+                                className="px-3.5 h-11 rounded-xl border border-zinc-400 dark:border-zinc-600 bg-background hover:bg-muted/60 text-xs font-semibold text-foreground shrink-0 transition-all shadow-2xs cursor-pointer"
+                              >
+                                List
+                              </button>
+                            </div>
+                          )}
+                          {tpa.trim() !== "" && !isEffectiveB2B && (
+                            <p className={`text-[10.5px] font-medium ${tpaMatchedRateList ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}>
+                              {tpaMatchedRateList
+                                ? `Auto-linked Rate List: ${tpaMatchedRateList.name} (Prices & codes synced)`
+                                : "No linked rate list found — using selected / Base MRP rates"}
+                            </p>
+                          )}
                         </div>
                       )}
 
@@ -5267,7 +5500,7 @@ function RegisterPatientPage() {
                 <div className="bg-muted/60 px-5 py-4 border-b border-border/80 flex items-center justify-between">
                   <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
                     <Receipt className="h-4 w-4 text-primary" />
-                    <span>Real-time Invoice Summary</span>
+                    <span>{canGenerateOrderBill ? "Real-time Invoice Summary" : "Sample Dispatch Summary"}</span>
                   </h3>
                   {(selectedTestObjects.length + selectedOutsourceTests.length) > 0 && (
                     <span className="text-[11px] font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20">
@@ -5476,6 +5709,8 @@ function RegisterPatientPage() {
 
                 {/* Totals & Quick Pay */}
                 <div className="p-5 bg-muted/40 border-t border-border/80 space-y-3.5">
+                  {canGenerateOrderBill ? (
+                  <>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between text-muted-foreground font-medium">
                       <span>Gross Subtotal</span>
@@ -5666,6 +5901,18 @@ function RegisterPatientPage() {
                       </span>
                     </div>
                   </div>
+                  </>
+                  ) : (
+                    <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 text-xs space-y-1">
+                      <p className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                        <Barcode className="h-3.5 w-3.5" />
+                        <span>Auto-Barcoding Active · Order Bill Disabled</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Unique barcodes are automatically assigned to {specimenTubes.length || "all"} specimen tube(s) for dispatch to Central Lab. Order billing is handled centrally.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Settlement is handled on the next step after invoice generation */}
 
@@ -5678,11 +5925,19 @@ function RegisterPatientPage() {
                     {booking ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{isEditMode ? "Updating Booking & Invoice…" : "Generating Invoice & Barcode…"}</span>
+                        <span>
+                          {!canGenerateOrderBill
+                            ? "Assigning Barcodes & Dispatching…"
+                            : (isEditMode ? "Updating Booking & Invoice…" : "Generating Invoice & Barcode…")}
+                        </span>
                       </>
                     ) : (
                       <>
-                        <span>{isEditMode ? "Update Booking & Generate Invoice" : "Generate Invoice & Barcode"}</span>
+                        <span>
+                          {!canGenerateOrderBill
+                            ? (isEditMode ? "Update Sample Dispatch & Barcodes" : "Confirm Sample Dispatch & Barcodes")
+                            : (isEditMode ? "Update Booking & Generate Invoice" : "Generate Invoice & Barcode")}
+                        </span>
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
@@ -5706,26 +5961,35 @@ function RegisterPatientPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                    Registration & Billing Finalized
+                    {canGenerateOrderBill ? "Registration & Billing Finalized" : "Sample Dispatch & Barcodes Assigned"}
                   </span>
                   <span className="text-xs font-mono font-bold text-muted-foreground">
                     {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                 </div>
                 <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-                  Patient Intake & Diagnostic Order Confirmed
+                  {canGenerateOrderBill ? "Patient Intake & Diagnostic Order Confirmed" : "Patient Registered & Barcodes Auto-Assigned"}
                 </h2>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                  Patient record and billing receipt successfully created in LIS. Ready for sample processing.
+                  {canGenerateOrderBill
+                    ? "Patient record and billing receipt successfully created in LIS. Ready for sample processing."
+                    : "Unique specimen tube barcodes have been automatically generated and linked for laboratory dispatch."}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row md:flex-col items-center md:items-end gap-2 shrink-0">
-              <div className="px-4 py-2.5 rounded-xl bg-card border border-border/80 text-right shadow-2xs">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Invoice / Bill ID</p>
-                <p className="font-mono text-base font-bold text-primary">{successDetails?.billCustomId}</p>
-              </div>
+              {canGenerateOrderBill ? (
+                <div className="px-4 py-2.5 rounded-xl bg-card border border-border/80 text-right shadow-2xs">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Invoice / Bill ID</p>
+                  <p className="font-mono text-base font-bold text-primary">{successDetails?.billCustomId}</p>
+                </div>
+              ) : (
+                <div className="px-4 py-2.5 rounded-xl bg-card border border-border/80 text-right shadow-2xs">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Patient Sample ID</p>
+                  <p className="font-mono text-base font-bold text-primary">{successDetails?.patientCustomId}</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -5820,7 +6084,8 @@ function RegisterPatientPage() {
                 </div>
               </div>
 
-              {/* Financial Tally */}
+              {/* Financial Tally (Hidden for Collection Centres without Order Bill permission) */}
+              {canGenerateOrderBill ? (
               <div className="pt-3 border-t border-border/80 space-y-1.5 text-xs bg-muted/20 p-3 rounded-xl">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Gross Total</span>
@@ -5865,6 +6130,17 @@ function RegisterPatientPage() {
                   </span>
                 </div>
               </div>
+              ) : (
+                <div className="pt-3 border-t border-border/80 space-y-1.5 text-xs bg-emerald-500/5 border border-emerald-500/20 p-3 rounded-xl">
+                  <p className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                    <TestTube2 className="h-3.5 w-3.5" />
+                    <span>Sample Dispatch Mode</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {specimenTubes.length || 1} specimen tube(s) auto-barcoded and queued for laboratory receipt.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Column 3: High-Priority Next Actions (4 cols) */}
@@ -5878,7 +6154,8 @@ function RegisterPatientPage() {
                 </div>
 
                 <div className="pt-4 space-y-3">
-                  {/* Action 1: Print Invoice */}
+                  {/* Action 1: Print Invoice (when permitted) OR Print Auto-Generated Tube Barcodes */}
+                  {canGenerateOrderBill ? (
                   <button
                     type="button"
                     onClick={() => setIsPrintModalOpen(true)}
@@ -5895,6 +6172,46 @@ function RegisterPatientPage() {
                     </div>
                     <ArrowRight className="h-4 w-4 text-primary group-hover:translate-x-0.5 transition-transform" />
                   </button>
+                  ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const labels = specimenTubes.map((tube) => ({
+                        code: (successDetails?.vialBarcodes && successDetails.vialBarcodes[tube.tubeType]) || vialBarcodes[tube.tubeType] || "",
+                        tubeType: tube.tubeType,
+                        specimenType: tube.specimenType,
+                        title: tube.tubeTitle,
+                        patientName: successDetails?.patientName || "",
+                        patientAge: successDetails?.patientAge,
+                        patientGender: successDetails?.patientGender,
+                        patientId: successDetails?.patientCustomId || "",
+                        refDoctor: successDetails?.refDoctor || "Self",
+                        collectionCenter: successDetails?.collectedAt || "",
+                        labName: labInfo?.brand_name || labInfo?.name || "Laboratory",
+                      })).filter((l) => Boolean(l.code));
+                      if (labels.length > 0) {
+                        const preset = getSavedThermalLabelPreset();
+                        printBarcodeLabels({
+                          labels,
+                          mode: preset === "a4" ? "a4" : "thermal",
+                          thermalPreset: preset,
+                        });
+                      }
+                    }}
+                    className="w-full p-3.5 rounded-xl border-2 border-emerald-500/40 bg-card hover:bg-emerald-500/5 hover:border-emerald-500 text-foreground transition-all flex items-center justify-between group shadow-xs cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <Barcode className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-foreground">Print Tube Barcode Stickers</p>
+                        <p className="text-[10px] text-muted-foreground">{specimenTubes.length || 1} Auto-Assigned Sample Labels</p>
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                  )}
 
                   {/* Action 2: Enter Diagnostic Results (Admin/Tech) OR Register Next Sample (Receptionist / Collection Center / B2B) */}
                   {(currentUserRole === "COLLECTION_CENTER" || currentUserRole === "B2B" || currentUserRole === "RECEPTIONIST") ? (
@@ -6909,6 +7226,13 @@ function RegisterPatientPage() {
                     billedBy: "Billing / Reception Desk",
                     reportId: successDetails?.reportId,
                     packageName: successDetails?.packageName || selectedPackage?.name || null,
+                    packageDetails: successDetails?.packageDetails || (selectedPackage ? {
+                      id: selectedPackage.id,
+                      name: sanitizePackageDisplayTitle(selectedPackage.name),
+                      code: resolveRateListTestCode(selectedPackage, activePatientRateList).code || selectedPackage.code || null,
+                      price: inHouseSubtotal,
+                      test_ids: resolvePackageTestIds(selectedPackage, availableTests).map(String),
+                    } : null),
                     patient: {
                       customId: successDetails?.patientCustomId || newPatient?.customId || "",
                       name: successDetails?.patientName || newPatient?.name || "",
@@ -6923,31 +7247,39 @@ function RegisterPatientPage() {
                       hfrId: hfrId || (newPatient as any)?.hfrId || "",
                       uhid: uhid || (newPatient as any)?.uhid || "",
                       corporateName: corporateName || (newPatient as any)?.corporateName || govPanel || "",
+                      tpa: tpa || (newPatient as any)?.tpa || (newPatient as any)?.meta?.tpa || activePatientRateList?.name || "",
                       vialBarcode: Object.values(vialBarcodes).find(Boolean) || (newPatient as any)?.vialBarcode || (newPatient as any)?.vial_barcode || "",
                       abhaNumber: abhaNumber || (newPatient as any)?.abhaNumber || "",
                       abhaAddress: abhaAddress || (newPatient as any)?.abhaAddress || "",
                     },
                     lab: {
-                      name: labInfo?.name || labInfo?.centre_name || labInfo?.centreName || "OnePath Pathology Laboratory",
+                      name: labInfo?.white_label?.enabled ? (labInfo.white_label.brand_name || labInfo?.name) : (labInfo?.name || labInfo?.centre_name || labInfo?.centreName || "OnePath Pathology Laboratory"),
                       email: labInfo?.email || "support@onepathlab.com",
                       address: labInfo?.address || "Medical Diagnostic Center",
                       phone: labInfo?.phone || "",
-                      logoUrl: billSettings.logoImage || labInfo?.logo_url || labInfo?.logoUrl || "/onepath-logo.png",
+                      logoUrl: billSettings.logoImage || (labInfo?.white_label?.enabled ? labInfo.white_label.brand_logo_url : null) || labInfo?.logo_url || labInfo?.logoUrl || "/onepath-logo.png",
                       pincode: labInfo?.pincode || "",
                       city: labInfo?.city || "",
                       district: labInfo?.district || labInfo?.city || "",
                       state: labInfo?.state || "",
                       gstin: billSettings.gst?.number || labInfo?.gstin || "",
                       bill_settings: billSettings,
+                      white_label: labInfo?.white_label,
+                      brand_name: labInfo?.brand_name,
+                      brand_logo_url: labInfo?.brand_logo_url,
+                      white_label_active: labInfo?.white_label_active,
                     },
                     tests: (successDetails?.tests && successDetails.tests.length > 0 ? successDetails.tests : selectedTestObjects).map((t: any) => ({
                       id: t.id,
                       name: t.name,
-                      code: t.code || t.testCode || t.test_code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`,
+                      code: (successDetails?.tests && successDetails.tests.length > 0)
+                        ? (t.code || t.testCode || t.test_code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`)
+                        : (resolveRateListTestCode(t, activePatientRateList).code || `T-${(t.name || "").substring(0, 3).toUpperCase()}`),
                       price: successDetails?.tests && successDetails.tests.length > 0 ? Number(t.price || 0) : getEffectiveSelectedTestPrice(t),
                       category: t.category,
                       sampleType: t.sampleType || t.sample_type || undefined,
                       barcode: Object.values(vialBarcodes).find(Boolean) || (newPatient as any)?.vialBarcode || (newPatient as any)?.vial_barcode || "",
+                      isPackage: Boolean(t.isPackage),
                     })),
                   }}
                 />

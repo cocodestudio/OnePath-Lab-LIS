@@ -38,6 +38,7 @@ export const WRITE_PERMISSION_KEYS: readonly string[] = [
   "can_edit_demographics",
   "can_scan_barcodes",
   "can_manage_billing",
+  "can_generate_order_bill",
   "can_edit_test_price",
   "can_enter_results",
   "can_approve_reports",
@@ -214,6 +215,7 @@ export const DEFAULT_RECEPTIONIST_MODULES: string[] = [
   "can_register_patients",
   "can_edit_demographics",
   "can_manage_billing",
+  "can_generate_order_bill",
   "can_scan_barcodes",
   "can_print_reports",
   "can_edit_test_price",
@@ -358,6 +360,7 @@ export const DEFAULT_B2B_MODULES: string[] = [
   "can_register_patients",
   "can_edit_demographics",
   "can_manage_billing",
+  "can_generate_order_bill",
   "can_edit_test_price",
   "can_print_reports",
 ];

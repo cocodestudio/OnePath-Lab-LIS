@@ -62,6 +62,11 @@ const STAFF_CLINICAL_ACTIONS: StaffActionOption[] = [
     description: "Manage billing entries, discounts & due settlements",
   },
   {
+    key: "can_generate_order_bill",
+    label: "Generate / Print Order Bill",
+    description: "Create & print patient Order Bills during sample intake (off by default for Collection Centres)",
+  },
+  {
     key: "can_edit_test_price",
     label: "Edit Test Prices (Manual Override)",
     description: "Allow manually editing individual test prices in Real-time Summary during intake",

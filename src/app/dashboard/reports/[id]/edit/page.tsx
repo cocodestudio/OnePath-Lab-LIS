@@ -29,6 +29,11 @@ import { getReportPackage } from "@/lib/packages";
 import { compareClinicalTests, compareClinicalParameters, getClinicalTestPriority } from "@/lib/clinical-order";
 import { isGenuineCustomEditorTest, isStandardAnalyteTest, getDefaultUnitForTest, getDefaultRangeForTest, getCustomEditorInitialTemplate } from "@/lib/clinical-test-helper";
 import { resolveTestReferenceRange, extractPatientAgeContext } from "@/lib/reference-range";
+import {
+  buildSavedSnapshotFromResults,
+  buildReportResultsPayload,
+  type ReportResultSnapshot,
+} from "@/lib/report-save-payload";
 
 // Clinical Categorized Predefined Units
 const CATEGORIZED_UNITS: Record<string, string[]> = {
@@ -120,6 +125,8 @@ function ResultEntryContent() {
   const [savingAction, setSavingAction] = useState<"APPROVE" | "FINAL" | "IN_PROGRESS" | "APPROVE_NEXT" | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const valuesRef = React.useRef<Record<string, string>>({});
+  const savedResultsSnapshotRef = React.useRef<Record<string, ReportResultSnapshot>>({});
+  const saveInFlightRef = React.useRef(false);
   useEffect(() => {
     valuesRef.current = values;
   }, [values]);
@@ -647,6 +654,8 @@ function ResultEntryContent() {
       reportRef.current = null;
       setValues({});
       valuesRef.current = {};
+      savedResultsSnapshotRef.current = {};
+      saveInFlightRef.current = false;
       setManualOverrides(new Set());
       setAbnormalOverrides({});
       setParamRemarks({});
@@ -701,6 +710,13 @@ function ResultEntryContent() {
       const initialShowRemarks: Record<string, boolean> = {};
 
       const resultsList = Array.isArray(data?.results) ? data.results : [];
+      savedResultsSnapshotRef.current = buildSavedSnapshotFromResults(resultsList, (item, cleanedVal) => {
+        const isCustom = isGenuineCustomEditorTest(item.test);
+        if (!isCustom && (cleanedVal.startsWith("<") || cleanedVal.includes("<div") || cleanedVal.includes("<table") || cleanedVal.includes("clinical-interpretation"))) {
+          return "";
+        }
+        return cleanedVal;
+      });
       resultsList.forEach((r: any) => {
         const fieldType = r.test?.fieldType || r.test?.field_type;
         let rawVal = (r.resultValue ?? r.result_value ?? "").trim();
@@ -1382,35 +1398,36 @@ function ResultEntryContent() {
 
   const [printingAndApproving, setPrintingAndApproving] = useState(false);
 
+  const buildLeanResultsPayload = () =>
+    buildReportResultsPayload({
+      values,
+      abnormalOverrides,
+      paramRemarks,
+      results: report?.results ?? [],
+      isValueAbnormal,
+      savedSnapshot: savedResultsSnapshotRef.current,
+    });
+
   // Auto-save & approve report in background, then open Print Report modal
   const handlePrintReport = async () => {
+    if (saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setPrintingAndApproving(true);
     try {
-      const payload = Object.entries(values).map(([id, resultValue]) => {
-        const isOverridden = !!abnormalOverrides[id];
-        const rItem = report?.results.find((r) => r.id === id);
-        const calculatedAbnormal = rItem ? isValueAbnormal(rItem.test, resultValue).abnormal : false;
-
-        return {
-          id,
-          result_value: resultValue.trim(),
-          resultValue: resultValue.trim(),
-          is_abnormal: isOverridden || calculatedAbnormal,
-          isAbnormal: isOverridden || calculatedAbnormal,
-          remarks: paramRemarks[id] ? paramRemarks[id].trim() : null,
-        };
-      });
+      const { payload, currentSnapshot } = buildLeanResultsPayload();
 
       await fetchFromLaravel(`/reports/${reportId}`, {
         method: "PUT",
+        timeoutMs: 45000,
         body: JSON.stringify({
           status: "APPROVED",
           results: payload,
-          printedInterpretations,
+          printed_interpretations: printedInterpretations,
           test_notes: testNotes,
-          testNotes: testNotes,
         }),
       });
+
+      savedResultsSnapshotRef.current = currentSnapshot;
 
       // Update in-memory state so modal and report print reflect APPROVED
       setReport((prev) => (prev ? { ...prev, status: "APPROVED" } : prev));
@@ -1421,12 +1438,15 @@ function ResultEntryContent() {
       console.error("Auto-approve on print failed:", err);
       toast.error("Auto-Approve Notice", "Opening print modal, but saving approval failed: " + (err.message || "Network error"));
     } finally {
+      saveInFlightRef.current = false;
       setPrintingAndApproving(false);
       setIsPrintModalOpen(true);
     }
   };
 
   const handleSaveResults = async (targetStatus?: "IN_PROGRESS" | "FINAL" | "APPROVED", andNext: boolean = false) => {
+    if (saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setSaving(true);
     if (andNext && targetStatus === "APPROVED") {
       setSavingAction("APPROVE_NEXT");
@@ -1442,20 +1462,7 @@ function ResultEntryContent() {
     setError(null);
     setSuccess(null);
 
-    const payload = Object.entries(values).map(([id, resultValue]) => {
-      const isOverridden = !!abnormalOverrides[id];
-      const rItem = report?.results.find(r => r.id === id);
-      const calculatedAbnormal = rItem ? isValueAbnormal(rItem.test, resultValue).abnormal : false;
-
-      return {
-        id,
-        result_value: resultValue.trim(),
-        resultValue: resultValue.trim(),
-        is_abnormal: isOverridden || calculatedAbnormal,
-        isAbnormal: isOverridden || calculatedAbnormal,
-        remarks: paramRemarks[id] ? paramRemarks[id].trim() : null,
-      };
-    });
+    const { payload, currentSnapshot } = buildLeanResultsPayload();
 
     const resolvedStatus = targetStatus 
       ? targetStatus 
@@ -1464,14 +1471,16 @@ function ResultEntryContent() {
     try {
       const updateRes = await fetchFromLaravel(`/reports/${reportId}`, {
         method: "PUT",
+        timeoutMs: 45000,
         body: JSON.stringify({
           status: resolvedStatus,
           results: payload,
-          printedInterpretations,
+          printed_interpretations: printedInterpretations,
           test_notes: testNotes,
-          testNotes: testNotes
         }),
       });
+
+      savedResultsSnapshotRef.current = currentSnapshot;
 
       // If user opted to also update the master template for future reports, sync it to Test Master
       const customEditorSyncPromises = Object.entries(syncMasterOnSave)
@@ -1541,6 +1550,7 @@ function ResultEntryContent() {
         setTimeout(() => { router.push(`/dashboard/reports`); router.refresh(); }, 800);
       }
     } catch (err: any) {
+      saveInFlightRef.current = false;
       setError(err.message || "Failed to update results.");
       setSaving(false);
       setSavingAction(null);

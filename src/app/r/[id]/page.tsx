@@ -12,6 +12,7 @@ import { getCleanLetterheadUrl } from "@/lib/api-client";
 import { useReactToPrint } from "react-to-print";
 import { downloadNativePdf } from "@/lib/pdf-report-downloader";
 import { cleanPatientNameForReport } from "@/lib/patient-title-helper";
+import { resolveWhiteLabelBranding } from "@/lib/white-label";
 import { InAppBrowserBanner } from "@/components/inapp-browser-banner";
 
 export default function PublicReportVerificationPage() {
@@ -241,11 +242,11 @@ export default function PublicReportVerificationPage() {
       printedInterpretations: report.printed_interpretations || report.printedInterpretations,
       testNotes: report.test_notes || report.testNotes,
       lab: {
-        name: lab.name || "OnePath Diagnostic Laboratory",
+        name: resolveWhiteLabelBranding(lab).isWhiteLabelled ? resolveWhiteLabelBranding(lab).brandName : (lab.name || "OnePath Diagnostic Laboratory"),
         email: lab.email || "info@onepathlab.com",
         address: lab.address || "Main Laboratory Diagnostic Center",
         phone: lab.phone || "+91 98765 43210",
-        logoUrl: lab.logo_url || lab.logoUrl || "/onepath-logo.png",
+        logoUrl: (resolveWhiteLabelBranding(lab).isWhiteLabelled ? resolveWhiteLabelBranding(lab).brandLogoUrl : null) || lab.logo_url || lab.logoUrl || "/onepath-logo.png",
         printBgImage: bg,
         printHeaderHeight: lab.print_header_height ?? lab.printHeaderHeight ?? 185,
         printFooterHeight: lab.print_footer_height ?? lab.printFooterHeight ?? 95,
@@ -455,7 +456,7 @@ export default function PublicReportVerificationPage() {
                 )}
               </div>
               <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                {lab.name || "OnePath Diagnostic Lab"} · <span className="font-mono font-semibold text-slate-700">Ref: {report.custom_id || report.customId}</span>
+                {(resolveWhiteLabelBranding(lab).isWhiteLabelled ? resolveWhiteLabelBranding(lab).brandName : (lab.name || "OnePath Diagnostic Lab"))} · <span className="font-mono font-semibold text-slate-700">Ref: {report.custom_id || report.customId}</span>
               </p>
             </div>
           </div>
@@ -707,9 +708,15 @@ export default function PublicReportVerificationPage() {
 
       {/* ── Footer ── */}
       <footer className="bg-white border-t border-slate-200 py-3 text-center text-[11px] text-slate-500">
-        <p>
-          Verified by <strong className="text-slate-700 font-semibold">{lab.name || "OnePath Diagnostic Network"}</strong> · Powered by OnePath LIS
-        </p>
+        {resolveWhiteLabelBranding(lab).isWhiteLabelled ? (
+          <p>
+            Verified by <strong className="text-slate-700 font-semibold">{resolveWhiteLabelBranding(lab).brandName}</strong>
+          </p>
+        ) : (
+          <p>
+            Verified by <strong className="text-slate-700 font-semibold">{lab.name || "OnePath Diagnostic Network"}</strong> · Powered by OnePath LIS
+          </p>
+        )}
       </footer>
     </div>
   );

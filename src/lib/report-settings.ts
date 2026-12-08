@@ -124,7 +124,7 @@ export const DEFAULT_INTAKE_FIELDS: IntakeFieldConfig[] = [
 
   { key: "aadhaarNo", label: "Aadhaar / National ID", orderingName: "Aadhaar No.", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },
   { key: "insuranceNo", label: "Insurance Policy No.", orderingName: "Insurance No.", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },
-  { key: "tpa", label: "TPA / Insurance Desk", orderingName: "TPA", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },
+  { key: "tpa", label: "TPA / Insurance", orderingName: "TPA", category: "Identification & Documents", enabled: true, required: false, showOnReport: false },
   { key: "hfrId", label: "HFR / ABHA Health ID", orderingName: "HFR ID", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },
   { key: "uhid", label: "UHID (Hospital ID)", orderingName: "UHID", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },
   { key: "passportNumber", label: "Passport Number", orderingName: "Passport Number", category: "Identification & Documents", enabled: false, required: false, showOnReport: false },

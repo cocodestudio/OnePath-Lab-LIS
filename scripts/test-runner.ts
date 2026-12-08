@@ -25,7 +25,22 @@ import {
   getTrueTestBaseMrp,
   resolveRateListTestPrice,
   resolveRateListPackagePrice,
+  resolveRateListTestCode,
 } from "../src/lib/patient-rate-pricing";
+import {
+  buildTpaDropdownOptions,
+  findMatchingRateListForTpa,
+  isCustomManualTpaValue,
+} from "../src/lib/tpa-options";
+import {
+  buildPackageAwareBillItems,
+  sanitizePackageDisplayTitle,
+} from "../src/lib/package-bill-items";
+import { resolveWhiteLabelBranding } from "../src/lib/white-label";
+import {
+  buildSavedSnapshotFromResults,
+  buildReportResultsPayload,
+} from "../src/lib/report-save-payload";
 import {
   isParamFormulaCalculated,
   canParamBeCalculatedInReport,
@@ -50,7 +65,9 @@ import { isChunkLoadError } from "../src/lib/chunk-recovery";
 import {
   ADMIN_MODULE_DEFINITIONS,
   ALL_ADMIN_MODULE_KEYS,
+  DEFAULT_COLLECTION_CENTER_MODULES,
   DEFAULT_LAB_TECHNICIAN_MODULES,
+  DEFAULT_RECEPTIONIST_MODULES,
   DEFAULT_VIEW_ONLY_MODULES,
   RBAC_SCOPED_MARKER,
   READ_ONLY_MARKER,
@@ -9818,6 +9835,7 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   const backendTestCtrlSrc126 = fs.readFileSync(path.join(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/TestController.php"), "utf8");
   const adminModalSrc126 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/components/LabCatalogModal.tsx"), "utf8");
   const adminApprovedSrc126 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/dashboard/approved/page.tsx"), "utf8");
+  const adminApprovedSettingsSrc126 = fs.readFileSync(path.join(__dirname, "../../OnePath-Lab-Admin/app/dashboard/approved/[id]/page.tsx"), "utf8");
 
   assert(
     registerSrc126.includes("fetchPickerTestsFast") &&
@@ -9839,7 +9857,9 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     backendTestCtrlSrc126.includes("resolveAllowedCategoriesForLabId") &&
     adminModalSrc126.includes("/api/admin/catalog-presets") &&
     adminModalSrc126.includes("/api/admin/update-lab-catalog") &&
-    adminApprovedSrc126.includes("LabCatalogModal"),
+    adminApprovedSrc126.includes("View Setting") &&
+    adminApprovedSettingsSrc126.includes("/api/admin/update-lab-catalog") &&
+    adminApprovedSettingsSrc126.includes("/api/admin/update-lab-white-label"),
     "[SUPERADMIN CATALOG SCOPE E2E] Backend picker/category filtering and OnePath-Lab-Admin LabCatalogModal are completely wired"
   );
 
@@ -9884,6 +9904,141 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     adminEditorSrc127.includes("sanitizeEditorHtml") &&
     websiteBlogSrc127.includes("about:blank#blocked:"),
     "[SSRF & XSS HARDENING] PDF engine blocks outbound requests/JS without public caching, and invoice/blog/editor sinks sanitize HTML"
+  );
+
+  // MODULE 128: CLIENT REQUIREMENTS — TPA DROPDOWN, CUSTOM CODES ON BILLS, PACKAGE BILL COLLAPSE, CC ORDER BILL RBAC & WHITE LABELLING
+  console.log("\n--- MODULE 128: TPA DROPDOWN, RATE-LIST CODES, PACKAGE BILL COLLAPSE, CC BARCODE & WHITE LABELLING ---");
+
+  const sampleRateLists128: any[] = [
+    { id: 101, name: "CGHS", scope: "PATIENT", rates: { t1: 77 }, codes: { t1: "LB001" } },
+    { id: 102, name: "Star Health Corporate", scope: "PATIENT", rates: { t1: 120 }, codes: { t1: "SH01" } },
+  ];
+
+  const tpaOpts = buildTpaDropdownOptions(sampleRateLists128);
+  assert(
+    ["CGHS", "ECHS", "ESI", "Northern Railway", "RCF Insurance", "TPA"].every((p) =>
+      tpaOpts.some((o) => o.value === p)
+    ) && tpaOpts.some((o) => o.value === "Star Health Corporate"),
+    "[TPA DROPDOWN] Includes all 6 mandatory insurance categories plus custom Rate Lists without duplication"
+  );
+
+  const matchedCghs = findMatchingRateListForTpa("CGHS", sampleRateLists128);
+  const matchedMissing = findMatchingRateListForTpa("ECHS", sampleRateLists128);
+  assert(
+    matchedCghs?.id === 101 && matchedMissing === null,
+    "[TPA AUTO RATE LINK] Selecting CGHS auto-resolves matching Patient Rate List; unlinked TPA keeps safe null fallback"
+  );
+
+  assert(
+    !isCustomManualTpaValue("CGHS", tpaOpts) && isCustomManualTpaValue("Bajaj Allianz TPA", tpaOpts),
+    "[TPA MANUAL ENTRY] Recognizes custom free-text TPAs outside dropdown presets for manual edit mode"
+  );
+
+  const codeResolved = resolveRateListTestCode({ id: "t1", test_code: "DEF-UR" }, sampleRateLists128[0]);
+  assert(
+    codeResolved.code === "LB001" && codeResolved.isCodeOverridden === true,
+    "[CUSTOM TEST CODE] Invoice resolves Rate-List CGHS test code (LB001) ahead of default catalog code"
+  );
+
+  const pkgCollapsed = buildPackageAwareBillItems({
+    items: [
+      { id: "t1", name: "CBC", price: 450, code: "CBC1" },
+      { id: "t2", name: "LFT", price: 650, code: "LFT1" },
+      { id: "out-1", name: "AMH (Outsource - Dr Lal)", category: "Outsource", price: 900, code: "OUT" },
+    ],
+    packageName: "Master Health Checkup (14 Tests)",
+    packageDetails: { id: "pkg-1", name: "Master Health Checkup (14 Tests)", code: "PKG-MHC", price: 1499, test_ids: ["t1", "t2"] },
+    showPackageTests: false,
+    grossTotal: 2399,
+    primaryBarcode: "OPL000101",
+  });
+  assert(
+    pkgCollapsed.length === 2 &&
+    pkgCollapsed[0].isPackage === true &&
+    pkgCollapsed[0].name === "Master Health Checkup" &&
+    pkgCollapsed[0].price === 1499 &&
+    pkgCollapsed[1].id === "out-1" &&
+    sanitizePackageDisplayTitle("Wellness Plan - 10 Tests") === "Wellness Plan",
+    "[PACKAGE BILL FIX] Hides individual test count & test prices when showPackageTests=false while keeping standalone extras"
+  );
+
+  const wlActive = resolveWhiteLabelBranding({
+    name: "OnePath Lab",
+    white_label: { enabled: true, brand_name: "Oxford Hospital", brand_logo_url: "https://cdn.test/oxford.png", expires_at: "2099-12-31" },
+  });
+  const wlExpired = resolveWhiteLabelBranding({
+    name: "OnePath Lab",
+    white_label_enabled: true,
+    brand_name: "Oxford Hospital",
+    white_label_expires_at: "2020-01-01",
+  });
+  assert(
+    wlActive.isWhiteLabelled === true &&
+    wlActive.brandName === "Oxford Hospital" &&
+    wlActive.brandLogoUrl === "https://cdn.test/oxford.png" &&
+    wlExpired.isWhiteLabelled === false &&
+    wlExpired.brandName === "OnePath Lab",
+    "[WHITE LABELLING] Active subscription displays Oxford Hospital name & logo; expired reverts cleanly to OnePath Lab"
+  );
+
+  const ccTabSrc128 = fs.readFileSync(path.join(__dirname, "../src/components/collection-centers-tab.tsx"), "utf8");
+  const regSrc128 = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  assert(
+    !DEFAULT_COLLECTION_CENTER_MODULES.includes("can_generate_order_bill") &&
+    DEFAULT_RECEPTIONIST_MODULES.includes("can_generate_order_bill") &&
+    ccTabSrc128.includes("can_generate_order_bill") &&
+    regSrc128.includes("canGenerateOrderBill") &&
+    regSrc128.includes("missingTubesAtConfirm"),
+    "[CC ORDER BILL & AUTO BARCODE] Collection Centre disables Order Bill by default while auto-assigning per-tube barcodes"
+  );
+
+  // =========================================================================
+  // REPORT ENTER RESULTS LEAN PAYLOAD & SNAPSHOT DIFFING TESTS
+  // =========================================================================
+  const dbSnapshot = buildSavedSnapshotFromResults([
+    { id: "rt-1", result_value: "13.5", is_abnormal: false, remarks: null },
+    { id: "rt-2", resultValue: null, isAbnormal: false, remarks: "" },
+    { id: "rt-3", result_value: "<p>Old template</p>", is_abnormal: false, remarks: "Initial" },
+  ]);
+
+  const { payload: diffPayload, currentSnapshot: nextSnapshot } = buildReportResultsPayload({
+    values: {
+      "rt-1": "13.5", // unchanged
+      "rt-2": "165", // newly filled
+      "rt-3": "<p>Old template</p>", // unchanged value, remarks changed below
+    },
+    abnormalOverrides: { "rt-2": true },
+    paramRemarks: { "rt-3": "Updated remark" },
+    results: [{ id: "rt-1" }, { id: "rt-2" }, { id: "rt-3" }],
+    isValueAbnormal: () => ({ abnormal: false }),
+    savedSnapshot: dbSnapshot,
+  });
+
+  assert(
+    diffPayload.length === 2 &&
+    !diffPayload.some((item) => item.id === "rt-1") &&
+    diffPayload.some((item) => item.id === "rt-2" && item.result_value === "165" && item.is_abnormal === true && item.remarks === null) &&
+    diffPayload.some((item) => item.id === "rt-3" && item.remarks === "Updated remark") &&
+    diffPayload.every((item) => !("resultValue" in item) && !("isAbnormal" in item)),
+    "[REPORT SAVE PAYLOAD] Skips unchanged parameters and omits duplicate camelCase keys"
+  );
+
+  const { payload: secondSavePayload } = buildReportResultsPayload({
+    values: {
+      "rt-1": "13.5",
+      "rt-2": "165",
+      "rt-3": "<p>Old template</p>",
+    },
+    abnormalOverrides: { "rt-2": true },
+    paramRemarks: { "rt-3": "Updated remark" },
+    results: [{ id: "rt-1" }, { id: "rt-2" }, { id: "rt-3" }],
+    isValueAbnormal: () => ({ abnormal: false }),
+    savedSnapshot: nextSnapshot,
+  });
+
+  assert(
+    secondSavePayload.length === 0,
+    "[REPORT SAVE PAYLOAD] Repeat save without edits sends zero dirty parameters"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

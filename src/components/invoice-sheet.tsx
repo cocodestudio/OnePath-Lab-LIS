@@ -5,6 +5,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { BarcodeSVG } from "./barcode-svg";
 import { type BillLayoutSettings, defaultBillLayoutSettings, normalizeBillSettings } from "@/lib/bill-settings";
 import { cleanPatientNameForReport } from "@/lib/patient-title-helper";
+import { buildPackageAwareBillItems, sanitizePackageDisplayTitle, type PackageBillMeta } from "@/lib/package-bill-items";
+import { resolveWhiteLabelBranding } from "@/lib/white-label";
 
 export interface InvoiceData {
   id?: string;
@@ -22,6 +24,7 @@ export interface InvoiceData {
   collectionCenter?: string;
   reportId?: string;
   packageName?: string | null;
+  packageDetails?: PackageBillMeta | null;
   patient: {
     id?: string;
     customId: string;
@@ -42,6 +45,8 @@ export interface InvoiceData {
     abhaAddress?: string | null;
     uhid?: string | null;
     govPanel?: string | null;
+    tpa?: string | null;
+    meta?: any;
   };
   lab: {
     name: string;
@@ -55,6 +60,10 @@ export interface InvoiceData {
     state?: string;
     gstin?: string;
     bill_settings?: BillLayoutSettings;
+    white_label?: any;
+    brand_name?: string | null;
+    brand_logo_url?: string | null;
+    white_label_active?: boolean;
   };
   tests: Array<{
     id: string;
@@ -193,13 +202,15 @@ export const InvoiceSheet = React.forwardRef<
   const billSettings = propSettings || normalizeBillSettings(lab.bill_settings || lab.billSettings);
   const patient = (invoice.patient || {}) as any;
 
-  // Active logo determination: user uploaded bill logo takes priority, fallback to lab logo
-  const billLogo = billSettings.logoImage || lab.logoUrl || lab.logo_url || lab.logo || null;
+  const wlBranding = resolveWhiteLabelBranding(lab);
+
+  // Active logo determination: user uploaded bill logo takes priority, then white-label logo, then lab logo
+  const billLogo = billSettings.logoImage || (wlBranding.isWhiteLabelled ? wlBranding.brandLogoUrl : null) || lab.logoUrl || lab.logo_url || lab.logo || null;
   const showLogo = billSettings.showLogo !== false && Boolean(billLogo);
   const showLabAddress = billSettings.showLabAddress !== false;
   const logoWidth = billSettings.logoWidth || 64;
 
-  const labName = lab.name || lab.centre_name || lab.centreName || "OnePath Pathology Laboratory";
+  const labName = (wlBranding.isWhiteLabelled ? wlBranding.brandName : null) || lab.name || lab.centre_name || lab.centreName || "OnePath Pathology Laboratory";
   const labAddress = [lab.address, lab.city, lab.state, lab.pincode].filter(Boolean).join(", ") || lab.address || "Medical Diagnostic Center";
   const labPhone = lab.phone || "";
   const labEmail = lab.email || "";
@@ -232,30 +243,41 @@ export const InvoiceSheet = React.forwardRef<
     ? "PAID"
     : (effectivePaidAmount > 0 ? "PARTIAL" : (invoice.status || "UNPAID"));
   const isA5 = billSettings.size === "A5";
+  const rawAbha = patient.abhaAddress || patient.abhaNumber || patient.abha_address || patient.abha_number || patient.meta?.abha_address || patient.meta?.abha_number || "";
+  const rawVial = patient.vialBarcode || patient.vial_barcode || patient.meta?.vial_barcode || "";
 
   const groupedTests = React.useMemo(() => {
+    const rawList = buildPackageAwareBillItems({
+      items: (invoice.tests || []) as any[],
+      packageName: invoice.packageName,
+      packageDetails: invoice.packageDetails || (invoice as any).package_details || null,
+      showPackageTests: Boolean(billSettings.showPackageTests),
+      grossTotal: grossSubtotal,
+      primaryBarcode: rawVial,
+    });
+
     const map = new Map<string, { mainTest: any; subTests: any[] }>();
-    (invoice.tests || []).forEach(test => {
+    rawList.forEach(test => {
       let mainTest = test;
       let depth = 0;
       while (mainTest && mainTest.parent && depth < 10) {
         depth++;
         mainTest = mainTest.parent;
       }
-      
+
       const key = mainTest.id || mainTest.name;
       if (!map.has(key)) {
         map.set(key, { mainTest, subTests: [] });
       }
-      
-      // Only include sub-tests if this is an explicit health package booking, never for regular diagnostic tests/parameters like CBC
-      const isExplicitPackage = Boolean(invoice.packageName || (mainTest as any).isPackage || (mainTest as any).is_package);
+
+      // Only include sub-tests if explicitly showing package tests
+      const isExplicitPackage = Boolean(billSettings.showPackageTests && (invoice.packageName || (mainTest as any).isPackage || (mainTest as any).is_package));
       if (isExplicitPackage && test.id !== mainTest.id && test.name !== "Report Template") {
         map.get(key)!.subTests.push(test);
       }
     });
     return Array.from(map.values());
-  }, [invoice.tests, invoice.packageName]);
+  }, [invoice.tests, invoice.packageName, invoice.packageDetails, billSettings.showPackageTests, grossSubtotal, rawVial]);
 
   const billDateStr = (() => {
     try {
@@ -265,9 +287,6 @@ export const InvoiceSheet = React.forwardRef<
       return invoice.createdAt || "";
     }
   })();
-
-  const rawAbha = patient.abhaAddress || patient.abhaNumber || patient.abha_address || patient.abha_number || patient.meta?.abha_address || patient.meta?.abha_number || "";
-  const rawVial = patient.vialBarcode || patient.vial_barcode || patient.meta?.vial_barcode || "";
 
   const allBillFieldsMap: Record<string, { label: string; value: React.ReactNode }> = {
     "Bill ID": { label: "Bill / Inv No:", value: <span className="font-mono font-bold text-black">{invoiceCustomId}</span> },
@@ -299,6 +318,7 @@ export const InvoiceSheet = React.forwardRef<
     },
     "Aadhaar no.": { label: "Aadhaar No:", value: <span className="font-mono">{patient.aadhaarNo || "—"}</span> },
     "Insurance no.": { label: "Insurance No:", value: <span className="font-mono">{patient.insuranceNo || "—"}</span> },
+    "TPA / Insurance": { label: "TPA / Insurance:", value: <span className="font-semibold">{patient.tpa || patient.meta?.tpa || patient.meta?.patient_rate_list_name || "—"}</span> },
     "Address": { label: "Address:", value: <span className="truncate">{patientAddress}</span> },
     "HFR ID": { label: "HFR ID:", value: <span className="font-mono">{patient.hfrId || "—"}</span> },
     "Pincode": { label: "Pincode:", value: <span>{lab.pincode || patient.pincode || "—"}</span> },
@@ -548,20 +568,17 @@ export const InvoiceSheet = React.forwardRef<
               </div>
             </div>
 
-            {/* ── 2.5 HEALTH PACKAGE BANNER (Prominently displays package name if booked) ── */}
-            {billSettings.showPackageName && invoice.packageName && (
+            {/* ── 2.5 HEALTH PACKAGE BANNER (Hidden when showPackageTests is OFF so package summary/details never clutter the bill) ── */}
+            {billSettings.showPackageName && billSettings.showPackageTests && invoice.packageName && (
               <div className="mb-3 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded text-[9.5px] font-black bg-blue-700 text-white uppercase tracking-wider">
                     PACKAGE
                   </span>
                   <span className="font-bold text-xs text-blue-950 font-display uppercase tracking-wide">
-                    {invoice.packageName}
+                    {sanitizePackageDisplayTitle(invoice.packageName)}
                   </span>
                 </div>
-                <span className="text-[10px] text-blue-700 font-semibold">
-                  Comprehensive Diagnostic Profile
-                </span>
               </div>
             )}
 
@@ -597,8 +614,8 @@ export const InvoiceSheet = React.forwardRef<
                             </td>
                           )}
                           <td className="py-2 px-2.5 font-bold text-zinc-900 border-r border-zinc-200">
-                            <span>{testObj.name}</span>
-                            {testObj.category && (
+                            <span>{testObj.isPackage ? sanitizePackageDisplayTitle(testObj.name) : testObj.name}</span>
+                            {testObj.category && !testObj.isPackage && (
                               <span className="text-[9.5px] font-normal text-zinc-500 ml-2">({testObj.category})</span>
                             )}
                           </td>

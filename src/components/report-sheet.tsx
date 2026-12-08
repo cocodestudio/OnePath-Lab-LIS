@@ -235,7 +235,7 @@ export function PatientInfoBlock({ report }: { report: ReportSheetData }) {
     "Custom ID": { label: "Custom ID:", value: <span className="font-mono">{report.customId || "—"}</span> },
     "B2B Phone Number": { label: "Lab Phone:", value: <span className="font-mono">{lab.phone || "—"}</span> },
     "B2B Email": { label: "Lab Email:", value: <span>{lab.email || "—"}</span> },
-    "TPA": { label: "TPA:", value: <span>{patient.tpa || patMeta.tpa || (report as any).tpa || "—"}</span> },
+    "TPA": { label: "TPA / Insurance:", value: <span>{patient.tpa || patMeta.tpa || patMeta.patient_rate_list_name || (report as any).tpa || "—"}</span> },
     "Corporate Client": { label: "Corporate:", value: <span>{patient.corporateName || patient.corporate_name || patMeta.corporateName || patMeta.corporate_name || (report as any).corporateClient || "—"}</span> },
     "Corporate Plan": { label: "Corp Plan:", value: <span>{patient.corporatePlan || patient.corporate_plan || patMeta.corporatePlan || patMeta.corporate_plan || (report as any).corporatePlan || "—"}</span> },
     "Processed At": { label: "Processed At:", value: <span>{(report as any).processedAt || "Main Lab"}</span> },
