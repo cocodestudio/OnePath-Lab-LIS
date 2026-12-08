@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import puppeteer from "puppeteer-core";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { sanitizeReportPdfHtml, isSafePdfSubresourceRequest } from "@/lib/pdf-html-sanitize";
@@ -101,8 +102,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Disk Cache Directory for pre-generated vector PDFs (Approach A)
-const CACHE_DIR = path.join(process.cwd(), ".cache", "reports-pdf");
+// Disk Cache Directory for pre-generated vector PDFs (use OS tmpdir so Vercel Lambda /tmp is writable)
+const CACHE_DIR = path.join(os.tmpdir(), ".cache", "reports-pdf");
 let lastCachePruneTime = 0;
 function ensureCacheDir() {
   try {
@@ -222,11 +223,16 @@ async function getOrLaunchBrowser(): Promise<any> {
       chromium.setGraphicsMode = false;
       const arch = process.arch === "arm64" ? "arm64" : "x64";
       const packUrl = `https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.${arch}.tar`;
-      try {
-        // Use locally bundled @sparticuz/chromium/bin first (0ms network download)
-        chromePath = await chromium.executablePath();
-      } catch {
-        chromePath = await chromium.executablePath(packUrl);
+      const localChromiumBin = path.join(process.cwd(), "node_modules", "@sparticuz", "chromium", "bin");
+      if (fs.existsSync(localChromiumBin)) {
+        // Guaranteed zero-network bundled path traced via next.config.mjs outputFileTracingIncludes
+        chromePath = await chromium.executablePath(localChromiumBin);
+      } else {
+        try {
+          chromePath = await chromium.executablePath();
+        } catch {
+          chromePath = await chromium.executablePath(packUrl);
+        }
       }
       launchArgs = [
         ...chromium.args.filter((arg: string) => !arg.startsWith("--headless")),
@@ -243,6 +249,7 @@ async function getOrLaunchBrowser(): Promise<any> {
     // @sparticuz/chromium v153+ only bundles chrome-headless-shell; using headless: true passes --headless=new and crashes
     headless: isServerlessChromium ? "shell" : true,
     args: launchArgs,
+    timeout: 15000,
   });
 
   warmBrowser.on("disconnected", () => {
@@ -293,9 +300,9 @@ async function renderPdfWithChrome(html: string, allowedAppHosts: string[] = [])
     // Tag-aware sanitization: strips scripts/on* handlers without corrupting Base64 images or <style> CSS
     const sanitizedHtml = sanitizeReportPdfHtml(html);
 
-    // Load full HTML content with fast DOM stabilization (all assets already inlined)
+    // Load full HTML content and wait for inlined styles/images/fonts without JS timers (setJavaScriptEnabled(false) blocks setTimeout inside page.evaluate)
     await page.setContent(sanitizedHtml, {
-      waitUntil: "domcontentloaded",
+      waitUntil: "load",
       timeout: 12000,
     });
 
@@ -306,19 +313,6 @@ async function renderPdfWithChrome(html: string, allowedAppHosts: string[] = [])
         await page.addStyleTag({ content: localCss });
       }
     }
-
-    // Wait briefly for fonts to be ready and layout to settle
-    await page.evaluate(async () => {
-      if (document.fonts) {
-        try {
-          await Promise.race([
-            document.fonts.ready,
-            new Promise((r) => setTimeout(r, 250)),
-          ]);
-        } catch {}
-      }
-      await new Promise((r) => setTimeout(r, 10));
-    });
 
     // Export pure vector PDF matching A4 exactly (210mm x 297mm)
     const rawBuffer = await page.pdf({

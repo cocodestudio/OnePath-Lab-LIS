@@ -10118,11 +10118,13 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     nextConfigSrcPdf.includes("outputFileTracingIncludes") &&
     nextConfigSrcPdf.includes("@sparticuz/chromium/bin/**") &&
     routeSrcPdf.includes('!arg.startsWith("--headless")') &&
+    !routeSrcPdf.includes("await page.evaluate(") &&
+    routeSrcPdf.includes('waitUntil: "load"') &&
     downloaderSrcPdf.includes("compressOversizedDataUrl") &&
     downloaderSrcPdf.includes("22000") &&
     downloaderSrcPdf.includes("img, svg { display: inline-block !important;") &&
     doctorPortalSrcPdf.includes("cachedPdfUrl:"),
-    "[PDF VERCEL BUNDLE & FALLBACK GUARD] Bundles @sparticuz/chromium/bin in Vercel NFT, strips quoted headless arg, compresses >450KB data URLs, fixes Tailwind html2canvas baseline shift, and enables Doctor Portal CloudFront reuse"
+    "[PDF VERCEL BUNDLE & FALLBACK GUARD] Bundles @sparticuz/chromium/bin in Vercel NFT, eliminates disabled-JS page.evaluate deadlock, strips quoted headless arg, compresses >450KB data URLs, fixes Tailwind html2canvas baseline shift, and enables Doctor Portal CloudFront reuse"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

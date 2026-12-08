@@ -1159,6 +1159,7 @@ export function buildReportBlocks(
                       lineHeight: paramLineHeight,
                       fontWeight: flagsConf.boldOnlyResultAndFlag ? (typo.boldMultiTypeParameter ? "700" : "500") : (isAbnormal ? "700" : "500"),
                       color: "#000",
+                      verticalAlign: vAlign,
                       boxSizing: "border-box",
                       wordBreak: "break-word",
                     }}
