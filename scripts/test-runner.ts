@@ -42,6 +42,10 @@ import {
   buildReportResultsPayload,
 } from "../src/lib/report-save-payload";
 import {
+  sanitizeReportPdfHtml,
+  isSafePdfSubresourceRequest,
+} from "../src/lib/pdf-html-sanitize";
+import {
   isParamFormulaCalculated,
   canParamBeCalculatedInReport,
   computeAutomatedFormulas,
@@ -10039,6 +10043,35 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   assert(
     secondSavePayload.length === 0,
     "[REPORT SAVE PAYLOAD] Repeat save without edits sends zero dirty parameters"
+  );
+
+  // =========================================================================
+  // REPORT PDF SANITIZER & SUBRESOURCE SSRF TESTS (FAST + LAYOUT PRESERVING)
+  // =========================================================================
+  const samplePdfHtml = `<!DOCTYPE html><html><head><style>.hdr{background:url("data:image/png;base64,ABC/onLoad=1")}</style></head><body><div class="report-print-page"><img src="data:image/png;base64,iVBOR/onClick=XYZ" class="letterhead-bg-img" onerror="alert(1)" /><a href="&#106;avascript:alert(2)" onclick="steal()">Link</a><script>evil()</script><iframe src="http://169.254.169.254/"></iframe><span>Report Ready</span></div></body></html>`;
+  const cleanPdfHtml = sanitizeReportPdfHtml(samplePdfHtml);
+  assert(
+    cleanPdfHtml.includes('src="data:image/png;base64,iVBOR/onClick=XYZ"') &&
+    cleanPdfHtml.includes('.hdr{background:url("data:image/png;base64,ABC/onLoad=1")}') &&
+    cleanPdfHtml.includes("<span>Report Ready</span>") &&
+    !cleanPdfHtml.includes("onerror=") &&
+    !cleanPdfHtml.includes("onclick=") &&
+    !cleanPdfHtml.includes("<script") &&
+    !cleanPdfHtml.includes("<iframe") &&
+    cleanPdfHtml.includes('href="about:blank#blocked:"'),
+    "[PDF SANITIZER] Preserves Base64 data:image letterheads & <style> rules while stripping XSS scripts/handlers"
+  );
+
+  assert(
+    isSafePdfSubresourceRequest("data:image/png;base64,abc", "image", ["app.onepathlab.com"]) === true &&
+    isSafePdfSubresourceRequest("https://app.onepathlab.com/_next/static/media/inter.woff2", "font", ["app.onepathlab.com"]) === true &&
+    isSafePdfSubresourceRequest("https://fonts.gstatic.com/s/inter/v18/inter.woff2", "font", ["app.onepathlab.com"]) === true &&
+    isSafePdfSubresourceRequest("https://cdn.onepathlab.com/letterhead.png", "image", ["app.onepathlab.com"]) === true &&
+    isSafePdfSubresourceRequest("http://169.254.169.254/latest/meta-data/", "image", ["app.onepathlab.com"]) === false &&
+    isSafePdfSubresourceRequest("file:///etc/passwd", "document", ["app.onepathlab.com"]) === false &&
+    isSafePdfSubresourceRequest("http://10.0.0.5/secret.json", "image", ["app.onepathlab.com"]) === false &&
+    isSafePdfSubresourceRequest("http://localhost:8000/api/internal", "xhr", ["app.onepathlab.com"]) === false,
+    "[PDF SUBRESOURCE SSRF] Allows fonts/CDNs/inlined images while blocking IMDS/LAN/file/XHR SSRF"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

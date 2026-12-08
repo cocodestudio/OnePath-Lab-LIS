@@ -3,6 +3,7 @@ import puppeteer from "puppeteer-core";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { sanitizeReportPdfHtml, isSafePdfSubresourceRequest } from "@/lib/pdf-html-sanitize";
 
 function findChromeExecutable(): string {
   if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) {
@@ -243,7 +244,7 @@ async function getOrLaunchBrowser(): Promise<any> {
  * Isolated Chromium Vector PDF Renderer.
  * Preserves 100% of pristine A4 typography, borders, logos, and vector alignment.
  */
-async function renderPdfWithChrome(html: string): Promise<Buffer> {
+async function renderPdfWithChrome(html: string, allowedAppHosts: string[] = []): Promise<Buffer> {
   const release = await acquireSlot();
   let page: any = null;
 
@@ -251,22 +252,18 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
     const browser = await getOrLaunchBrowser();
     page = await browser.newPage();
 
-    // Security Hardening: Disable script execution and block ALL outbound/local network requests
-    // (All images, fonts, and CSS are pre-inlined as data: URIs / local static stylesheets)
+    // Security Hardening: Disable script execution and allow only safe sub-resources (fonts, images, inline assets)
     await page.setJavaScriptEnabled(false);
     await page.setRequestInterception(true);
     page.on("request", (interceptedReq: any) => {
-      const url = (interceptedReq.url() || "").toLowerCase().trim();
-      const isExplicitlyBlocked =
-        url.startsWith("file:") ||
-        url.includes("169.254.169.254") ||
-        url.includes("127.0.0.1") ||
-        url.includes("localhost");
-
-      if (
-        !isExplicitlyBlocked &&
-        (url.startsWith("data:") || url.startsWith("blob:") || url === "about:blank")
-      ) {
+      const url = interceptedReq.url() || "";
+      const lowerUrl = url.toLowerCase();
+      if (lowerUrl.startsWith("file:") || lowerUrl.includes("169.254.169.254")) {
+        interceptedReq.abort();
+        return;
+      }
+      const resourceType = typeof interceptedReq.resourceType === "function" ? interceptedReq.resourceType() : "";
+      if (isSafePdfSubresourceRequest(url, resourceType, allowedAppHosts)) {
         interceptedReq.continue();
       } else {
         interceptedReq.abort();
@@ -280,10 +277,8 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
       deviceScaleFactor: 2,
     });
 
-    // Strip any unsafe inline scripts / event handlers before loading into Chromium
-    const sanitizedHtml = html
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-      .replace(/[\s/\\"'`]+on[a-zA-Z0-9_]+\s*=\s*(?:'[^']*'|"[^"]*"|`[^`]*`|[^\s>]+)/gi, "");
+    // Tag-aware sanitization: strips scripts/on* handlers without corrupting Base64 images or <style> CSS
+    const sanitizedHtml = sanitizeReportPdfHtml(html);
 
     // Load full HTML content with fast DOM stabilization (all assets already inlined)
     await page.setContent(sanitizedHtml, {
@@ -291,23 +286,25 @@ async function renderPdfWithChrome(html: string): Promise<Buffer> {
       timeout: 12000,
     });
 
-    // Ensure all compiled Next.js styles from local server disk are injected
-    const localCss = getLocalStaticCss();
-    if (localCss) {
-      await page.addStyleTag({ content: localCss });
+    // Only inject server-disk CSS if caller did not already inline compiled Next.js stylesheets
+    if (!sanitizedHtml.includes('data-inlined="link"')) {
+      const localCss = getLocalStaticCss();
+      if (localCss) {
+        await page.addStyleTag({ content: localCss });
+      }
     }
 
-    // Wait for fonts to be ready and layout to settle
+    // Wait briefly for fonts to be ready and layout to settle
     await page.evaluate(async () => {
       if (document.fonts) {
         try {
           await Promise.race([
             document.fonts.ready,
-            new Promise((r) => setTimeout(r, 600)),
+            new Promise((r) => setTimeout(r, 250)),
           ]);
         } catch {}
       }
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, 10));
     });
 
     // Export pure vector PDF matching A4 exactly (210mm x 297mm)
@@ -343,9 +340,26 @@ function checkPdfRateLimit(ip: string): boolean {
     pdfRateWindow.set(ip, { count: 1, resetAt: now + 60_000 });
     return true;
   }
-  if (entry.count >= 25) return false;
+  if (entry.count >= 120) return false;
   entry.count += 1;
   return true;
+}
+
+function normalizeHostValue(rawHost: string | null | undefined): string[] {
+  if (!rawHost) return [];
+  return rawHost
+    .split(",")
+    .map((part) => part.trim().toLowerCase().replace(/:(80|443)$/, ""))
+    .filter(Boolean);
+}
+
+function getAllowedAppHosts(req: NextRequest): string[] {
+  const hostSet = new Set<string>([
+    ...normalizeHostValue(req.headers.get("x-forwarded-host")),
+    ...normalizeHostValue(req.headers.get("host")),
+    ...normalizeHostValue(req.nextUrl?.host),
+  ]);
+  return Array.from(hostSet);
 }
 
 function isAuthorizedPdfRequest(req: NextRequest): boolean {
@@ -356,13 +370,15 @@ function isAuthorizedPdfRequest(req: NextRequest): boolean {
   if (req.cookies.get("lis_token")?.value) {
     return true;
   }
-  // Allow same-origin public QR patient / doctor portal browser requests cleanly
-  const reqHost = req.headers.get("host") || req.nextUrl.host;
+  // Allow same-origin public QR patient / doctor portal browser requests cleanly (including proxied hosts)
+  const reqHosts = getAllowedAppHosts(req);
   const origin = req.headers.get("origin") || req.headers.get("referer") || "";
-  if (origin && reqHost) {
+  if (origin && reqHosts.length > 0) {
     try {
-      const originHost = new URL(origin).host;
-      if (originHost === reqHost) {
+      const originUrl = new URL(origin);
+      const originHost = originUrl.host.toLowerCase().replace(/:(80|443)$/, "");
+      const originHostname = originUrl.hostname.toLowerCase();
+      if (reqHosts.some((h) => h === originHost || h.split(":")[0] === originHostname)) {
         return true;
       }
     } catch {
@@ -439,12 +455,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const allowedAppHosts = getAllowedAppHosts(req);
+
     // 2. Request Deduplication (SingleFlight pattern): Multiple concurrent requests await single render
     let generationPromise = inflightGenerations.get(contentHash);
     if (!generationPromise) {
       generationPromise = (async () => {
         try {
-          const buffer = await renderPdfWithChrome(html);
+          const buffer = await renderPdfWithChrome(html, allowedAppHosts);
           // Persist to disk cache atomically
           try {
             const tempFile = `${cachedFilePath}.tmp.${Date.now()}`;

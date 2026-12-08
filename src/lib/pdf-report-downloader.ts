@@ -47,7 +47,10 @@ function inlineElementImages(element: HTMLElement) {
 
 const inlinedImageCache = new Map<string, string>();
 let cachedStylesheetTags: string[] | null = null;
+let cachedInlinedHrefs = new Set<string>();
 let lastStylesheetFetch = 0;
+let cachedExtraSheetCss: string | null = null;
+let cachedExtraSheetCount = -1;
 
 /**
  * Asynchronously inlines all images in the cloned element to Base64 data URLs.
@@ -168,6 +171,7 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     styles.push(...cachedStylesheetTags);
   } else {
     const fetchedStyles: string[] = [];
+    const nextInlinedHrefs = new Set<string>();
     const linkElements = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
     await Promise.all(
       linkElements.map(async (link) => {
@@ -178,6 +182,7 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
             const text = await res.text();
             if (text && text.trim().length > 0) {
               fetchedStyles.push(`<style data-inlined="link" data-href="${link.href}">${text}</style>`);
+              nextInlinedHrefs.add(link.href);
               return;
             }
           }
@@ -186,7 +191,9 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
       })
     );
     cachedStylesheetTags = fetchedStyles;
+    cachedInlinedHrefs = nextInlinedHrefs;
     lastStylesheetFetch = Date.now();
+    cachedExtraSheetCss = null;
     styles.push(...fetchedStyles);
   }
 
@@ -195,25 +202,45 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     styles.push(style.outerHTML);
   });
 
-  // 3. Extract CSS rules from active document stylesheets
+  // 3. Extract CSS rules only from stylesheets not already collected above (avoids 2x-3x duplicate CSS bloat)
   try {
-    for (let i = 0; i < document.styleSheets.length; i++) {
-      try {
-        const sheet = document.styleSheets[i];
-        const rules = sheet.cssRules || (sheet as any).rules;
-        if (rules) {
-          let sheetCss = "";
-          for (let r = 0; r < rules.length; r++) {
-            try {
-              sheetCss += rules[r].cssText + "\n";
-            } catch {}
+    if (cachedExtraSheetCss !== null && cachedExtraSheetCount === document.styleSheets.length) {
+      if (cachedExtraSheetCss) {
+        styles.push(cachedExtraSheetCss);
+      }
+    } else {
+      let extraSheetTags = "";
+      for (let i = 0; i < document.styleSheets.length; i++) {
+        try {
+          const sheet = document.styleSheets[i];
+          const ownerNode = sheet.ownerNode as Element | null;
+          // Skip inline <style> (already pushed in step 2) and already-inlined <link> stylesheets
+          if (ownerNode && ownerNode.tagName === "STYLE") {
+            continue;
           }
-          if (sheetCss) {
-            styles.push(`<style data-sheet="${i}">${sheetCss}</style>`);
+          if (sheet.href && cachedInlinedHrefs.has(sheet.href)) {
+            continue;
           }
+          const rules = sheet.cssRules || (sheet as any).rules;
+          if (rules) {
+            let sheetCss = "";
+            for (let r = 0; r < rules.length; r++) {
+              try {
+                sheetCss += rules[r].cssText + "\n";
+              } catch {}
+            }
+            if (sheetCss) {
+              extraSheetTags += `<style data-sheet="${i}">${sheetCss}</style>\n`;
+            }
+          }
+        } catch {
+          // Cross-origin stylesheet security restriction, safely skip
         }
-      } catch {
-        // Cross-origin stylesheet security restriction, safely skip
+      }
+      cachedExtraSheetCss = extraSheetTags;
+      cachedExtraSheetCount = document.styleSheets.length;
+      if (extraSheetTags) {
+        styles.push(extraSheetTags);
       }
     }
   } catch (e) {
