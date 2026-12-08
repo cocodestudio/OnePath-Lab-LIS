@@ -189,6 +189,7 @@ async function getOrLaunchBrowser(): Promise<any> {
   }
 
   let chromePath: string | undefined;
+  let isServerlessChromium = false;
   let launchArgs = [
     "--no-sandbox",
     "--disable-setuid-sandbox",
@@ -214,11 +215,19 @@ async function getOrLaunchBrowser(): Promise<any> {
   try {
     chromePath = findChromeExecutable();
   } catch (e) {
+    isServerlessChromium = true;
     try {
       const chromium = (await import("@sparticuz/chromium")).default;
+      // Disable heavy SwiftShader WebGL extraction for 2x faster cold starts in serverless Linux
+      chromium.setGraphicsMode = false;
       const arch = process.arch === "arm64" ? "arm64" : "x64";
       const packUrl = `https://github.com/Sparticuz/chromium/releases/download/v153.0.0/chromium-v153.0.0-pack.${arch}.tar`;
-      chromePath = await chromium.executablePath(packUrl);
+      try {
+        // Use locally bundled @sparticuz/chromium/bin first (0ms network download)
+        chromePath = await chromium.executablePath();
+      } catch {
+        chromePath = await chromium.executablePath(packUrl);
+      }
       launchArgs = [...chromium.args, "--font-render-hinting=none"];
     } catch (e2: any) {
       console.error("Sparticuz chromium launch error:", e2);
@@ -228,7 +237,8 @@ async function getOrLaunchBrowser(): Promise<any> {
 
   warmBrowser = await puppeteer.launch({
     executablePath: chromePath,
-    headless: true,
+    // @sparticuz/chromium v153+ only bundles chrome-headless-shell; using headless: true passes --headless=new and crashes
+    headless: isServerlessChromium ? "shell" : true,
     args: launchArgs,
   });
 
@@ -270,11 +280,11 @@ async function renderPdfWithChrome(html: string, allowedAppHosts: string[] = [])
       }
     });
 
-    // Emulate crisp high-DPI A4 screen viewport
+    // Emulate exact A4 viewport at 1x scale (page.pdf exports crisp infinite-res vectors without 4x buffer bloat)
     await page.setViewport({
       width: 794,
       height: 1123,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: 1,
     });
 
     // Tag-aware sanitization: strips scripts/on* handlers without corrupting Base64 images or <style> CSS

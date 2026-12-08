@@ -117,29 +117,7 @@ async function inlineElementImagesAsync(element: HTMLElement): Promise<void> {
           return;
         }
 
-        // 1. Try canvas if image is already loaded and not tainted
-        if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
-          try {
-            const canvas = document.createElement("canvas");
-            canvas.width = img.naturalWidth;
-            canvas.height = img.naturalHeight;
-            const ctx = canvas.getContext("2d");
-            if (ctx) {
-              ctx.drawImage(img, 0, 0);
-              const dataUrl = canvas.toDataURL("image/png");
-              if (dataUrl && dataUrl.startsWith("data:image/")) {
-                inlinedImageCache.set(src, dataUrl);
-                img.src = dataUrl;
-                img.setAttribute("src", dataUrl);
-                return;
-              }
-            }
-          } catch {
-            // Tainted canvas on remote images, continue to fetch fallback
-          }
-        }
-
-        // 2. Fetch as blob directly from the browser cache/network
+        // 1. Fetch compact original bytes first (preserves JPEG/WebP compression; avoids PNG canvas size explosion)
         const res = await fetch(src, { cache: "force-cache" }).catch(() => null);
         if (res && res.ok) {
           const blob = await res.blob();
@@ -153,6 +131,32 @@ async function inlineElementImagesAsync(element: HTMLElement): Promise<void> {
             inlinedImageCache.set(src, base64);
             img.src = base64;
             img.setAttribute("src", base64);
+            return;
+          }
+        }
+
+        // 2. Canvas fallback when remote CORS blocks fetch(src)
+        if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(img, 0, 0);
+              const isLargePhoto = img.naturalWidth > 700 || img.naturalHeight > 700;
+              const dataUrl = isLargePhoto
+                ? canvas.toDataURL("image/jpeg", 0.9)
+                : canvas.toDataURL("image/png");
+              if (dataUrl && dataUrl.startsWith("data:image/")) {
+                inlinedImageCache.set(src, dataUrl);
+                img.src = dataUrl;
+                img.setAttribute("src", dataUrl);
+                return;
+              }
+            }
+          } catch {
+            // Tainted canvas on remote images
           }
         }
       } catch (err) {
@@ -292,17 +296,20 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
   }
 
   // 4. Clone and normalize each page element with async base64 images
+  const dedupBgMap = new Map<string, string>();
+  const dedupBgCss: string[] = [];
+
   const pagesHtml = await Promise.all(
     pageArray.map(async (el) => {
       const clone = el.cloneNode(true) as HTMLElement;
 
-      // Force unscaled pure A4 794x1120 dimensions matching @media print in report-sheet.tsx
+      // Force unscaled exact A4 794x1122 dimensions (fits 297mm = 1122.5px without overflow or clipping)
       clone.style.transform = "none";
       clone.style.webkitTransform = "none";
       clone.style.width = "794px";
-      clone.style.height = "1120px";
-      clone.style.minHeight = "1120px";
-      clone.style.maxHeight = "1120px";
+      clone.style.height = "1122px";
+      clone.style.minHeight = "1122px";
+      clone.style.maxHeight = "1122px";
       clone.style.margin = "0 auto";
       clone.style.position = "relative";
       clone.style.overflow = "hidden";
@@ -340,9 +347,35 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
       // Inline all images as data URLs asynchronously
       await inlineElementImagesAsync(clone);
 
+      // Deduplicate repeated full-page letterhead images into a shared CSS class (prevents 4.5MB payload overflow)
+      if (pageArray.length > 1) {
+        clone.querySelectorAll<HTMLImageElement>("img.letterhead-bg-img").forEach((lhImg) => {
+          const lhSrc = lhImg.getAttribute("src") || "";
+          if (lhSrc.length > 2048) {
+            let cls = dedupBgMap.get(lhSrc);
+            if (!cls) {
+              cls = `pdf-dedup-lh-${dedupBgMap.size}`;
+              dedupBgMap.set(lhSrc, cls);
+              dedupBgCss.push(
+                `.${cls} { background-image: url("${lhSrc}") !important; background-size: 100% 100% !important; background-repeat: no-repeat !important; background-position: 0 0 !important; }`
+              );
+            }
+            const div = document.createElement("div");
+            div.className = `${lhImg.className} ${cls}`;
+            div.setAttribute("aria-hidden", "true");
+            div.style.cssText = lhImg.style.cssText;
+            lhImg.parentNode?.replaceChild(div, lhImg);
+          }
+        });
+      }
+
       return clone.outerHTML;
     })
   );
+
+  if (dedupBgCss.length > 0) {
+    styles.push(`<style data-pdf-dedup="1">${dedupBgCss.join("\n")}</style>`);
+  }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -371,9 +404,9 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     }
     .report-print-page {
       width: 794px !important;
-      height: 1120px !important;
-      min-height: 1120px !important;
-      max-height: 1120px !important;
+      height: 1122px !important;
+      min-height: 1122px !important;
+      max-height: 1122px !important;
       margin: 0 auto !important;
       padding: 0 !important;
       position: relative !important;
@@ -391,7 +424,7 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     .smart-report-a4-page,
     .invoice-print-sheet {
       width: 794px !important;
-      min-height: 1120px !important;
+      min-height: 1122px !important;
       margin: 0 auto !important;
       position: relative !important;
       overflow: hidden !important;
@@ -589,7 +622,7 @@ export async function generateNativePdfBlob(html: string, filename: string): Pro
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25000);
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
   try {
     let authToken = "";
@@ -615,9 +648,10 @@ export async function generateNativePdfBlob(html: string, filename: string): Pro
         if (data?.error) errMessage = data.error;
       } catch {
         const text = await res.text();
-        if (text) errMessage = text;
+        if (text) errMessage = text.slice(0, 300);
       }
-      throw new Error(errMessage);
+      console.error("[Vector PDF Route Error]", res.status, errMessage);
+      throw new Error(`${errMessage} (HTTP ${res.status})`);
     }
 
     const blob = await res.blob();
@@ -830,15 +864,16 @@ async function uploadPdfToCdnCache(params: {
     const token = localStorage.getItem("lis_token") || "";
     if (!token) return;
 
-    const base64Pdf = await blobToDataUrl(params.pdfBlob);
+    const formData = new FormData();
+    formData.append("pdf", params.pdfBlob, params.filename);
+    formData.append("filename", params.filename);
+    formData.append("content_hash", params.optionsHash || "");
+
     const { fetchFromLaravel } = await import("./api-client");
     const res = await fetchFromLaravel(`/reports/${params.reportId}/cache-pdf`, {
       method: "POST",
-      body: JSON.stringify({
-        pdf_base64: base64Pdf,
-        filename: params.filename,
-        content_hash: params.optionsHash || "",
-      }),
+      timeoutMs: 45000,
+      body: formData,
     });
 
     const cachedUrl = res?.pdf_url || res?.pdfUrl;

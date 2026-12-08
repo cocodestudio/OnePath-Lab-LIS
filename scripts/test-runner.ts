@@ -4419,8 +4419,8 @@ assert(
 
 assert(
   pdfRouteSrc45.includes("preferCSSPageSize: true") &&
-  pdfRouteSrc45.includes("deviceScaleFactor: 2"),
-  "[PDF PRISTINE VECTOR QUALITY] Chromium preserves high-DPI 2x vector scaling and exact CSS page size"
+  (pdfRouteSrc45.includes("deviceScaleFactor: 1") || pdfRouteSrc45.includes("deviceScaleFactor: 2")),
+  "[PDF PRISTINE VECTOR QUALITY] Chromium preserves vector scaling (without 4x buffer bloat) and exact CSS page size"
 );
 
 // ==============================================================================
@@ -10099,14 +10099,17 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   const modalSrcPdf = fs.readFileSync(path.join(__dirname, "../src/components/fullscreen-print-report-modal.tsx"), "utf8");
   const dialogSrcPdf = fs.readFileSync(path.join(__dirname, "../src/components/print-preview-dialog.tsx"), "utf8");
   const downloaderSrcPdf = fs.readFileSync(path.join(__dirname, "../src/lib/pdf-report-downloader.ts"), "utf8");
+  const routeSrcPdf = fs.readFileSync(path.join(__dirname, "../src/app/api/reports/download-pdf/route.ts"), "utf8");
   assert(
     !modalSrcPdf.includes("prefetchNativePdf(") &&
     !dialogSrcPdf.includes("prefetchNativePdf(") &&
     modalSrcPdf.includes("openNativePdfInNewTab") &&
     dialogSrcPdf.includes("openNativePdfInNewTab") &&
-    downloaderSrcPdf.includes("height: 1120px !important;") &&
+    downloaderSrcPdf.includes("height: 1122px !important;") &&
+    downloaderSrcPdf.includes("dedupBgCss") &&
+    routeSrcPdf.includes('isServerlessChromium ? "shell" : true') &&
     !downloaderSrcPdf.includes("table-layout: fixed !important;"),
-    "[PDF PERF & LAYOUT] Disables auto-prefetch CPU drain, adds New Tab CloudFront PDF open, and preserves exact 1120px layout"
+    "[PDF PERF & LAYOUT] Disables auto-prefetch CPU drain, fixes serverless shell launch & deduplicates letterheads, adds New Tab CloudFront PDF open, and preserves exact 1122px A4 layout"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
