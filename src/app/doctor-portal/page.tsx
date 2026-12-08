@@ -262,10 +262,11 @@ function DoctorPortalContent() {
       const code = (fullReport.custom_id || fullReport.customId || rep.custom_id || "Report").replace(/[^a-zA-Z0-9_-]/g, "_");
       const filename = `LabReport_${code}_${patName}.pdf`;
 
-      // 4. Generate high-precision vector PDF identical to Print Report page (zero server load)
+      // 4. Generate high-precision vector PDF identical to Print Report page (or reuse CloudFront cache)
       await downloadNativePdf({
         printContainer: offscreenPrintRef.current,
         filename,
+        cachedPdfUrl: fullReport.pdfUrl || fullReport.pdf_url || null,
       });
     } catch (err: any) {
       console.error("PDF download error:", err);

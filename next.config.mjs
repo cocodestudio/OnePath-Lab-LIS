@@ -4,6 +4,11 @@ import { BlaWebpackPlugin } from "bla-agents/bundler";
 const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+    outputFileTracingIncludes: {
+      "/api/reports/download-pdf": [
+        "./node_modules/@sparticuz/chromium/bin/**",
+      ],
+    },
   },
   webpack(config, { dev, isServer }) {
     if (!dev && !isServer) {

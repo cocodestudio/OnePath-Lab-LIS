@@ -228,7 +228,10 @@ async function getOrLaunchBrowser(): Promise<any> {
       } catch {
         chromePath = await chromium.executablePath(packUrl);
       }
-      launchArgs = [...chromium.args, "--font-render-hinting=none"];
+      launchArgs = [
+        ...chromium.args.filter((arg: string) => !arg.startsWith("--headless")),
+        "--font-render-hinting=none",
+      ];
     } catch (e2: any) {
       console.error("Sparticuz chromium launch error:", e2);
       throw new Error(e2?.message || "No compatible Chrome, Chromium, or Edge executable found on the host system.");

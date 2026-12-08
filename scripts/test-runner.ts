@@ -10112,6 +10112,19 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[PDF PERF & LAYOUT] Disables auto-prefetch CPU drain, fixes serverless shell launch & deduplicates letterheads, adds New Tab CloudFront PDF open, and preserves exact 1122px A4 layout"
   );
 
+  const nextConfigSrcPdf = fs.readFileSync(path.join(__dirname, "../next.config.mjs"), "utf8");
+  const doctorPortalSrcPdf = fs.readFileSync(path.join(__dirname, "../src/app/doctor-portal/page.tsx"), "utf8");
+  assert(
+    nextConfigSrcPdf.includes("outputFileTracingIncludes") &&
+    nextConfigSrcPdf.includes("@sparticuz/chromium/bin/**") &&
+    routeSrcPdf.includes('!arg.startsWith("--headless")') &&
+    downloaderSrcPdf.includes("compressOversizedDataUrl") &&
+    downloaderSrcPdf.includes("22000") &&
+    downloaderSrcPdf.includes("img, svg { display: inline-block !important;") &&
+    doctorPortalSrcPdf.includes("cachedPdfUrl:"),
+    "[PDF VERCEL BUNDLE & FALLBACK GUARD] Bundles @sparticuz/chromium/bin in Vercel NFT, strips quoted headless arg, compresses >450KB data URLs, fixes Tailwind html2canvas baseline shift, and enables Doctor Portal CloudFront reuse"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
