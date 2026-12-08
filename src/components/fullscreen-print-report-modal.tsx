@@ -17,7 +17,7 @@ import {
   X, Calendar, Printer, Download,
   ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
   ZoomIn, ZoomOut, RotateCcw, FileText, Loader2, Phone, Send,
-  Sparkles, Layers,
+  Sparkles, Layers, ExternalLink,
 } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import {
@@ -30,7 +30,12 @@ import { AiReportGenerationModal } from "@/components/ai-report-generation-modal
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl } from "@/lib/api-client";
 import { getReportPackage } from "@/lib/packages";
-import { downloadNativePdf, getNativePdfBase64, prefetchNativePdf } from "@/lib/pdf-report-downloader";
+import {
+  downloadNativePdf,
+  openNativePdfInNewTab,
+  getNativePdfBase64,
+  computeReportPdfOptionsHash,
+} from "@/lib/pdf-report-downloader";
 
 export function resolvePatientPhone(reportData: any): string {
   const pat = reportData?.patient || {};
@@ -574,7 +579,42 @@ export function FullscreenPrintReportModal({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [open, handlePrint]);
 
-  // ── Direct Pixel-Perfect High-Resolution Native Vector PDF Download (Option A) ──────
+  const [cachedCdnPdf, setCachedCdnPdf] = useState<{ url: string; hash: string } | null>(null);
+
+  useEffect(() => {
+    const existingUrl = (report as any)?.pdfUrl || (report as any)?.pdf_url || null;
+    const existingHash = (report as any)?.pdfHash || (report as any)?.pdf_hash || "";
+    if (existingUrl) {
+      setCachedCdnPdf({ url: existingUrl, hash: existingHash });
+    } else {
+      setCachedCdnPdf(null);
+    }
+  }, [report?.id, (report as any)?.pdfUrl, (report as any)?.pdf_url, (report as any)?.pdfHash, (report as any)?.pdf_hash]);
+
+  const pdfOptionsHash = useMemo(() => {
+    return computeReportPdfOptionsHash({
+      reportId: report?.id,
+      updatedAt: (report as any)?.updatedAt || (report as any)?.updated_at || "",
+      status: activeReportData?.status || report?.status,
+      printWithHeaderFooter,
+      separatePagePerTest,
+      hideInterpretation: !showClinicalInterpretation,
+      reportDateStr: isManualDate ? selectedDate.toISOString() : "",
+    });
+  }, [
+    report?.id,
+    (report as any)?.updatedAt,
+    (report as any)?.updated_at,
+    activeReportData?.status,
+    report?.status,
+    printWithHeaderFooter,
+    separatePagePerTest,
+    showClinicalInterpretation,
+    isManualDate,
+    selectedDate,
+  ]);
+
+  // ── Direct Pixel-Perfect High-Resolution Native Vector PDF Download (CloudFront S3 Cached) ──────
   const handleDirectDownloadPdf = async () => {
     if (!printRef.current || !activeReportData) {
       toast.error("Not Ready", "Report preview is still rendering. Please wait a moment.");
@@ -586,8 +626,11 @@ export function FullscreenPrintReportModal({
     }
 
     setIsDownloadingPdf(true);
-    const toastId = (toast as any).loading?.("Generating PDF...", "Rendering exact high-resolution vector PDF...")
-      || toast.show({ title: "Generating PDF...", description: "Rendering exact high-resolution vector PDF...", type: "loading" as any });
+    const hasCdnHit = Boolean(cachedCdnPdf?.url && cachedCdnPdf.hash === pdfOptionsHash);
+    const toastId = hasCdnHit
+      ? null
+      : (toast as any).loading?.("Generating PDF...", "Rendering crisp high-resolution vector PDF...")
+        || toast.show({ title: "Generating PDF...", description: "Rendering crisp high-resolution vector PDF...", type: "loading" as any });
 
     try {
       const pName = (report?.patient?.name || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -597,12 +640,17 @@ export function FullscreenPrintReportModal({
       await downloadNativePdf({
         printContainer: printRef.current,
         filename,
+        reportId: report?.id,
+        optionsHash: pdfOptionsHash,
+        cachedPdfUrl: cachedCdnPdf?.url,
+        cachedPdfHash: cachedCdnPdf?.hash,
+        onPdfCached: (url, hash) => setCachedCdnPdf({ url, hash }),
       });
 
-      toast.dismiss(toastId);
+      if (toastId) toast.dismiss(toastId);
       toast.success("Downloaded", `${filename} downloaded successfully!`);
     } catch (err: any) {
-      toast.dismiss(toastId);
+      if (toastId) toast.dismiss(toastId);
       console.error("Direct PDF download error:", err);
       toast.error("Download Error", err?.message || "Failed to generate report PDF.");
     } finally {
@@ -610,22 +658,39 @@ export function FullscreenPrintReportModal({
     }
   };
 
-  // ── Prefetch PDF blob in background once modal is open and activeReportData is available ──
-  useEffect(() => {
-    if (!open || !activeReportData || !whatsappPrintRef.current) return;
-    const hasResults = Array.isArray(activeReportData.results) && activeReportData.results.length > 0;
-    if (!hasResults) return;
+  // ── Open Native Vector PDF in New Tab (Labsmart / CloudFront Instant PDF Viewer) ──────
+  const handleOpenPdfInNewTab = async () => {
+    if (!printRef.current || !activeReportData) {
+      toast.error("Not Ready", "Report preview is still rendering. Please wait a moment.");
+      return;
+    }
 
-    const timer = setTimeout(() => {
-      if (whatsappPrintRef.current) {
-        prefetchNativePdf({
-          printContainer: whatsappPrintRef.current,
-          filename: `LabReport_${activeReportData.customId || activeReportData.id || "preview"}.pdf`,
-        }).catch(() => { });
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [open, activeReportData]);
+    if (!isManualDate) {
+      setSelectedDate(new Date());
+    }
+
+    setIsDownloadingPdf(true);
+    try {
+      const pName = (report?.patient?.name || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const rCode = (report?.customId || report?.id || "Report").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const filename = `LabReport_${rCode}_${pName}.pdf`;
+
+      await openNativePdfInNewTab({
+        printContainer: printRef.current,
+        filename,
+        reportId: report?.id,
+        optionsHash: pdfOptionsHash,
+        cachedPdfUrl: cachedCdnPdf?.url,
+        cachedPdfHash: cachedCdnPdf?.hash,
+        onPdfCached: (url, hash) => setCachedCdnPdf({ url, hash }),
+      });
+    } catch (err: any) {
+      console.error("Open PDF tab error:", err);
+      toast.error("PDF Error", err?.message || "Failed to open report PDF in new tab.");
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
   // ── Automated WhatsApp Dispatch via Meta Cloud API ──────────────────
   const handleWhatsApp = (overridePhone?: string) => {
@@ -672,6 +737,11 @@ export function FullscreenPrintReportModal({
         const pdfBase64 = await getNativePdfBase64({
           printContainer: targetRef,
           filename,
+          reportId: report?.id,
+          optionsHash: pdfOptionsHash,
+          cachedPdfUrl: cachedCdnPdf?.url,
+          cachedPdfHash: cachedCdnPdf?.hash,
+          onPdfCached: (url, hash) => setCachedCdnPdf({ url, hash }),
         });
 
         const res = await fetchFromLaravel(`/reports/${report.id}/send-whatsapp`, {
@@ -900,6 +970,15 @@ export function FullscreenPrintReportModal({
 
                 <button
                   type="button"
+                  onClick={() => handleOpenPdfInNewTab()}
+                  disabled={isDownloadingPdf}
+                  className="p-1.5 rounded-lg hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Print PDF (Open in New Tab)"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleDirectDownloadPdf()}
                   disabled={isDownloadingPdf}
                   className="p-1.5 rounded-lg hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1084,15 +1163,27 @@ export function FullscreenPrintReportModal({
 
             {/* Bottom Actions Footer */}
             <div className="p-4 border-t border-border/80 bg-muted/20 space-y-2.5">
-              <Button
-                type="button"
-                onClick={() => handleDirectDownloadPdf()}
-                disabled={isDownloadingPdf}
-                className="w-full h-11 gap-2 font-extrabold text-sm bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer shadow-md rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <Download className="h-4 w-4" />
-                <span>Download PDF</span>
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  onClick={() => handleOpenPdfInNewTab()}
+                  disabled={isDownloadingPdf}
+                  className="h-11 gap-1.5 font-extrabold text-xs bg-sky-600 hover:bg-sky-700 text-white cursor-pointer shadow-md rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  <span>Print PDF</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={() => handleDirectDownloadPdf()}
+                  disabled={isDownloadingPdf}
+                  className="h-11 gap-1.5 font-extrabold text-xs bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer shadow-md rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download PDF</span>
+                </Button>
+              </div>
 
               <Button
                 type="button"

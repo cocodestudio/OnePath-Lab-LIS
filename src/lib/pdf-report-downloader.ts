@@ -7,6 +7,50 @@
 export interface GeneratePdfOptions {
   printContainer: HTMLElement;
   filename?: string;
+  reportId?: string;
+  optionsHash?: string;
+  cachedPdfUrl?: string | null;
+  cachedPdfHash?: string | null;
+  onPdfCached?: (url: string, hash: string) => void;
+}
+
+export interface ReportPdfHashInput {
+  reportId?: string | null;
+  updatedAt?: string | null;
+  status?: string | null;
+  printWithHeaderFooter?: boolean;
+  separatePagePerTest?: boolean;
+  hideInterpretation?: boolean;
+  reportDateStr?: string | null;
+  settingsSignature?: string | null;
+}
+
+/**
+ * Computes a deterministic fingerprint for the current report + print options so
+ * cached AWS S3 / CloudFront PDFs automatically invalidate whenever data or layout options change.
+ */
+export function computeReportPdfOptionsHash(input: ReportPdfHashInput): string {
+  const canonical = [
+    input.reportId || "",
+    input.updatedAt || "",
+    String(input.status || "").toUpperCase(),
+    input.printWithHeaderFooter === false ? "hdr0" : "hdr1",
+    input.separatePagePerTest ? "sep1" : "sep0",
+    input.hideInterpretation ? "int0" : "int1",
+    input.reportDateStr || "",
+    input.settingsSignature || "",
+  ].join("|");
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i++) {
+    const c = canonical.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= c ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
 /**
@@ -252,13 +296,13 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     pageArray.map(async (el) => {
       const clone = el.cloneNode(true) as HTMLElement;
 
-      // Force unscaled pure A4 794x1123 dimensions
+      // Force unscaled pure A4 794x1120 dimensions matching @media print in report-sheet.tsx
       clone.style.transform = "none";
       clone.style.webkitTransform = "none";
       clone.style.width = "794px";
-      clone.style.height = "1123px";
-      clone.style.minHeight = "1123px";
-      clone.style.maxHeight = "1123px";
+      clone.style.height = "1120px";
+      clone.style.minHeight = "1120px";
+      clone.style.maxHeight = "1120px";
       clone.style.margin = "0 auto";
       clone.style.position = "relative";
       clone.style.overflow = "hidden";
@@ -266,30 +310,24 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
       clone.style.backgroundColor = "#ffffff";
       clone.style.boxShadow = "none";
 
+      if (typeof window !== "undefined") {
+        try {
+          const cs = window.getComputedStyle(el);
+          if (cs?.fontFamily && !clone.style.fontFamily) {
+            clone.style.fontFamily = cs.fontFamily;
+          }
+        } catch {}
+      }
+
       if (el.classList.contains("smart-report-a4-page")) {
         clone.style.borderRadius = "0px";
       }
 
-      // Ensure all table borders and layouts are strictly fixed with 100% width
+      // Preserve inline table layout & border-collapse only for explicitly fixed tables
       clone.querySelectorAll<HTMLTableElement>("table").forEach((tbl) => {
-        tbl.style.borderCollapse = "collapse";
-        tbl.style.tableLayout = "fixed";
-        tbl.style.width = "100%";
-
-        const cols = Array.from(tbl.querySelectorAll("colgroup col")) as HTMLElement[];
-        if (cols.length > 0) {
-          tbl.querySelectorAll("tr").forEach((row) => {
-            const cells = Array.from(row.children) as HTMLElement[];
-            // Only apply explicit col widths when cell count equals column count (never crush colSpan rows)
-            if (cells.length === cols.length) {
-              cells.forEach((cell, idx) => {
-                if (cols[idx] && cols[idx].style.width) {
-                  cell.style.width = cols[idx].style.width;
-                  cell.style.boxSizing = "border-box";
-                }
-              });
-            }
-          });
+        if (tbl.style.tableLayout === "fixed") {
+          tbl.style.borderCollapse = tbl.style.borderCollapse || "collapse";
+          tbl.style.width = tbl.style.width || "100%";
         }
       });
 
@@ -331,20 +369,11 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
-    table {
-      border-collapse: collapse !important;
-      table-layout: fixed !important;
-      width: 100% !important;
-    }
-    th, td {
-      box-sizing: border-box !important;
-      overflow-wrap: break-word !important;
-    }
     .report-print-page {
       width: 794px !important;
-      height: 1123px !important;
-      min-height: 1123px !important;
-      max-height: 1123px !important;
+      height: 1120px !important;
+      min-height: 1120px !important;
+      max-height: 1120px !important;
       margin: 0 auto !important;
       padding: 0 !important;
       position: relative !important;
@@ -362,7 +391,7 @@ export async function prepareReportHtmlAsync(printContainer: HTMLElement): Promi
     .smart-report-a4-page,
     .invoice-print-sheet {
       width: 794px !important;
-      min-height: 1123px !important;
+      min-height: 1120px !important;
       margin: 0 auto !important;
       position: relative !important;
       overflow: hidden !important;
@@ -445,9 +474,9 @@ export function prepareReportHtml(printContainer: HTMLElement): string {
       clone.style.transform = "none";
       clone.style.webkitTransform = "none";
       clone.style.width = "794px";
-      clone.style.height = "1123px";
-      clone.style.minHeight = "1123px";
-      clone.style.maxHeight = "1123px";
+      clone.style.height = "1120px";
+      clone.style.minHeight = "1120px";
+      clone.style.maxHeight = "1120px";
       clone.style.margin = "0 auto";
       clone.style.position = "relative";
       clone.style.overflow = "hidden";
@@ -484,17 +513,12 @@ export function prepareReportHtml(printContainer: HTMLElement): string {
       background-color: #ffffff !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
-      font-family: Arial, "Helvetica Neue", Helvetica, "Segoe UI", Roboto, sans-serif !important;
-    }
-    table {
-      border-collapse: collapse !important;
-      table-layout: fixed !important;
     }
     .report-print-page {
       width: 794px !important;
-      height: 1123px !important;
-      min-height: 1123px !important;
-      max-height: 1123px !important;
+      height: 1120px !important;
+      min-height: 1120px !important;
+      max-height: 1120px !important;
       margin: 0 auto !important;
       padding: 0 !important;
       position: relative !important;
@@ -511,9 +535,9 @@ export function prepareReportHtml(printContainer: HTMLElement): string {
     }
     .smart-report-a4-page {
       width: 794px !important;
-      height: 1123px !important;
-      min-height: 1123px !important;
-      max-height: 1123px !important;
+      height: 1120px !important;
+      min-height: 1120px !important;
+      max-height: 1120px !important;
       margin: 0 auto !important;
       position: relative !important;
       overflow: hidden !important;
@@ -730,25 +754,11 @@ export async function generatePristineClientPdf(printContainer: HTMLElement, fil
       // Convert all images inside the clone to Base64 data URLs to eliminate any CORS or network issues
       await inlineElementImagesAsync(clone);
 
-      // Stabilize table borders and column layouts so lines remain 100% straight and balanced without overlap
+      // Preserve inline fixed-table layout only on parameter tables that already declare fixed columns
       clone.querySelectorAll<HTMLTableElement>("table").forEach((tbl) => {
-        tbl.style.borderCollapse = "collapse";
-        tbl.style.tableLayout = "fixed";
-        tbl.style.width = "100%";
-
-        const cols = Array.from(tbl.querySelectorAll("colgroup col")) as HTMLElement[];
-        if (cols.length > 0) {
-          tbl.querySelectorAll("tr").forEach((row) => {
-            const cells = Array.from(row.children) as HTMLElement[];
-            if (cells.length === cols.length) {
-              cells.forEach((cell, idx) => {
-                if (cols[idx] && cols[idx].style.width) {
-                  cell.style.width = cols[idx].style.width;
-                  cell.style.boxSizing = "border-box";
-                }
-              });
-            }
-          });
+        if (tbl.style.tableLayout === "fixed") {
+          tbl.style.borderCollapse = tbl.style.borderCollapse || "collapse";
+          tbl.style.width = tbl.style.width || "100%";
         }
       });
 
@@ -793,27 +803,167 @@ export async function generatePristineClientPdf(printContainer: HTMLElement, fil
   return pdf.output("blob");
 }
 
-/**
- * Downloads a pixel-perfect Vector PDF directly to user's downloads folder.
- * Uses high-resolution Chromium server engine with full inlined CSS and images,
- * producing 100% crisp vector PDFs with zero line disbalance or column overlap,
- * with seamless fallback to pristine client engine if the server ever encounters an issue.
- */
-export async function downloadNativePdf({ printContainer, filename }: GeneratePdfOptions): Promise<void> {
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Failed to convert PDF blob to Data URL"));
+      }
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function uploadPdfToCdnCache(params: {
+  reportId?: string;
+  pdfBlob: Blob;
+  filename: string;
+  optionsHash?: string;
+  onPdfCached?: (url: string, hash: string) => void;
+}): Promise<void> {
+  if (!params.reportId || typeof window === "undefined") return;
+  try {
+    const token = localStorage.getItem("lis_token") || "";
+    if (!token) return;
+
+    const base64Pdf = await blobToDataUrl(params.pdfBlob);
+    const { fetchFromLaravel } = await import("./api-client");
+    const res = await fetchFromLaravel(`/reports/${params.reportId}/cache-pdf`, {
+      method: "POST",
+      body: JSON.stringify({
+        pdf_base64: base64Pdf,
+        filename: params.filename,
+        content_hash: params.optionsHash || "",
+      }),
+    });
+
+    const cachedUrl = res?.pdf_url || res?.pdfUrl;
+    const cachedHash = res?.pdf_hash || res?.pdfHash || params.optionsHash || "";
+    if (cachedUrl && params.onPdfCached) {
+      params.onPdfCached(cachedUrl, cachedHash);
+    }
+  } catch (err) {
+    console.warn("Background S3/CloudFront PDF cache upload skipped:", err);
+  }
+}
+
+async function resolveVectorPdfBlob(options: GeneratePdfOptions): Promise<Blob> {
+  const {
+    printContainer,
+    filename,
+    reportId,
+    optionsHash,
+    cachedPdfUrl,
+    cachedPdfHash,
+    onPdfCached,
+  } = options;
   const safeFilename = filename || "LabReport.pdf";
+
+  const canUseCdnCache =
+    Boolean(cachedPdfUrl) &&
+    (!optionsHash || !cachedPdfHash || cachedPdfHash === optionsHash);
+
+  if (canUseCdnCache && cachedPdfUrl) {
+    try {
+      const cdnRes = await fetch(cachedPdfUrl, { cache: "force-cache" });
+      if (cdnRes.ok) {
+        const cdnBlob = await cdnRes.blob();
+        if (cdnBlob && cdnBlob.size > 500) {
+          return cdnBlob;
+        }
+      }
+    } catch (cdnErr) {
+      console.warn("CloudFront CDN PDF fetch failed, falling back to render:", cdnErr);
+    }
+  }
+
   let pdfBlob: Blob;
+  let renderedViaChrome = false;
 
   try {
     const html = await prepareReportHtmlAsync(printContainer);
     pdfBlob = await generateNativePdfBlob(html, safeFilename);
+    renderedViaChrome = true;
   } catch (_serverErr) {
     console.warn("Primary native vector PDF engine encountered an issue, falling back to client engine:", _serverErr);
-    try {
-      pdfBlob = await generatePristineClientPdf(printContainer, safeFilename);
-    } catch (fallbackErr) {
-      throw fallbackErr;
-    }
+    pdfBlob = await generatePristineClientPdf(printContainer, safeFilename);
   }
+
+  // Persist generated vector PDF to AWS S3 / CloudFront in background so subsequent views/downloads take < 50ms
+  if (renderedViaChrome && reportId) {
+    uploadPdfToCdnCache({
+      reportId,
+      pdfBlob,
+      filename: safeFilename,
+      optionsHash,
+      onPdfCached,
+    }).catch(() => {});
+  }
+
+  return pdfBlob;
+}
+
+/**
+ * Opens crisp Vector PDF inside a new browser tab (Labsmart-style instant Chrome PDF viewer).
+ * Opens directly from AWS CloudFront CDN (< 50ms, 0% server load) when already cached;
+ * otherwise renders once via Chromium vector engine, opens immediately, and caches to S3 + CloudFront.
+ */
+export async function openNativePdfInNewTab(options: GeneratePdfOptions): Promise<void> {
+  const {
+    optionsHash,
+    cachedPdfUrl,
+    cachedPdfHash,
+  } = options;
+
+  const canUseCdnCache =
+    Boolean(cachedPdfUrl) &&
+    (!optionsHash || !cachedPdfHash || cachedPdfHash === optionsHash);
+
+  if (canUseCdnCache && cachedPdfUrl) {
+    window.open(cachedPdfUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  // Open target tab synchronously on click so Chrome popup blocker never blocks the PDF view
+  const pdfTab = window.open("", "_blank");
+  if (pdfTab && pdfTab.document) {
+    pdfTab.document.write(
+      `<!DOCTYPE html><html><head><title>Preparing Report PDF...</title></head><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;background:#18181b;color:#f4f4f5;"><div style="text-align:center"><div style="font-size:15px;font-weight:600;margin-bottom:6px">Preparing High-Resolution Vector PDF...</div><div style="font-size:12px;color:#a1a1aa">Opening in Chrome PDF viewer shortly</div></div></body></html>`
+    );
+    pdfTab.document.close();
+  }
+
+  try {
+    const pdfBlob = await resolveVectorPdfBlob(options);
+    const blobUrl = URL.createObjectURL(pdfBlob);
+
+    if (pdfTab && !pdfTab.closed) {
+      pdfTab.location.href = blobUrl;
+    } else {
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+    }
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    if (pdfTab && !pdfTab.closed) {
+      pdfTab.close();
+    }
+    throw err;
+  }
+}
+
+/**
+ * Downloads a pixel-perfect Vector PDF directly to user's downloads folder.
+ * Reuses cached CloudFront CDN PDF when available, otherwise generates once via Chrome
+ * and caches to AWS S3 + CloudFront for zero-CPU subsequent clicks.
+ */
+export async function downloadNativePdf(options: GeneratePdfOptions): Promise<void> {
+  const safeFilename = options.filename || "LabReport.pdf";
+  const pdfBlob = await resolveVectorPdfBlob(options);
 
   // Trigger browser download
   const blobUrl = URL.createObjectURL(pdfBlob);
@@ -833,32 +983,11 @@ export async function downloadNativePdf({ printContainer, filename }: GeneratePd
 
 /**
  * Generates a pure PDF and returns it as a base64 Data URL for WhatsApp API dispatch.
- * Uses full inlined HTML vector engine with seamless fallback to pristine client engine.
+ * Reuses cached CloudFront CDN PDF when available, otherwise renders once and caches to S3 + CloudFront.
  */
-export async function getNativePdfBase64({ printContainer, filename }: GeneratePdfOptions): Promise<string> {
-  const safeFilename = filename || "LabReport.pdf";
-  let pdfBlob: Blob;
-
-  try {
-    const html = await prepareReportHtmlAsync(printContainer);
-    pdfBlob = await generateNativePdfBlob(html, safeFilename);
-  } catch (_serverErr) {
-    console.warn("Primary native vector PDF engine encountered an issue, falling back to client engine:", _serverErr);
-    pdfBlob = await generatePristineClientPdf(printContainer, safeFilename);
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Failed to convert PDF blob to Data URL"));
-      }
-    };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(pdfBlob);
-  });
+export async function getNativePdfBase64(options: GeneratePdfOptions): Promise<string> {
+  const pdfBlob = await resolveVectorPdfBlob(options);
+  return blobToDataUrl(pdfBlob);
 }
 
 /**

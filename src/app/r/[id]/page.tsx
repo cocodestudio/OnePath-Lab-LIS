@@ -329,6 +329,7 @@ export default function PublicReportVerificationPage() {
       await downloadNativePdf({
         printContainer: printRef.current,
         filename,
+        cachedPdfUrl: report?.pdfUrl || report?.pdf_url || null,
       });
     } catch (err: any) {
       console.error("Public QR PDF download error:", err);

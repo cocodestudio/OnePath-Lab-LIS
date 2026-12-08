@@ -45,6 +45,7 @@ import {
   sanitizeReportPdfHtml,
   isSafePdfSubresourceRequest,
 } from "../src/lib/pdf-html-sanitize";
+import { computeReportPdfOptionsHash } from "../src/lib/pdf-report-downloader";
 import {
   isParamFormulaCalculated,
   canParamBeCalculatedInReport,
@@ -5713,16 +5714,16 @@ assert(
   "[SEC-09 PDF SSRF DEFENSE & CACHE PRUNING] Download PDF endpoint blocks loopback, cloud metadata IPs, and automatically prunes stale disk cache"
 );
 
-// 70.9 Instant PDF Background Pre-warming & A4 Shimmer Skeleton
+// 70.9 Instant CloudFront CDN PDF Reuse & A4 Shimmer Skeleton
 const previewDialogSrc70 = fs.readFileSync(path.resolve(__dirname, "../src/components/print-preview-dialog.tsx"), "utf-8");
 const pdfDownloaderSrc70 = fs.readFileSync(path.resolve(__dirname, "../src/lib/pdf-report-downloader.ts"), "utf-8");
 assert(
   previewDialogSrc70.includes("ReportPreviewShimmer") &&
-  previewDialogSrc70.includes("prefetchNativePdf") &&
+  previewDialogSrc70.includes("cachedCdnPdf") &&
   previewDialogSrc70.includes("isPreviewReady") &&
-  pdfDownloaderSrc70.includes("prefetchNativePdf") &&
+  pdfDownloaderSrc70.includes("computeReportPdfOptionsHash") &&
   pdfDownloaderSrc70.includes("clientPdfBlobCache"),
-  "[INSTANT PDF & SHIMMER PREVIEW] Print preview displays A4 shimmer skeleton while pre-warming vector PDF in background for instant download"
+  "[INSTANT PDF & SHIMMER PREVIEW] Print preview displays A4 shimmer skeleton and reuses cached CloudFront vector PDF for instant download"
 );
 
 // ==============================================================================
@@ -7480,11 +7481,11 @@ assert(
   "[FAST ASYNC WHATSAPP DISPATCH] All WhatsApp dispatchers pass async: true for < 100ms background queue response"
 );
 
-// 90.7 Background PDF Blob Prefetching
+// 90.7 CloudFront S3 PDF Caching & Reuse for WhatsApp/Print
 assert(
-  fullscreenPrintModalSrc.includes("prefetchNativePdf") &&
-  printPreviewDialogSrc90.includes("prefetchNativePdf"),
-  "[PREFETCH PDF CACHE] Pre-warms native PDF vector blob in background for instant 0ms WhatsApp dispatch"
+  fullscreenPrintModalSrc.includes("cachedCdnPdf") &&
+  printPreviewDialogSrc90.includes("cachedCdnPdf"),
+  "[PREFETCH PDF CACHE] Reuses cached AWS CloudFront/S3 PDF URL & hash for zero-CPU Print & WhatsApp dispatch"
 );
 
 // 90.8 Patient Mobile Prompt Dialog
@@ -10072,6 +10073,40 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     isSafePdfSubresourceRequest("http://10.0.0.5/secret.json", "image", ["app.onepathlab.com"]) === false &&
     isSafePdfSubresourceRequest("http://localhost:8000/api/internal", "xhr", ["app.onepathlab.com"]) === false,
     "[PDF SUBRESOURCE SSRF] Allows fonts/CDNs/inlined images while blocking IMDS/LAN/file/XHR SSRF"
+  );
+
+  const hashA = computeReportPdfOptionsHash({
+    reportId: "rep-1",
+    updatedAt: "2026-12-08T10:00:00Z",
+    status: "APPROVED",
+    printWithHeaderFooter: true,
+    separatePagePerTest: false,
+    hideInterpretation: false,
+  });
+  const hashB = computeReportPdfOptionsHash({
+    reportId: "rep-1",
+    updatedAt: "2026-12-08T10:00:00Z",
+    status: "APPROVED",
+    printWithHeaderFooter: false,
+    separatePagePerTest: false,
+    hideInterpretation: false,
+  });
+  assert(
+    hashA.length === 16 && hashA !== hashB,
+    "[PDF CACHE HASH] Deterministic 16-hex fingerprint invalidates when print options change"
+  );
+
+  const modalSrcPdf = fs.readFileSync(path.join(__dirname, "../src/components/fullscreen-print-report-modal.tsx"), "utf8");
+  const dialogSrcPdf = fs.readFileSync(path.join(__dirname, "../src/components/print-preview-dialog.tsx"), "utf8");
+  const downloaderSrcPdf = fs.readFileSync(path.join(__dirname, "../src/lib/pdf-report-downloader.ts"), "utf8");
+  assert(
+    !modalSrcPdf.includes("prefetchNativePdf(") &&
+    !dialogSrcPdf.includes("prefetchNativePdf(") &&
+    modalSrcPdf.includes("openNativePdfInNewTab") &&
+    dialogSrcPdf.includes("openNativePdfInNewTab") &&
+    downloaderSrcPdf.includes("height: 1120px !important;") &&
+    !downloaderSrcPdf.includes("table-layout: fixed !important;"),
+    "[PDF PERF & LAYOUT] Disables auto-prefetch CPU drain, adds New Tab CloudFront PDF open, and preserves exact 1120px layout"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
