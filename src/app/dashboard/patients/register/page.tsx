@@ -50,6 +50,7 @@ import {
   type ReportLayoutSettings,
   defaultReportLayoutSettings,
   normalizeReportSettings,
+  safePersistLocalSettings,
   getNextSequentialBarcode,
   requestAtomicSequentialBarcodes,
 } from "@/lib/report-settings";
@@ -1305,44 +1306,78 @@ function RegisterPatientPage() {
   };
 
   const handleSaveIntakeRulesModal = async () => {
+    const previousFields = intakeFields.map((f) => ({ ...f }));
+    const safeFields = tempIntakeFields.map((f) => {
+      const isCore = f.key === "phone" || f.key === "address" || f.key === "name" || f.key === "ageGender" || f.key === "refDoctor";
+      return isCore ? { ...f, enabled: true } : f;
+    });
+
     try {
       setSavingIntakeRules(true);
-      const safeFields = tempIntakeFields.map(f => {
-        const isCore = f.key === "phone" || f.key === "address" || f.key === "name" || f.key === "ageGender" || f.key === "refDoctor";
-        return isCore ? { ...f, enabled: true } : f;
-      });
-      setIntakeFields(safeFields);
-      setTempIntakeFields(safeFields);
-      localStorage.setItem("lis_intake_fields", JSON.stringify(safeFields));
 
-      if (labInfo) {
-        const currentReportSettings = labInfo.report_settings || labInfo.reportSettings || {};
-        const updatedReportSettings = {
-          ...currentReportSettings,
-          intakeFields: safeFields,
-        };
-        await fetchFromLaravel("/lab", {
-          method: "PUT",
-          body: JSON.stringify({
-            report_settings: updatedReportSettings,
-          }),
-        });
-        try {
-          const cached = localStorage.getItem("lis_cached_report_settings");
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed && typeof parsed === "object") {
-              parsed.intakeFields = safeFields;
-              localStorage.setItem("lis_cached_report_settings", JSON.stringify(parsed));
-            }
-          }
-          window.dispatchEvent(new Event("lis_settings_updated"));
-        } catch { }
+      let activeLab = labInfo;
+      if (!activeLab) {
+        activeLab = await fetchFromLaravel("/lab", { skipCache: true });
+        if (activeLab) setLabInfo(activeLab);
       }
+
+      const currentReportSettings = activeLab?.report_settings || activeLab?.reportSettings || {};
+      const updatedReportSettings = {
+        ...currentReportSettings,
+        intakeFields: safeFields,
+      };
+
+      const updatedLab = await fetchFromLaravel("/lab", {
+        method: "PUT",
+        body: JSON.stringify({
+          report_settings: updatedReportSettings,
+        }),
+      });
+
+      const returnedRs = updatedLab?.report_settings || updatedLab?.reportSettings || updatedReportSettings;
+      const syncedReportSettings = normalizeReportSettings(returnedRs);
+      const persistedFields = (syncedReportSettings.intakeFields && syncedReportSettings.intakeFields.length > 0)
+        ? syncedReportSettings.intakeFields
+        : safeFields;
+
+      if (updatedLab) {
+        setLabInfo(updatedLab);
+      }
+      setReportSettings(syncedReportSettings);
+      setIntakeFields(persistedFields);
+      setTempIntakeFields(persistedFields);
+
+      clearApiCache("/lab");
+      clearApiCache("/reports");
+      try {
+        localStorage.removeItem("lis_cached_lab");
+        safePersistLocalSettings("lis_intake_fields", persistedFields);
+        const existingCachedRs = (() => {
+          try {
+            const raw = localStorage.getItem("lis_cached_report_settings");
+            return raw ? JSON.parse(raw) : {};
+          } catch {
+            return {};
+          }
+        })();
+        safePersistLocalSettings("lis_cached_report_settings", {
+          ...(existingCachedRs && typeof existingCachedRs === "object" ? existingCachedRs : {}),
+          ...syncedReportSettings,
+          intakeFields: persistedFields,
+        });
+        window.dispatchEvent(new Event("lis_settings_updated"));
+      } catch {}
+
       setIsSettingsOpen(false);
-    } catch (e) {
+      toastSuccess("Saved!", "Patient intake field rules saved permanently.");
+    } catch (e: any) {
       console.error("Error saving intake rules:", e);
-      setIsSettingsOpen(false);
+      setIntakeFields(previousFields);
+      setTempIntakeFields(previousFields);
+      try {
+        safePersistLocalSettings("lis_intake_fields", previousFields);
+      } catch {}
+      toastError("Save Failed", e?.message || "Could not save intake field rules. Admin or Settings access is required.");
     } finally {
       setSavingIntakeRules(false);
     }

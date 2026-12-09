@@ -43,6 +43,7 @@ import {
   type DoctorSignatureConfig,
   defaultReportLayoutSettings,
   normalizeReportSettings,
+  safePersistLocalSettings,
   REPORT_FONTS,
   getReportFontStack,
   peekNextBarcode,
@@ -706,7 +707,7 @@ function SettingsContent() {
 
   const fetchSettings = async () => {
     try {
-      const lab = await fetchFromLaravel("/lab?include_letterhead=1");
+      const lab = await fetchFromLaravel("/lab?include_letterhead=1", { skipCache: true });
       if (lab) {
         let rawBg = lab.printBgImage || lab.print_bg_image || null;
         if (!rawBg) {
@@ -1058,15 +1059,17 @@ function SettingsContent() {
       setSettings(saved);
       setLayoutSettings(syncedLayoutSettings);
 
-      // Invalidate API cache so all open pages/reports immediately get fresh lab settings
+      // Invalidate API & stale snapshot caches so all open pages/reports immediately get fresh lab settings
       clearApiCache("/lab");
+      clearApiCache("/reports");
       clearApiCache("/settings");
       try {
-        localStorage.setItem("lis_cached_report_settings", JSON.stringify(syncedLayoutSettings));
-        localStorage.setItem("lis_cached_print_settings", JSON.stringify(saved));
-        localStorage.setItem("lis_cached_bill_settings", JSON.stringify(billSettings));
+        localStorage.removeItem("lis_cached_lab");
+        safePersistLocalSettings("lis_cached_report_settings", syncedLayoutSettings);
+        safePersistLocalSettings("lis_cached_print_settings", saved);
+        safePersistLocalSettings("lis_cached_bill_settings", billSettings);
         if (syncedLayoutSettings.intakeFields) {
-          localStorage.setItem("lis_intake_fields", JSON.stringify(syncedLayoutSettings.intakeFields));
+          safePersistLocalSettings("lis_intake_fields", syncedLayoutSettings.intakeFields);
         }
         window.dispatchEvent(new Event("lis_settings_updated"));
       } catch {}
@@ -1922,8 +1925,9 @@ function SettingsContent() {
                       const synced = returnedRs ? normalizeReportSettings(returnedRs) : { ...layoutSettings, barcodeSeries: activeSeries };
                       setLayoutSettings(synced);
                       clearApiCache("/lab");
+                      clearApiCache("/reports");
+                      safePersistLocalSettings("lis_cached_report_settings", synced);
                       try {
-                        localStorage.setItem("lis_cached_report_settings", JSON.stringify(synced));
                         window.dispatchEvent(new Event("lis_settings_updated"));
                       } catch {}
                       setToast({

@@ -1,3 +1,5 @@
+import { camelizeSettingsKeys } from "./report-settings";
+
 export const ALL_BILL_ORDERING_FIELDS = [
   "Bill ID",
   "Day wise ID",
@@ -163,7 +165,15 @@ export const defaultBillLayoutSettings: BillLayoutSettings = {
 };
 
 export function normalizeBillSettings(raw: any): BillLayoutSettings {
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = {};
+    }
+  }
   if (!raw || typeof raw !== "object") return { ...defaultBillLayoutSettings };
+  raw = camelizeSettingsKeys(raw);
 
   const res: BillLayoutSettings = {
     ...defaultBillLayoutSettings,
@@ -226,7 +236,7 @@ export function normalizeBillSettings(raw: any): BillLayoutSettings {
   const showPackageTests = raw.showPackageTests ?? raw.show_package_tests;
   if (showPackageTests !== undefined) res.showPackageTests = Boolean(showPackageTests);
 
-  const showB2BModal = raw.showB2BModal ?? raw.show_b2b_modal;
+  const showB2BModal = raw.showB2BModal ?? raw.showB2bModal ?? raw.show_b2b_modal;
   if (showB2BModal !== undefined) res.showB2BModal = Boolean(showB2BModal);
 
   const showQrCode = raw.showQrCode ?? raw.show_qr_code;

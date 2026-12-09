@@ -552,6 +552,52 @@ export const defaultReportLayoutSettings: ReportLayoutSettings = {
   separatePagePerTest: false,
 };
 
+/**
+ * Safely writes a JSON settings key to localStorage. If browser storage quota (~5MB) is full due to
+ * large catalog/letterhead caches, evicts non-authoritative heavy caches and retries so settings never stay stale.
+ */
+export function safePersistLocalSettings(key: string, value: unknown): boolean {
+  if (typeof window === "undefined") return false;
+  const serialized = typeof value === "string" ? value : JSON.stringify(value);
+  try {
+    localStorage.setItem(key, serialized);
+    return true;
+  } catch {
+    try {
+      localStorage.removeItem("lis_cached_tests");
+      localStorage.removeItem("lis_cached_tests_picker");
+      localStorage.removeItem("lis_cached_lab");
+      localStorage.removeItem("lis_cached_letterhead");
+      localStorage.setItem(key, serialized);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * Recursively convert any legacy snake_case keys inside settings payloads to camelCase
+ * while preserving explicit camelCase keys and string/primitive values untouched.
+ */
+export function camelizeSettingsKeys<T = any>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => camelizeSettingsKeys(item)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      const normalizedVal = camelizeSettingsKeys(v);
+      const camelKey = k.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+      if (camelKey === k || !(camelKey in out)) {
+        out[camelKey] = normalizedVal;
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export function normalizeReportSettings(raw: any): ReportLayoutSettings {
   if (typeof raw === "string") {
     try {
@@ -563,6 +609,7 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
   if (!raw || typeof raw !== "object") {
     raw = {};
   }
+  raw = camelizeSettingsKeys(raw);
 
   // Fallback to cached settings in localStorage if raw has no doctor signatures configured
   if (!raw.doctorSignatures && !raw.doctor_signatures && !raw.doctorSignature && !raw.doctor_signature) {
@@ -637,7 +684,7 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
         ...def,
         enabled: isCoreDemographic ? true : (match.enabled !== undefined ? !!match.enabled : def.enabled),
         required: match.required !== undefined ? !!match.required : def.required,
-        showOnReport: match.showOnReport !== undefined ? !!match.showOnReport : def.showOnReport,
+        showOnReport: (match.showOnReport ?? match.show_on_report) !== undefined ? !!(match.showOnReport ?? match.show_on_report) : def.showOnReport,
       };
     });
   }
@@ -686,18 +733,20 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
 
   const rawColOrder = raw.columnOrder || raw.column_order || raw.spacing?.columnOrder;
   const validCols = new Set(["testDescription", "result", "flag", "refRange", "unit"]);
+  let hasExplicitColOrder = false;
   if (Array.isArray(rawColOrder) && rawColOrder.length === 5) {
     const cleaned = Array.from(new Set(rawColOrder.filter((k: any) => validCols.has(k))));
     if (cleaned.length === 5) {
       res.columnOrder = cleaned as any;
+      hasExplicitColOrder = true;
     }
   }
-  if (!Array.isArray(res.columnOrder) || res.columnOrder.length !== 5) {
+  if (!hasExplicitColOrder) {
     res.columnOrder = res.spacing.interchangeColumns
       ? ["testDescription", "result", "flag", "unit", "refRange"]
       : ["testDescription", "result", "flag", "refRange", "unit"];
-  } else {
-    // Sync legacy interchangeColumns when columnOrder follows swapped Unit/RefRange tail
+  } else if (Array.isArray(res.columnOrder)) {
+    // Sync legacy interchangeColumns when columnOrder was explicitly provided
     const unitIdx = res.columnOrder.indexOf("unit");
     const refIdx = res.columnOrder.indexOf("refRange");
     if (unitIdx !== -1 && refIdx !== -1) {

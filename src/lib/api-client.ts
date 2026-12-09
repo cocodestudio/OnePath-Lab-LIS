@@ -412,7 +412,8 @@ function autoInvalidateCache(endpoint: string) {
   } else if (ep.includes("collection-center")) {
     markApiCacheStale("/collection-centers");
   } else if (ep.includes("lab")) {
-    markApiCacheStale("/lab");
+    clearApiCache("/lab");
+    clearApiCache("/reports");
   }
 }
 

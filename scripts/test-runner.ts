@@ -10127,6 +10127,84 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[PDF VERCEL BUNDLE & FALLBACK GUARD] Bundles @sparticuz/chromium/bin in Vercel NFT, eliminates disabled-JS page.evaluate deadlock, strips quoted headless arg, compresses >450KB data URLs, fixes Tailwind html2canvas baseline shift, and enables Doctor Portal CloudFront reuse"
   );
 
+  // Settings & Intake Field Rules Persistence Guardrails (including legacy nested snake_case DB payloads)
+  const { normalizeReportSettings: normRsTest } = require("../src/lib/report-settings");
+  const roundTripRs = normRsTest({
+    typography: {
+      font_family: "Roboto",
+      test_parameter_font_size: 11,
+      line_below_each_parameter_row: false,
+      proper_case_test_names: true,
+    },
+    flags: {
+      high_color: "#dc2626",
+      low_color: "#1d4ed8",
+      enabled: true,
+      bold_only_result_and_flag: false,
+      show_arrows: true,
+    },
+    fields_to_show: { test_method: false, phone_number: false },
+    spacing: { interchange_columns: true, test_parameters: 16 },
+    column_width: { test_description: 40, ref_range: 18 },
+    column_labels: { test_description: "INVESTIGATION" },
+    intake_fields: [
+      { key: "email", enabled: true, required: true, show_on_report: false },
+      { key: "aadhaarNo", enabled: true, required: true, showOnReport: true },
+    ],
+  });
+  const emailRule = roundTripRs.intakeFields.find((f: any) => f.key === "email");
+  const aadhaarRule = roundTripRs.intakeFields.find((f: any) => f.key === "aadhaarNo");
+  assert(
+    roundTripRs.typography.fontFamily === "Roboto" &&
+    roundTripRs.typography.testParameterFontSize === 11 &&
+    roundTripRs.typography.lineBelowEachParameterRow === false &&
+    roundTripRs.typography.properCaseTestNames === true &&
+    roundTripRs.flags.highColor === "#dc2626" &&
+    roundTripRs.flags.lowColor === "#1d4ed8" &&
+    roundTripRs.flags.boldOnlyResultAndFlag === false &&
+    roundTripRs.flags.showArrows === true &&
+    roundTripRs.fieldsToShow.testMethod === false &&
+    roundTripRs.fieldsToShow.phoneNumber === false &&
+    roundTripRs.spacing.interchangeColumns === true &&
+    roundTripRs.spacing.testParameters === 16 &&
+    roundTripRs.columnWidth.testDescription === 40 &&
+    roundTripRs.columnWidth.refRange === 18 &&
+    roundTripRs.columnLabels.testDescription === "INVESTIGATION" &&
+    Boolean(emailRule?.enabled) &&
+    emailRule?.showOnReport === false &&
+    Boolean(aadhaarRule?.enabled && aadhaarRule?.required && aadhaarRule?.showOnReport),
+    "[REPORT SETTINGS NORMALIZER] Converts legacy nested snake_case DB keys cleanly without losing customizations"
+  );
+
+  const snakeBill = normalizeBillSettings({
+    show_b2_b_modal: true,
+    margins: { patient_details_bottom_spacing: 22, top: 15 },
+    upi: { show: true, upi_id: "lab@upi", qr_width: 96, qr_height: 96 },
+  } as any);
+  assert(
+    snakeBill.showB2BModal === true &&
+    snakeBill.margins.patientDetailsBottomSpacing === 22 &&
+    snakeBill.margins.top === 15 &&
+    snakeBill.upi.show === true &&
+    snakeBill.upi.upiId === "lab@upi" &&
+    snakeBill.upi.qrWidth === 96,
+    "[BILL SETTINGS NORMALIZER] Converts legacy nested snake_case bill_settings (including B2B & UPI/margins) to camelCase"
+  );
+
+  const apiClientSrcSett = fs.readFileSync(path.join(__dirname, "../src/lib/api-client.ts"), "utf8");
+  const settingsPageSrcSett = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/settings/page.tsx"), "utf8");
+  const registerPageSrcSett = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  assert(
+    apiClientSrcSett.includes('clearApiCache("/lab")') &&
+    settingsPageSrcSett.includes('fetchFromLaravel("/lab?include_letterhead=1", { skipCache: true })') &&
+    settingsPageSrcSett.includes("safePersistLocalSettings") &&
+    settingsPageSrcSett.includes('clearApiCache("/reports")') &&
+    registerPageSrcSett.includes("safePersistLocalSettings") &&
+    registerPageSrcSett.includes("toastError(\"Save Failed\"") &&
+    registerPageSrcSett.includes("setIntakeFields(previousFields)"),
+    "[SETTINGS & INTAKE RULES SYNC] Clears stale /lab and /reports caches on mutation, recovers localStorage quota, and surfaces/reverts Intake Rules API errors instead of failing silently"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
