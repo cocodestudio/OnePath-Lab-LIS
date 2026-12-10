@@ -10205,6 +10205,32 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[SETTINGS & INTAKE RULES SYNC] Clears stale /lab and /reports caches on mutation, recovers localStorage quota, and surfaces/reverts Intake Rules API errors instead of failing silently"
   );
 
+  // Center & B2B Partner Exact Matching Guardrails
+  const {
+    resolveCenterBySelection,
+    resolveB2bPartnerBySelection,
+  } = require("../src/lib/center-matching");
+  const mockCenters = [
+    { id: 101, name: "MEDLIFE DIAGNOSTICS", lab_name: "ACCLIN PATHLAB'S PVT. LTD.", role: "B2B", rate_tier: "MEDIUM" },
+    { id: 102, name: "MEDLIFE", lab_name: "ACCLIN PATHLAB'S PVT. LTD.", role: "COLLECTION_CENTER", center_code: "CC-MED" },
+    { id: 103, name: "CARE HUB", lab_name: "Care Unique Lab", role: "B2B" },
+  ];
+  assert(
+    resolveB2bPartnerBySelection(mockCenters, "MEDLIFE", "ACCLIN PATHLAB'S PVT. LTD.") === null &&
+    resolveCenterBySelection(mockCenters, "MEDLIFE", "ACCLIN PATHLAB'S PVT. LTD.")?.id === 102 &&
+    resolveB2bPartnerBySelection(mockCenters, "MEDLIFE DIAGNOSTICS", "ACCLIN PATHLAB'S PVT. LTD.")?.id === 101 &&
+    resolveB2bPartnerBySelection(mockCenters, "ACCLIN PATHLAB'S PVT. LTD. CC", "ACCLIN PATHLAB'S PVT. LTD.") === null &&
+    resolveB2bPartnerBySelection(mockCenters, "Care Unique Lab", "ACCLIN PATHLAB'S PVT. LTD.")?.id === 103 &&
+    resolveCenterBySelection(mockCenters, "Main Lab", "ACCLIN PATHLAB'S PVT. LTD.") === null,
+    "[CENTER & B2B MATCHING] Prevents substring overlap and parent lab_name collision from linking wrong B2B partner"
+  );
+  assert(
+    registerPageSrcSett.includes("resolveB2bPartnerBySelection") &&
+    registerPageSrcSett.includes("resolveCenterBySelection") &&
+    !registerPageSrcSett.includes("B2B Partner Intake:"),
+    "[REGISTER B2B WIRING & BADGE HIDE] Register page uses exact B2B/center resolver and hides the B2B Partner Intake banner from UI"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

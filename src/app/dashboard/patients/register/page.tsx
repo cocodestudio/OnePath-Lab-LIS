@@ -57,6 +57,7 @@ import {
 import { getStoredPackages, fetchPackagesFromApi, type LabPackage, saveReportPackage, resolvePackageTestIds } from "@/lib/packages";
 const InvoiceSheet = dynamic(() => import("@/components/invoice-sheet").then(m => m.InvoiceSheet), { ssr: false });
 import { normalizeBillSettings, type BillLayoutSettings } from "@/lib/bill-settings";
+import { resolveCenterBySelection, resolveB2bPartnerBySelection } from "@/lib/center-matching";
 import { printInvoiceElement } from "@/lib/print-invoice";
 import { printBarcodeLabels, getSavedThermalLabelPreset } from "@/lib/print-barcode";
 import { getNativePdfBase64, downloadNativePdf, prefetchNativePdf } from "@/lib/pdf-report-downloader";
@@ -588,6 +589,7 @@ function RegisterPatientPage() {
   const [isDoctorActive, setIsDoctorActive] = useState<boolean>(true);
   const [editingDoctor, setEditingDoctor] = useState<{ oldName: string; newName: string } | null>(null);
 
+  const [labInfo, setLabInfo] = useState<any>(null);
   const [collectionPoints, setCollectionPoints] = useState<string[]>(defaultCollectionPoints);
   const [collectionCentersList, setCollectionCentersList] = useState<any[]>([]);
   const [collectedAtSelect, setCollectedAtSelect] = useState("Main Lab");
@@ -596,49 +598,23 @@ function RegisterPatientPage() {
   const [editingCollectionPoint, setEditingCollectionPoint] = useState<{ oldName: string; newName: string } | null>(null);
 
   const selectedB2bCenter = useMemo(() => {
-    const rawRole = (
-      (typeof window !== "undefined" ? getStoredUser()?.role : "") ||
-      currentUserRole ||
-      ""
-    ).toUpperCase().trim();
+    const stored = typeof window !== "undefined" ? getStoredUser() : null;
+    const rawRole = ((stored?.role || currentUserRole || "") as string).toUpperCase().trim();
     if (rawRole === "COLLECTION_CENTER" || rawRole === "COLLECTION_CENTRE" || rawRole === "RECEPTIONIST" || rawRole === "B2B") {
       return null;
     }
     if (isB2B || isCollectionCenter || isReceptionist) return null;
-    if (!collectedAtSelect || collectedAtSelect === "Main Lab") return null;
-    const selNorm = collectedAtSelect.trim().toLowerCase();
-    return (
-      collectionCentersList.find((c: any) => {
-        const isB2B = (c.role && String(c.role).toUpperCase() === "B2B") || c.is_b2b;
-        if (!isB2B) return false;
-        const cName = (c.name || "").trim().toLowerCase();
-        const cLab = (c.lab_name || "").trim().toLowerCase();
-        return (
-          (cName && (cName === selNorm || selNorm.includes(cName) || cName.includes(selNorm))) ||
-          (cLab && (cLab === selNorm || selNorm.includes(cLab) || cLab.includes(selNorm)))
-        );
-      }) || null
-    );
-  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter, isReceptionist, currentUserRole]);
+    const parentLabName = labInfo?.name || stored?.lab_name || stored?.lab?.name || "";
+    return resolveB2bPartnerBySelection(collectionCentersList, collectedAtSelect, parentLabName);
+  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter, isReceptionist, currentUserRole, labInfo]);
 
-  // Matches any Collection Center OR B2B Partner from collectionCentersList
+  // Matches any Collection Center OR B2B Partner from collectionCentersList using strict exact matching
   const selectedMatchedCenter = useMemo(() => {
     if (isB2B || isCollectionCenter) return null;
-    if (!collectedAtSelect || collectedAtSelect === "Main Lab") return null;
-    const selNorm = collectedAtSelect.trim().toLowerCase();
-    return (
-      collectionCentersList.find((c: any) => {
-        const cName = (c.name || "").trim().toLowerCase();
-        const cLab = (c.lab_name || c.labName || "").trim().toLowerCase();
-        const cCode = (c.center_code || c.centerCode || "").trim().toLowerCase();
-        return (
-          (cName && (cName === selNorm || selNorm.includes(cName) || cName.includes(selNorm))) ||
-          (cLab && (cLab === selNorm || selNorm.includes(cLab) || cLab.includes(selNorm))) ||
-          (cCode && (cCode === selNorm || selNorm.includes(cCode)))
-        );
-      }) || null
-    );
-  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter]);
+    const stored = typeof window !== "undefined" ? getStoredUser() : null;
+    const parentLabName = labInfo?.name || stored?.lab_name || stored?.lab?.name || "";
+    return resolveCenterBySelection(collectionCentersList, collectedAtSelect, parentLabName);
+  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter, labInfo]);
 
   const [phlebotomists, setPhlebotomists] = useState<string[]>(defaultPhlebotomists);
   const [collectedBySelect, setCollectedBySelect] = useState("Self / Lab Staff");
@@ -689,7 +665,6 @@ function RegisterPatientPage() {
       return next;
     });
   };
-  const [labInfo, setLabInfo] = useState<any>(null);
   const [reportSettings, setReportSettings] = useState<ReportLayoutSettings>(() => defaultReportLayoutSettings);
   const [billSettings, setBillSettings] = useState<BillLayoutSettings>(() => normalizeBillSettings({}));
   const registerPrintRef = useRef<HTMLDivElement>(null);
@@ -759,6 +734,8 @@ function RegisterPatientPage() {
   const getTestB2bPrice = useCallback((test: any) => {
     const mrp = Number(test?.price ?? 0);
     const partnerTier = (
+      selectedB2bCenter?.rate_tier ||
+      selectedB2bCenter?.rateTier ||
       (typeof window !== "undefined" ? getStoredUser()?.rate_tier || getStoredUser()?.rateTier : "") ||
       "HIGH"
     ).toUpperCase();
@@ -809,6 +786,8 @@ function RegisterPatientPage() {
   const getPackageB2bPrice = useCallback((pkg: any) => {
     const mrp = Number(pkg?.price ?? 0);
     const partnerTier = (
+      selectedB2bCenter?.rate_tier ||
+      selectedB2bCenter?.rateTier ||
       (typeof window !== "undefined" ? getStoredUser()?.rate_tier || getStoredUser()?.rateTier : "") ||
       "HIGH"
     ).toUpperCase();
@@ -3530,6 +3509,18 @@ function RegisterPatientPage() {
             vial_barcode: joinedBarcodes,
             vialBarcode: joinedBarcodes,
             vial_barcodes: activeVialBarcodes,
+            b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            collection_center_id: (isCollectionCenterUser && storedUser)
+              ? storedUser.id
+              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+                ? selectedMatchedCenter.id
+                : null,
+            collectionCenterId: (isCollectionCenterUser && storedUser)
+              ? storedUser.id
+              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+                ? selectedMatchedCenter.id
+                : null,
             meta: {
               ...(newPatient.meta || {}),
               collection_date_time: effectiveCollectionDateTime,
@@ -3551,6 +3542,13 @@ function RegisterPatientPage() {
                 createdByName: selectedB2bCenter.name,
                 created_by_role: "B2B",
                 createdByRole: "B2B",
+              } : {}),
+              ...((!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+                collection_center_id: selectedMatchedCenter.id,
+                collectionCenterId: selectedMatchedCenter.id,
+                collection_center_name: selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name,
+                center_code: selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode || "",
+                centerCode: selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode || "",
               } : {}),
             },
           },
@@ -4833,13 +4831,6 @@ function RegisterPatientPage() {
                             ))}
                           </SelectContent>
                         </Select>
-                        {selectedB2bCenter && (
-                          <div className="flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium">
-                            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-                            <span className="font-bold">B2B Partner Intake:</span>
-                            <span className="truncate">Sample linked to {selectedB2bCenter.name}&apos;s account &amp; wallet balance will be debited.</span>
-                          </div>
-                        )}
                       </div>
                     )}
 
