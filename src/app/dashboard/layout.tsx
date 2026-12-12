@@ -11,16 +11,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen h-[100dvh] max-h-[100dvh] w-full overflow-hidden bg-background fixed inset-0 md:static md:h-screen md:max-h-none" suppressHydrationWarning>
       <DashboardAuthGuard />
-      <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden h-full min-w-0" suppressHydrationWarning>
-        <Navbar />
-        <DashboardScroller>
-          <ModuleAccessGuard>{children}</ModuleAccessGuard>
-        </DashboardScroller>
-      </div>
-      <SubscriptionGate />
-      <AiGuideWidget />
-      <LimsInstallPill />
+      <SubscriptionGate>
+        <Sidebar />
+        <div className="flex flex-1 flex-col overflow-hidden h-full min-w-0" suppressHydrationWarning>
+          <Navbar />
+          <DashboardScroller>
+            <ModuleAccessGuard>{children}</ModuleAccessGuard>
+          </DashboardScroller>
+        </div>
+        <AiGuideWidget />
+        <LimsInstallPill />
+      </SubscriptionGate>
     </div>
   );
 }

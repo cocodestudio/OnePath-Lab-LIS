@@ -4714,7 +4714,9 @@ assert(
 // 51.3 Subscription Plan Metrics Single-Line Alignment & Responsive Pill Badges
 assert(
   labAccountPageSrc51.includes("rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 whitespace-nowrap shrink-0") &&
-  labAccountPageSrc51.includes("₹4,999.00 / year") &&
+  !labAccountPageSrc51.includes("₹4,999.00 / year") &&
+  !labAccountPageSrc51.includes("Available Subscription Tiers") &&
+  labAccountPageSrc51.includes("grid-cols-1 sm:grid-cols-3") &&
   labAccountPageSrc51.includes("whitespace-nowrap") &&
   labAccountPageSrc51.includes("Overlimit Active (Pay-As-You-Go)"),
   "[SUBSCRIPTION MOBILE LAYOUT & PILLS] Subscription plan displays single-line metrics, non-wrapping pill badges, and mobile-aligned meters"
@@ -10229,6 +10231,21 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     registerPageSrcSett.includes("resolveCenterBySelection") &&
     !registerPageSrcSett.includes("B2B Partner Intake:"),
     "[REGISTER B2B WIRING & BADGE HIDE] Register page uses exact B2B/center resolver and hides the B2B Partner Intake banner from UI"
+  );
+
+  // Full-Screen Non-Bypassable Subscription Renewal Gate
+  const subGateSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/subscription-gate.tsx"), "utf-8");
+  const dashLayoutSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/layout.tsx"), "utf-8");
+  assert(
+    dashLayoutSrc.includes("<SubscriptionGate>") &&
+    dashLayoutSrc.includes("</SubscriptionGate>") &&
+    subGateSrc.includes("if (!isLocked)") &&
+    subGateSrc.includes("+91 90457 57272") &&
+    subGateSrc.includes("api.whatsapp.com/send") &&
+    subGateSrc.includes("support@onepathlab.com") &&
+    subGateSrc.includes("Expired On") &&
+    !subGateSrc.includes("isAccountLabPage"),
+    "[SUBSCRIPTION GATE] Expired accounts render only non-bypassable full-screen renewal page with phone, WhatsApp, email, and expiry date"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
