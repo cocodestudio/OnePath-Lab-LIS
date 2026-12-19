@@ -10233,6 +10233,103 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[REGISTER B2B WIRING & BADGE HIDE] Register page uses exact B2B/center resolver and hides the B2B Partner Intake banner from UI"
   );
 
+  // B2B Separate Monthly Closing & Patient Payment History Guardrails
+  const {
+    buildB2bClosingCsv,
+    formatB2bPaymentHistoryText,
+  } = require("../src/lib/b2b-closing-export");
+  const sampleClosing = {
+    status: "success",
+    is_b2b_portal: false,
+    period: { mode: "monthly", month: 12, year: 2026, from_date: "2026-12-01", to_date: "2026-12-31", label: "December 2026", timezone: "Asia/Kolkata" },
+    partner: { id: 9, name: "Medlife Diagnostics", lab_name: "Medlife Diagnostics", rate_tier: "HIGH", rate_list_name: "Partner A Rate", wallet_balance: 2650, phone: "9811111111" },
+    partners: [],
+    closing_summary: {
+      opening_wallet_balance: 1000,
+      closing_wallet_balance: 2650,
+      current_live_wallet_balance: 2650,
+      credit_limit: 0,
+      total_patients: 2,
+      total_tests: 2,
+      total_mrp_sales: 1000,
+      total_b2b_sales: 700,
+      partner_margin: 300,
+      wallet_credits: 2000,
+      wallet_refunds: 0,
+      wallet_debits: 350,
+      direct_bill_payments: 200,
+      total_payments_received: 2200,
+      total_patient_paid: 550,
+      total_patient_due: 150,
+      net_month_balance: 2500,
+      net_payable_due: 0,
+    },
+    patients: [
+      {
+        id: "p1",
+        custom_id: "LAB-2026-0101",
+        name: "Rohan Sharma",
+        phone: "9811111111",
+        bill_custom_id: "OPL-INV-100101",
+        tests: ["CBC"],
+        tests_count: 1,
+        mrp_amount: 500,
+        b2b_amount: 350,
+        partner_margin: 150,
+        paid_amount: 350,
+        due_amount: 0,
+        wallet_debited: 350,
+        wallet_refunded: 0,
+        cash_upi_paid: 0,
+        payment_status: "PAID",
+        payment_history: [
+          { source: "WALLET", type: "DEBIT", method: "WALLET", transaction_id: "TXN-DEC-DB1", amount: 350, balance_after: 2650, description: "Test Charge", created_at: "2026-12-05T05:35:00Z", date_formatted: "05 Dec 2026, 11:05 AM" },
+        ],
+        created_at: "2026-12-05T05:30:00Z",
+        date_formatted: "05 Dec 2026, 11:00 AM",
+      },
+    ],
+    wallet_transactions: [
+      { id: 1, transaction_id: "TXN-DEC-CR1", type: "CREDIT", amount: 2000, balance_after: 3000, payment_method: "BANK_TRANSFER", description: "Dec Advance", status: "SUCCESS", created_at: "2026-12-02T04:30:00Z", date_formatted: "02 Dec 2026, 10:00 AM" },
+    ],
+  };
+  const csvOut = buildB2bClosingCsv(sampleClosing);
+  const histText = formatB2bPaymentHistoryText(sampleClosing.patients[0].payment_history);
+  assert(
+    csvOut.startsWith("\uFEFF") &&
+    csvOut.includes("MONTHLY B2B SALES REPORT WITH PATIENT PAYMENT HISTORY") &&
+    csvOut.includes("Medlife Diagnostics") &&
+    csvOut.includes("Rohan Sharma") &&
+    csvOut.includes("TXN-DEC-DB1") &&
+    !csvOut.includes("TXN-DEC-CR1") &&
+    !csvOut.includes("WALLET & CLOSING SETTLEMENT PASSBOOK") &&
+    histText.includes("WALLET: ₹350.00 [TXN-DEC-DB1]"),
+    "[B2B MONTHLY CLOSING CSV] Exports only Monthly B2B Sales with Patient Sales and Payment History without wallet passbook clutter"
+  );
+
+  const b2bAdminPageSrc = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/b2b/page.tsx"), "utf8");
+  const b2bRevenuePageSrc = fs.readFileSync(path.join(__dirname, "../src/app/dashboard/revenue/page.tsx"), "utf8");
+  const b2bClosingSrc = fs.readFileSync(path.join(__dirname, "../src/components/b2b-monthly-closing.tsx"), "utf8");
+  const staffMwSrc = fs.readFileSync(path.join(__dirname, "../../Backend/app/Http/Middleware/EnforceStaffModuleAccess.php"), "utf8");
+  const b2bSalesCtrlSrcCheck = fs.readFileSync(path.join(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/B2bSalesController.php"), "utf8");
+  assert(
+    b2bAdminPageSrc.includes("B2bMonthlyClosing") &&
+    b2bRevenuePageSrc.includes("B2bMonthlyClosing") &&
+    b2bAdminPageSrc.includes("onMouseEnter") &&
+    b2bRevenuePageSrc.includes("onMouseEnter") &&
+    !b2bRevenuePageSrc.includes("Sync Ledger") &&
+    !b2bRevenuePageSrc.includes("Generate B2B Statement") &&
+    !b2bClosingSrc.includes("Wallet Credits &amp; Settlement Passbook") &&
+    !b2bClosingSrc.includes(">Opening Balance<") &&
+    !b2bClosingSrc.includes(">Net Closing Payable<") &&
+    b2bClosingSrc.includes(">Total Patients<") &&
+    b2bClosingSrc.includes("sessionStorage.getItem(closingCacheKey)") &&
+    b2bSalesCtrlSrcCheck.includes("reports.results.test:id,name,parent_id") &&
+    staffMwSrc.includes("b2b/closing-statement") &&
+    staffMwSrc.includes("mod_revenue"),
+    "[B2B CLOSING DUAL PORTAL WIRING] Wires fast B2bMonthlyClosing into Admin & B2B Portal with Total Patients KPI, instant cache hydration, and lightweight SQL projection"
+  );
+
   // Full-Screen Non-Bypassable Subscription Renewal Gate
   const subGateSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/subscription-gate.tsx"), "utf-8");
   const dashLayoutSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/layout.tsx"), "utf-8");

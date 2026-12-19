@@ -18,6 +18,7 @@ import { normalizeBillSettings, defaultBillLayoutSettings, type BillLayoutSettin
 import { printInvoiceElement } from "@/lib/print-invoice";
 import { getNativePdfBase64, downloadNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
+import { B2bMonthlyClosing } from "@/components/b2b-monthly-closing";
 
 interface B2bClient {
   id: number | string;
@@ -77,6 +78,7 @@ interface PatientRecord {
 
 export default function B2bSalesPage() {
   const [partnerType, setPartnerType] = useState<"B2B" | "COLLECTION_CENTER">("B2B");
+  const [activeViewMode, setActiveViewMode] = useState<"SALES" | "CLOSING">("SALES");
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -561,6 +563,46 @@ export default function B2bSalesPage() {
         </div>
       </div>
 
+      {/* ── B2B Mode Tabs: Clients & Live Sales vs Separate Monthly Closing ── */}
+      {partnerType === "B2B" && (
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-border/80 bg-muted/40">
+          <button
+            type="button"
+            onClick={() => setActiveViewMode("SALES")}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeViewMode === "SALES"
+                ? "bg-card text-foreground shadow-xs border border-border/60"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Clients &amp; Live Sales
+          </button>
+          <button
+            type="button"
+            onMouseEnter={() => {
+              const now = new Date();
+              const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+              const q = new URLSearchParams({ month: String(now.getMonth() + 1), year: String(now.getFullYear()), timezone: tz });
+              if (selectedB2bId) q.set("b2b_user_id", selectedB2bId);
+              fetchFromLaravel(`/b2b/closing-statement?${q.toString()}`).catch(() => {});
+            }}
+            onClick={() => setActiveViewMode("CLOSING")}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeViewMode === "CLOSING"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <span>Monthly Closing &amp; Payment History</span>
+          </button>
+        </div>
+      )}
+
+      {partnerType === "B2B" && activeViewMode === "CLOSING" ? (
+        <B2bMonthlyClosing initialPartnerId={selectedB2bId} />
+      ) : (
+        <>
       {/* ── KPI Metric Cards (4 Cards) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Sales */}
@@ -1209,6 +1251,8 @@ export default function B2bSalesPage() {
           </div>
         )}
       </div>
+        </>
+      )}
       {/* ── High-End Printable Medical Invoice Modal ── */}
       <Dialog open={isInvoiceModalOpen} onOpenChange={setIsInvoiceModalOpen}>
         <DialogContent className="max-w-4xl w-[96vw] sm:w-full max-h-[92vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl bg-card border border-border/80 shadow-2xl print:max-h-none print:max-w-none print:w-full print:border-none print:shadow-none print:rounded-none print:bg-white print:p-0 print:m-0">

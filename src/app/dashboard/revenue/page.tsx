@@ -14,6 +14,7 @@ import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catal
 import { getTodayStr, getRecordLocalDate, shiftDate } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { B2bMonthlyClosing } from "@/components/b2b-monthly-closing";
 
 type DateFilterType = "SPECIFIC_DATE" | "WEEKLY" | "MONTHLY" | "YEARLY" | "CUSTOM";
 
@@ -74,6 +75,7 @@ export default function B2BRevenuePage() {
   const [customEndDate, setCustomEndDate] = useState<string>(() => getTodayStr());
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [activeRevenueTab, setActiveRevenueTab] = useState<"LEDGER" | "CLOSING">("LEDGER");
 
   // Pagination for Financial Ledger Table
   const [currentPage, setCurrentPage] = useState(1);
@@ -515,29 +517,45 @@ export default function B2BRevenuePage() {
             Audit of Total MRP volume, central lab wholesale margin, and partner B2B centre margins.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
-          <button
-            onClick={loadData}
-            disabled={isSyncing}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 h-10 px-3.5 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-bold shadow-xs hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <RefreshCw className={`h-4 w-4 shrink-0 ${isSyncing || loading ? "animate-spin text-purple-600" : ""}`} />
-            <span>Sync Ledger</span>
-          </button>
-
-          {/* User Requested: "Generate B2B Statement" button with instant CSV/Excel download */}
-          <Button
-            onClick={handleDownloadB2BStatementCSV}
-            className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-md gap-2 cursor-pointer hover:-translate-y-px active:scale-[0.98] transition-all whitespace-nowrap"
-            title="Download formatted .csv file in Excel format for the selected period"
-          >
-            <Download className="h-4 w-4 shrink-0" />
-            <span>Generate B2B Statement</span>
-          </Button>
-        </div>
       </div>
 
+      {/* ── Portal View Switcher: Revenue Ledger vs Monthly Closing ── */}
+      <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-border/80 bg-muted/40">
+        <button
+          type="button"
+          onClick={() => setActiveRevenueTab("LEDGER")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            activeRevenueTab === "LEDGER"
+              ? "bg-card text-foreground shadow-xs border border-border/60"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Revenue &amp; Margin Ledger
+        </button>
+        <button
+          type="button"
+          onMouseEnter={() => {
+            const now = new Date();
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+            const q = new URLSearchParams({ month: String(now.getMonth() + 1), year: String(now.getFullYear()), timezone: tz });
+            fetchFromLaravel(`/b2b/closing-statement?${q.toString()}`).catch(() => {});
+          }}
+          onClick={() => setActiveRevenueTab("CLOSING")}
+          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeRevenueTab === "CLOSING"
+              ? "bg-purple-600 text-white shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Calendar className="h-3.5 w-3.5" />
+          <span>Monthly Closing &amp; Payment History</span>
+        </button>
+      </div>
+
+      {activeRevenueTab === "CLOSING" ? (
+        <B2bMonthlyClosing />
+      ) : (
+        <>
       {/* ── Period Filter Selector Toolbar ── */}
       <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-2xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -977,6 +995,8 @@ export default function B2BRevenuePage() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
