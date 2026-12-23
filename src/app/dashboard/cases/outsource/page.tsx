@@ -2,16 +2,19 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Building2, Calendar, ChevronLeft, ChevronRight, Loader2, Clock,
   RefreshCw, X, Eye, Receipt, Stethoscope, CheckCircle2, AlertCircle,
   FileText, ArrowRight, PlusCircle, Paperclip, Upload, Trash2, ExternalLink,
   Search, Plus, Check, User, Phone, DollarSign, Printer, ChevronDown,
-  Boxes, FlaskConical
+  Boxes, FlaskConical, Edit2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { fetchFromLaravel } from "@/lib/api-client";
+import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
+import { isReadOnlyUser } from "@/lib/rbac-modules";
+import { filterOutsourceCasesInstant, buildOutsourceEditCachePayload } from "@/lib/outsource-cases-utils";
 import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
@@ -101,6 +104,7 @@ function getStorageFileUrl(path?: string | null): string {
 
 export default function OutsourceCasesPage() {
   const { toast } = useToast();
+  const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [cases, setCases] = useState<OutsourceCase[]>([]);
@@ -114,6 +118,24 @@ export default function OutsourceCasesPage() {
   });
   const [toDate, setToDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+
+  // Search & Instant Filter
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const [navigatingEditId, setNavigatingEditId] = useState<string | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const fetchSeqRef = useRef<number>(0);
+  const hasLoadedOnceRef = useRef<boolean>(false);
+  const hasLoadedDoctorStatsRef = useRef<boolean>(false);
+
+  const canEditPatients = useMemo(() => {
+    const u = getStoredUser();
+    if (!u) return true;
+    if (isReadOnlyUser(u)) return false;
+    const role = String(u.role || "").toUpperCase().trim();
+    return role !== "TECHNICIAN" && role !== "DOCTOR";
+  }, []);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -419,36 +441,96 @@ export default function OutsourceCasesPage() {
     }
   };
 
+  // Debounce backend search by 350ms while keeping client filtering 0ms instant
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
+
   // Fetch Outsource Cases
   const fetchCases = async (skipCache = false) => {
-    setLoading(true);
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    const seq = ++fetchSeqRef.current;
+
+    if (!hasLoadedOnceRef.current) {
+      setLoading(true);
+    } else {
+      setIsSearching(true);
+    }
+
     try {
       const params = new URLSearchParams();
       params.set("page", String(currentPage));
       params.set("per_page", String(perPage));
       if (selectedDoctor !== "ALL") params.set("doctor", selectedDoctor);
+      if (debouncedSearch) {
+        params.set("search", debouncedSearch);
+        if (hasLoadedDoctorStatsRef.current) {
+          params.set("skip_stats", "1");
+        }
+      }
 
       if (dateFilterMode !== "ALL") {
         if (fromDate) params.set("from_date", fromDate);
         if (toDate) params.set("to_date", toDate);
       }
 
-      const res = await fetchFromLaravel(`/outsource-cases?${params.toString()}`, { skipCache });
+      const res = await fetchFromLaravel(`/outsource-cases?${params.toString()}`, {
+        skipCache,
+        signal: controller.signal,
+      });
+      if (seq !== fetchSeqRef.current) return;
+
       if (res) {
+        hasLoadedOnceRef.current = true;
         setCases(Array.isArray(res.data) ? res.data : []);
         setTotalRecords(res.total || 0);
-        if (res.doctor_stats) setDoctorStats(res.doctor_stats);
+        if (res.doctor_stats) {
+          hasLoadedDoctorStatsRef.current = true;
+          setDoctorStats(res.doctor_stats);
+        }
       }
     } catch (err: any) {
+      if (controller.signal.aborted || err?.name === "AbortError") {
+        return;
+      }
       console.error("Error fetching outsource cases:", err);
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+        setIsSearching(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchCases();
-  }, [currentPage, perPage, selectedDoctor, fromDate, toDate, dateFilterMode]);
+    return () => {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+      }
+    };
+  }, [currentPage, perPage, selectedDoctor, debouncedSearch, fromDate, toDate, dateFilterMode]);
+
+  const displayedCases = useMemo(
+    () => filterOutsourceCasesInstant(cases, searchQuery),
+    [cases, searchQuery]
+  );
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    setDebouncedSearch("");
+    setCurrentPage(1);
+  };
 
   // Handle Preset Date Filter
   const handleDatePreset = (mode: "ALL" | "TODAY" | "7DAYS" | "30DAYS") => {
@@ -877,23 +959,57 @@ export default function OutsourceCasesPage() {
             </div>
           </div>
 
-          {/* 2. Referral Doctor Filter */}
-          <div className="w-full lg:w-auto min-w-[240px]">
-            <select
-              value={selectedDoctor}
-              onChange={(e) => {
-                setSelectedDoctor(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-xs font-semibold text-foreground focus:border-primary outline-none cursor-pointer shadow-2xs"
-            >
-              <option value="ALL">All Referral Doctors ({totalRecords} samples)</option>
-              {Object.entries(doctorStats).map(([doc, count]) => (
-                <option key={doc} value={doc}>
-                  {doc} ({count} {count === 1 ? "sample" : "samples"})
-                </option>
-              ))}
-            </select>
+          {/* 2. Fast Patient Search Bar & Referral Doctor Filter */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto lg:flex-1 lg:justify-end">
+            <div className="relative flex-1 sm:min-w-[260px] lg:max-w-sm">
+              {isSearching ? (
+                <Loader2 className="h-4 w-4 text-primary animate-spin absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              ) : (
+                <Search className="h-4 w-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              )}
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && searchQuery) {
+                    handleClearSearch();
+                  }
+                }}
+                placeholder="Search patient name, Reg No., or phone…"
+                aria-label="Search outsource patients by name, registration number, or phone"
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-border bg-background text-xs font-medium text-foreground placeholder:text-muted-foreground focus:border-primary outline-none shadow-2xs transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear patient search"
+                  title="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="w-full sm:w-auto min-w-[220px]">
+              <select
+                value={selectedDoctor}
+                onChange={(e) => {
+                  setSelectedDoctor(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-xs font-semibold text-foreground focus:border-primary outline-none cursor-pointer shadow-2xs"
+              >
+                <option value="ALL">All Referral Doctors ({totalRecords} samples)</option>
+                {Object.entries(doctorStats).map(([doc, count]) => (
+                  <option key={doc} value={doc}>
+                    {doc} ({count} {count === 1 ? "sample" : "samples"})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -946,26 +1062,63 @@ export default function OutsourceCasesPage() {
                     <td className="px-6 py-4 text-right"><div className="h-8 w-20 rounded-xl shimmer-gradient ml-auto" /></td>
                   </tr>
                 ))
-              ) : cases.length === 0 ? (
+              ) : displayedCases.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-20 text-center text-muted-foreground">
-                    <Building2 className="h-10 w-10 mx-auto opacity-30 text-primary mb-2" />
-                    <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
-                      Outsource investigations booked during patient intake will appear here with external lab dispatch and attached PDF reports.
-                    </p>
-                    <Link href="/dashboard/patients/register" className="inline-block mt-4">
-                      <Button
-                        size="sm"
-                        className="h-9 px-4 rounded-xl gradient-primary text-primary-foreground font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
-                      >
-                        <PlusCircle className="h-4 w-4" />
-                        <span>Go to Patient Registration</span>
-                      </Button>
-                    </Link>
+                    {searchQuery.trim() ? (
+                      <div className="space-y-3">
+                        <Search className="h-9 w-9 mx-auto opacity-35 text-primary" />
+                        <p className="text-sm font-semibold text-foreground">
+                          No outsource patients matched &ldquo;{searchQuery.trim()}&rdquo;
+                        </p>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          {isSearching
+                            ? "Searching all matching records..."
+                            : "Try searching with a different patient name, registration number, or expand the date range."}
+                        </p>
+                        <div className="flex items-center justify-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleClearSearch}
+                            className="h-8 px-3 rounded-xl text-xs font-semibold cursor-pointer"
+                          >
+                            Clear Search
+                          </Button>
+                          {dateFilterMode !== "ALL" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => handleDatePreset("ALL")}
+                              className="h-8 px-3 rounded-xl gradient-primary text-primary-foreground font-bold text-xs cursor-pointer"
+                            >
+                              Search Across All Dates
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <Building2 className="h-10 w-10 mx-auto opacity-30 text-primary mb-2" />
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
+                          Outsource investigations booked during patient intake will appear here with external lab dispatch and attached PDF reports.
+                        </p>
+                        <Link href="/dashboard/patients/register" className="inline-block mt-4">
+                          <Button
+                            size="sm"
+                            className="h-9 px-4 rounded-xl gradient-primary text-primary-foreground font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <PlusCircle className="h-4 w-4" />
+                            <span>Go to Patient Registration</span>
+                          </Button>
+                        </Link>
+                      </>
+                    )}
                   </td>
                 </tr>
               ) : (
-                cases.map((c) => {
+                displayedCases.map((c) => {
                   const patName = c.patient?.name || "Patient";
                   const patAge = c.patient?.age ? `${c.patient.age} YRS` : "";
                   const patGender = c.patient?.gender ? c.patient.gender.slice(0, 1).toUpperCase() : "";
@@ -1098,18 +1251,52 @@ export default function OutsourceCasesPage() {
                         )}
                       </td>
 
-                      {/* 7. Action: View bill (Exact Official Invoice Sheet Engine) */}
+                      {/* 7. Action: View bill & Edit Patient Details / Add Tests */}
                       <td className="px-6 py-4 text-right whitespace-nowrap">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedBillCase(c)}
-                          className="h-8 px-3 rounded-xl text-xs font-bold text-primary hover:text-primary hover:bg-primary/10 gap-1.5 cursor-pointer transition-colors"
-                        >
-                          <Receipt className="h-3.5 w-3.5" />
-                          <span>View bill</span>
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedBillCase(c)}
+                            className="h-8 px-3 rounded-xl text-xs font-bold text-primary hover:text-primary hover:bg-primary/10 gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <Receipt className="h-3.5 w-3.5" />
+                            <span>View bill</span>
+                          </Button>
+
+                          {canEditPatients && (() => {
+                            const editTargetId = c.patient?.id || c.id;
+                            const isNavigating = navigatingEditId === editTargetId;
+                            return (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setNavigatingEditId(editTargetId);
+                                  try {
+                                    sessionStorage.setItem(
+                                      `edit_patient_cache_${editTargetId}`,
+                                      JSON.stringify(buildOutsourceEditCachePayload(c))
+                                    );
+                                  } catch (_) {}
+                                  router.push(`/dashboard/patients/register?edit=${editTargetId}&from=outsource`);
+                                }}
+                                className="h-8 w-8 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 cursor-pointer transition-colors"
+                                title="Edit Patient Details & Add Tests"
+                                aria-label={`Edit patient ${patName}`}
+                                disabled={isNavigating}
+                              >
+                                {isNavigating ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                                ) : (
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            );
+                          })()}
+                        </div>
                       </td>
                     </tr>
                   );

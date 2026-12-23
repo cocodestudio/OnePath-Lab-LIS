@@ -10345,6 +10345,125 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[SUBSCRIPTION GATE] Expired accounts render only non-bypassable full-screen renewal page with phone, WhatsApp, email, and expiry date"
   );
 
+  // Outsource Cases: Instant Patient Search & Edit Patient Flow (camelCase + snake_case + nested root tests)
+  const {
+    filterOutsourceCasesInstant,
+    normalizeOutsourceTestsForEdit,
+    buildOutsourceEditCachePayload,
+    resolveRootBookedTestIdsFromReport,
+    containsCatalogTestId,
+  } = require("../src/lib/outsource-cases-utils");
+
+  const sampleOutsourceList = [
+    {
+      id: "pat-1",
+      reg_no: "OUT-2026-0001",
+      patient: { id: "pat-1", name: "Mr. Rahul Kumar Sharma", age: 32, gender: "Male", phone: "9876500001", custom_id: "OUT-2026-0001" },
+      doctor: "Dr. Mehta",
+      partner_lab: "Dr. Lal PathLabs",
+      investigations: "Vitamin D, B12",
+      tests: [{ name: "Vitamin D", price: 1200 }],
+      bill: { id: "bill-1", total: 1200, paid_amount: 1200, discount: 0, due: 0, status: "PAID" },
+    },
+    {
+      id: "pat-2",
+      reg_no: "LAB-2026-0088",
+      patient: { id: "pat-2", name: "Mrs. Sunita Devi", age: 45, gender: "Female", phone: "9811122233", custom_id: "LAB-2026-0088" },
+      doctor: "Self",
+      partner_lab: "SRL Diagnostics",
+      investigations: "Histopathology Biopsy",
+      tests: [{ name: "Histopathology Biopsy", price: 1800 }],
+      bill: { id: "bill-2", total: 1800, paid_amount: 1000, discount: 0, due: 800, status: "PARTIAL" },
+    },
+  ];
+
+  assert(
+    filterOutsourceCasesInstant(sampleOutsourceList, "").length === 2 &&
+    filterOutsourceCasesInstant(sampleOutsourceList, "  rahul   sharma ").length === 1 &&
+    filterOutsourceCasesInstant(sampleOutsourceList, "OUT-2026-0001")[0]?.id === "pat-1" &&
+    filterOutsourceCasesInstant(sampleOutsourceList, "9811122233")[0]?.id === "pat-2" &&
+    filterOutsourceCasesInstant(sampleOutsourceList, "nonexistent").length === 0,
+    "[OUTSOURCE CASES INSTANT SEARCH] Supports multi-token name search, Reg No, phone, and empty queries in memory"
+  );
+
+  const parsedSnakeMeta = normalizeOutsourceTestsForEdit(
+    JSON.stringify({
+      has_outsource: true,
+      is_outsource: true,
+      outsource_partner_lab: "Dr. Lal PathLabs",
+      outsource_notes: "Fasting sample",
+      outsource_tests: [{ name: "Vitamin D", price: 1200 }, "HbA1c"],
+      outsource_bill: { total: 1500, discount: 100, paid_amount: 500, status: "PARTIAL" },
+    })
+  );
+  const parsedCamelMeta = normalizeOutsourceTestsForEdit({
+    hasOutsource: true,
+    isOutsource: false,
+    outsourcePartnerLab: "Dr. Lal PathLabs",
+    outsourceNotes: "CamelCase API check",
+    outsourceTests: [{ testName: "Chikungunya", outsourcePrice: 600 }],
+    outsourceBill: { total: 1200, discount: 0, paidAmount: 1100, status: "PARTIAL", paymentMode: "CASH" },
+  });
+  const nestedCatalog = [
+    {
+      id: "root-cbc",
+      name: "CBC",
+      subTests: [
+        {
+          id: "grp-dlc",
+          name: "DLC",
+          subTests: [{ id: "leaf-neut", name: "Neutrophils" }],
+        },
+      ],
+    },
+    { id: "root-dengue", name: "Dengue NS1 Antigen", subTests: [] },
+  ];
+  const resolvedNestedIds = resolveRootBookedTestIdsFromReport(
+    { results: [{ test: { id: "leaf-neut" } }], meta: {} },
+    null,
+    nestedCatalog
+  );
+  const resolvedCamelBillIds = resolveRootBookedTestIdsFromReport(
+    { results: [], meta: {} },
+    { testIds: ["root-dengue"] },
+    nestedCatalog
+  );
+  const editPreviewPayload = buildOutsourceEditCachePayload(sampleOutsourceList[0]);
+  const outsourcePageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/cases/outsource/page.tsx"), "utf-8");
+  const registerPageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf-8");
+
+  assert(
+    parsedSnakeMeta.hasOutsource &&
+    parsedSnakeMeta.isPureOutsource &&
+    parsedSnakeMeta.tests.length === 2 &&
+    parsedSnakeMeta.tests[1].name === "HbA1c" &&
+    parsedSnakeMeta.bill?.due === 900 &&
+    parsedCamelMeta.hasOutsource &&
+    !parsedCamelMeta.isPureOutsource &&
+    parsedCamelMeta.tests.length === 1 &&
+    parsedCamelMeta.tests[0].name === "Chikungunya" &&
+    parsedCamelMeta.tests[0].price === 600 &&
+    parsedCamelMeta.partnerLab === "Dr. Lal PathLabs" &&
+    parsedCamelMeta.bill?.paidAmount === 1100 &&
+    parsedCamelMeta.bill?.due === 100 &&
+    resolvedNestedIds.length === 1 &&
+    resolvedNestedIds[0] === "root-cbc" &&
+    resolvedCamelBillIds[0] === "root-dengue" &&
+    containsCatalogTestId(nestedCatalog[0], new Set(["leaf-neut"])) &&
+    editPreviewPayload.id === "pat-1" &&
+    editPreviewPayload.meta.outsource_tests.length === 1 &&
+    outsourcePageSrc.includes("filterOutsourceCasesInstant") &&
+    outsourcePageSrc.includes("Search patient name, Reg No., or phone") &&
+    outsourcePageSrc.includes("Edit Patient Details & Add Tests") &&
+    outsourcePageSrc.includes("router.push(`/dashboard/patients/register?edit=") &&
+    registerPageSrc.includes("normalizeOutsourceTestsForEdit") &&
+    registerPageSrc.includes("resolveRootBookedTestIdsFromReport") &&
+    registerPageSrc.includes("Already Added Outsource Tests") &&
+    registerPageSrc.includes("Back to Outsource Cases") &&
+    registerPageSrc.includes("needsNewInHouseReport"),
+    "[OUTSOURCE PATIENT EDIT FLOW] Normalizes both camelCase & snake_case outsource metadata, resolves nested root test IDs, shows existing outsource tests in Outsource tab, and avoids button-in-link DOM nesting"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

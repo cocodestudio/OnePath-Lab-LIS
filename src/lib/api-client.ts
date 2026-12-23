@@ -390,9 +390,15 @@ function autoInvalidateCache(endpoint: string) {
     markApiCacheStale("/bills");
     markApiCacheStale("/analytics");
     markApiCacheStale("/today-sales");
+    markApiCacheStale("/outsource-cases");
+  } else if (ep.includes("outsource")) {
+    markApiCacheStale("/outsource-cases");
+    markApiCacheStale("/patients");
+    markApiCacheStale("/bills");
   } else if (ep.includes("patient")) {
     markApiCacheStale("/patients");
     markApiCacheStale("/analytics");
+    markApiCacheStale("/outsource-cases");
   } else if (ep.includes("report")) {
     markApiCacheStale("/reports");
     markApiCacheStale("/analytics");
@@ -402,6 +408,7 @@ function autoInvalidateCache(endpoint: string) {
     markApiCacheStale("/bills");
     markApiCacheStale("/analytics");
     markApiCacheStale("/today-sales");
+    markApiCacheStale("/outsource-cases");
   } else if (ep.includes("test")) {
     clearApiCache("/tests");
     if (typeof window !== "undefined") {

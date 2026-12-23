@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
 import { fetchFromLaravel, getStoredUser, getStoredToken, getAuthBaseUrl, updateStoredUser, clearApiCache, prependToApiCache, markApiCacheStale } from "@/lib/api-client";
-import { fetchPickerTestsFast, savePickerTestsCache } from "@/lib/test-catalog-cache";
+import { fetchPickerTestsFast, getCachedPickerTestsSync, savePickerTestsCache } from "@/lib/test-catalog-cache";
 import { hasPermission, isReadOnlyUser } from "@/lib/permissions";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "@/lib/test-catalog-search";
 import {
@@ -71,6 +71,11 @@ import {
   setCachedPartnerLabs,
   DEFAULT_PARTNER_LABS,
 } from "@/lib/outsource-partner-labs";
+import {
+  containsCatalogTestId,
+  normalizeOutsourceTestsForEdit,
+  resolveRootBookedTestIdsFromReport,
+} from "@/lib/outsource-cases-utils";
 import { formatToDateTimeLocal } from "@/lib/date-utils";
 
 interface Test {
@@ -442,6 +447,10 @@ function RegisterPatientPage() {
   const searchParams = useSearchParams();
   const { toast, success: toastSuccess, error: toastError } = useToast();
   const editId = searchParams?.get("edit");
+  const fromSource = searchParams?.get("from");
+  const isFromOutsource = fromSource === "outsource";
+  const backHref = isFromOutsource ? "/dashboard/cases/outsource" : "/dashboard/patients";
+  const backLabel = isFromOutsource ? "Back to Outsource Cases" : "Back to Patients";
   const [isEditMode, setIsEditMode] = useState(false);
   const [editPatientId, setEditPatientId] = useState<string | null>(null);
   const [isEditLoading, setIsEditLoading] = useState<boolean>(() => Boolean(editId));
@@ -853,8 +862,11 @@ function RegisterPatientPage() {
   }, [isModalOpen, catalogMode]);
 
   const [newPatient, setNewPatient] = useState<Patient | null>(null);
-  const [availableTests, setAvailableTests] = useState<Test[]>([]);
-  const [loadingTests, setLoadingTests] = useState<boolean>(true);
+  const [availableTests, setAvailableTests] = useState<Test[]>(() => getCachedPickerTestsSync());
+  const availableTestsRef = useRef<Test[]>(availableTests);
+  availableTestsRef.current = availableTests;
+  const hydratedReportForEditRef = useRef<string | null>(null);
+  const [loadingTests, setLoadingTests] = useState<boolean>(() => getCachedPickerTestsSync().length === 0);
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
   const [customTestPrices, setCustomTestPrices] = useState<Record<string, string>>({});
   const [discount, setDiscount] = useState("0");
@@ -1867,6 +1879,31 @@ function RegisterPatientPage() {
       },
     };
     if (!isNewIntake) {
+      const outsourceState = normalizeOutsourceTestsForEdit(patMeta);
+      if (outsourceState.hasOutsource || outsourceState.tests.length > 0) {
+        setSelectedOutsourceTests(outsourceState.tests);
+        if (outsourceState.partnerLab) {
+          const targetLower = outsourceState.partnerLab.toLowerCase().trim();
+          const allKnownLabNames = Array.from(
+            new Set([
+              ...outsourcePartnerLabsList.map((l) => l.name),
+              ...DEFAULT_PARTNER_LAB_NAMES,
+            ])
+          );
+          const matchedLab = allKnownLabNames.find((name) => name.toLowerCase().trim() === targetLower);
+          if (matchedLab) {
+            setOutsourcePartnerLab(matchedLab);
+            setOutsourcePartnerLabCustom("");
+          } else {
+            setOutsourcePartnerLab("Other Partner Lab");
+            setOutsourcePartnerLabCustom(outsourceState.partnerLab);
+          }
+        }
+        setOutsourceNotes(outsourceState.notes || "");
+      } else {
+        setSelectedOutsourceTests([]);
+        setOutsourceNotes("");
+      }
       setNewPatient(patObj);
     }
   };
@@ -1959,6 +1996,10 @@ function RegisterPatientPage() {
     setEditPatientId(editId);
     setIsEditLoading(true);
 
+    if (isFromOutsource) {
+      setCatalogMode("OUTSOURCE");
+    }
+
     // 1. Instant cache retrieval from sessionStorage for 0ms initial render
     try {
       const cachedStr = sessionStorage.getItem(`edit_patient_cache_${editId}`);
@@ -1970,6 +2011,8 @@ function RegisterPatientPage() {
         }
       }
     } catch (_) { }
+
+    hydratedReportForEditRef.current = null;
 
     // 2. Fetch authoritative data from API
     (async () => {
@@ -2020,45 +2063,26 @@ function RegisterPatientPage() {
             if (repColl) {
               setCollectionDateTime((prev) => prev || formatToDateTimeLocal(repColl));
             }
-            const bookedMetaIds = patReport.meta?.booked_test_ids || patReport.meta?.bookedTestIds || patBill?.test_ids;
-            if (Array.isArray(bookedMetaIds) && bookedMetaIds.length > 0) {
-              const validBooked = bookedMetaIds.filter((id: any) => typeof id === "string" && id.length > 0);
-              if (validBooked.length > 0) {
-                setSelectedTests(Array.from(new Set(validBooked)));
+            const resolvedIds = resolveRootBookedTestIdsFromReport(patReport, patBill, availableTestsRef.current);
+            if (resolvedIds.length > 0) {
+              setSelectedTests(resolvedIds);
+              if (availableTestsRef.current.length > 0) {
+                hydratedReportForEditRef.current = String(patReport.id || editId);
               }
-            } else if (patReport.results && Array.isArray(patReport.results)) {
-              const testIds: string[] = [];
-              patReport.results.forEach((res: any) => {
-                let testObj = res.test;
-                // If test belongs to a root test in availableTests, map to root
-                const catalogRoot = availableTests.find(at =>
-                  at.id === testObj?.id ||
-                  at.subTests?.some((st: any) => st.id === testObj?.id || st.subTests?.some((sst: any) => sst.id === testObj?.id))
-                );
-                if (catalogRoot) {
-                  if (!testIds.includes(catalogRoot.id)) {
-                    testIds.push(catalogRoot.id);
-                  }
-                  return;
+            }
+
+            // Fallback: if outsource tests were stored on report meta and missing from patient meta
+            const patOutsource = normalizeOutsourceTestsForEdit(patientData.meta);
+            if (patOutsource.tests.length === 0 && patReport.meta) {
+              const repOutsource = normalizeOutsourceTestsForEdit(patReport.meta);
+              if (repOutsource.tests.length > 0) {
+                setSelectedOutsourceTests(repOutsource.tests);
+                if (repOutsource.partnerLab) {
+                  setOutsourcePartnerLab(repOutsource.partnerLab);
                 }
-                // Climb up to the top-level parent (main panel like CBC) so child parameters aren't booked as separate tests
-                while (testObj) {
-                  const parentId = testObj.parentId || testObj.parent_id || testObj.parent?.id;
-                  if (!parentId) break;
-                  const parentObj = testObj.parent;
-                  if (!parentObj) {
-                    testObj = { id: parentId };
-                    break;
-                  }
-                  testObj = parentObj;
+                if (repOutsource.notes) {
+                  setOutsourceNotes(repOutsource.notes);
                 }
-                const mainId = testObj?.id || res.test?.parent_id || res.test?.parentId || res.test_id || res.testId;
-                if (mainId && !testIds.includes(mainId)) {
-                  testIds.push(mainId);
-                }
-              });
-              if (testIds.length > 0) {
-                setSelectedTests(Array.from(new Set(testIds)));
               }
             }
 
@@ -2081,6 +2105,18 @@ function RegisterPatientPage() {
             setDiscount((patBill.discount || 0).toString());
             setPaidAmount((patBill.paid_amount || patBill.paidAmount || 0).toString());
             setPaymentStatus(patBill.status || "UNPAID");
+          } else {
+            const metaBill = normalizeOutsourceTestsForEdit(patientData.meta).bill;
+            if (metaBill) {
+              setDiscount(String(metaBill.discount || 0));
+              setPaidAmount(String(metaBill.paidAmount || 0));
+              setPaymentStatus(metaBill.status || "UNPAID");
+            }
+          }
+
+          const finalOutsourceState = normalizeOutsourceTestsForEdit(patientData.meta);
+          if (isFromOutsource || (!patReport && finalOutsourceState.tests.length > 0)) {
+            setCatalogMode("OUTSOURCE");
           }
         }
       } catch (err) {
@@ -2089,7 +2125,19 @@ function RegisterPatientPage() {
         setIsEditLoading(false);
       }
     })();
-  }, [editId]);
+  }, [editId, isFromOutsource]);
+
+  // Re-resolve booked report tests cleanly if catalog finishes loading after /patients/{editId}
+  useEffect(() => {
+    if (!isEditMode || !existingReport || availableTests.length === 0) return;
+    const key = String(existingReport.id || editId || "");
+    if (!key || hydratedReportForEditRef.current === key) return;
+    const resolvedIds = resolveRootBookedTestIdsFromReport(existingReport, existingBill, availableTests);
+    if (resolvedIds.length > 0) {
+      setSelectedTests(resolvedIds);
+    }
+    hydratedReportForEditRef.current = key;
+  }, [isEditMode, existingReport, existingBill, availableTests, editId]);
 
   useEffect(() => {
     const handleResetEvent = () => {
@@ -2941,13 +2989,14 @@ function RegisterPatientPage() {
 
   // Outsource Test Helpers
   const handleToggleOutsourceTest = (test: any) => {
+    const targetNameLower = String(test.name || "").trim().toLowerCase();
     const exists = selectedOutsourceTests.some(
-      (st) => (st.id && st.id === test.id) || st.name.toLowerCase() === test.name.toLowerCase()
+      (st) => (st.id && test.id && String(st.id) === String(test.id)) || st.name.trim().toLowerCase() === targetNameLower
     );
 
     if (exists) {
       setSelectedOutsourceTests((prev) =>
-        prev.filter((st) => (st.id ? st.id !== test.id : st.name.toLowerCase() !== test.name.toLowerCase()))
+        prev.filter((st) => (st.id && test.id ? String(st.id) !== String(test.id) : st.name.trim().toLowerCase() !== targetNameLower))
       );
     } else {
       const pricing = getOutsourceTestPricing(test);
@@ -2996,19 +3045,9 @@ function RegisterPatientPage() {
   };
 
   const selectedTestObjects = useMemo(() => {
-    return availableTests.flatMap((t) => {
-      let shouldChargeParent = selectedTests.includes(t.id);
-      if (!shouldChargeParent && t.subTests) {
-        if (t.subTests.some(sub => selectedTests.includes(sub.id))) {
-          shouldChargeParent = true;
-        }
-      }
-      const list = [];
-      if (shouldChargeParent) {
-        list.push(t);
-      }
-      return list;
-    });
+    if (selectedTests.length === 0 || availableTests.length === 0) return [];
+    const selectedSet = new Set(selectedTests.map(String));
+    return availableTests.filter((t) => containsCatalogTestId(t, selectedSet));
   }, [availableTests, selectedTests]);
 
   const specimenTubes = useMemo(() => classifyTestsIntoTubes(selectedTestObjects), [selectedTestObjects]);
@@ -3308,8 +3347,9 @@ function RegisterPatientPage() {
       let createdBill: any = null;
       let assignedBillCustomId = "INV-CONFIRMED";
       const currentBillId = existingBill?.id || existingReport?.bill?.id || existingReport?.bill_id;
+      const needsNewInHouseReport = hasInHouse && !existingReport?.id;
 
-      if (isEditMode && (currentBillId || existingReport?.id)) {
+      if (isEditMode && (currentBillId || existingReport?.id) && !needsNewInHouseReport) {
         // EDIT MODE: Update existing bill and report records
         if (currentBillId) {
           try {
@@ -3361,9 +3401,10 @@ function RegisterPatientPage() {
           report = existingReport || { id: "REP-EDIT", bill: existingBill };
         }
 
+        let updatedOutsourceMetaBill: any = newPatient?.meta?.outsource_bill;
         if (hasOutsource) {
           try {
-            await fetchFromLaravel("/outsource-cases", {
+            const outsourceRes = await fetchFromLaravel("/outsource-cases", {
               method: "POST",
               body: JSON.stringify({
                 patient_id: newPatient.id,
@@ -3371,14 +3412,22 @@ function RegisterPatientPage() {
                 partner_lab: finalPartnerLab,
                 notes: outsourceNotes,
                 tests: selectedOutsourceTests,
+                total: grandTotal,
+                discount: computedDiscount,
+                paid_amount: computedPaid,
+                payment_mode: effectivePaymentMode,
+                status: computedStatus,
               }),
             });
+            if (outsourceRes?.patient?.meta?.outsource_bill) {
+              updatedOutsourceMetaBill = outsourceRes.patient.meta.outsource_bill;
+            }
           } catch (e) {
             console.error("Error linking outsource tests in edit mode:", e);
           }
         }
 
-        // Update patient barcodes in edit mode
+        // Update patient barcodes & outsource metadata in edit mode
         const outsourceMeta = hasOutsource
           ? {
             has_outsource: true,
@@ -3386,8 +3435,9 @@ function RegisterPatientPage() {
             outsource_tests: selectedOutsourceTests,
             outsource_partner_lab: finalPartnerLab,
             outsource_notes: outsourceNotes,
+            ...(updatedOutsourceMetaBill ? { outsource_bill: updatedOutsourceMetaBill } : {}),
           }
-          : { has_outsource: false, is_outsource: false };
+          : { has_outsource: false, is_outsource: false, outsource_tests: [] };
 
         const updatePatientPayload: any = {
           name: fullName || newPatient.name,
@@ -3450,6 +3500,7 @@ function RegisterPatientPage() {
         markApiCacheStale("/patients");
         markApiCacheStale("/reports");
         markApiCacheStale("/bills");
+        markApiCacheStale("/outsource-cases");
       } else {
         // HIGH-SPEED UNIFIED ATOMIC BOOKING
         // Completes Patient + Bill + Report + Outsource + Barcodes in 1 single atomic DB transaction (40ms - 80ms)
@@ -3554,6 +3605,7 @@ function RegisterPatientPage() {
           },
           tests: validTestIds,
           billing: {
+            ...(isEditMode && currentBillId ? { id: currentBillId, bill_id: currentBillId } : {}),
             total: grandTotal,
             discount: computedDiscount,
             paid_amount: computedPaid,
@@ -3621,6 +3673,7 @@ function RegisterPatientPage() {
         markApiCacheStale("/patients");
         markApiCacheStale("/reports");
         markApiCacheStale("/bills");
+        markApiCacheStale("/outsource-cases");
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("lis_online_sync"));
           window.dispatchEvent(new Event("lis_patient_updated"));
@@ -3996,6 +4049,15 @@ function RegisterPatientPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {isFromOutsource && (
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border/90 bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all shadow-xs"
+            >
+              <ChevronLeft className="h-4 w-4 text-primary" />
+              <span>{backLabel}</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -5217,11 +5279,11 @@ function RegisterPatientPage() {
                     {isEditMode ? (
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                         <Link
-                          href="/dashboard/patients"
+                          href={backHref}
                           className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-border bg-card/80 hover:bg-accent text-foreground font-semibold text-xs sm:text-sm transition-all shadow-2xs hover:shadow-xs cursor-pointer"
                         >
                           <ChevronLeft className="h-4 w-4" />
-                          <span>Back to Patients</span>
+                          <span>{backLabel}</span>
                         </Link>
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                           <button
@@ -6308,6 +6370,14 @@ function RegisterPatientPage() {
                   <span>Register Fresh</span>
                 </button>
                 <div className="flex items-center gap-3">
+                  {isFromOutsource && (
+                    <>
+                      <Link href="/dashboard/cases/outsource" className="text-primary hover:underline font-bold">
+                        Outsource Cases
+                      </Link>
+                      <span className="text-muted-foreground/40">·</span>
+                    </>
+                  )}
                   <Link href="/dashboard/reports" className="text-muted-foreground hover:text-foreground font-semibold">
                     Reports List
                   </Link>
@@ -6783,16 +6853,59 @@ function RegisterPatientPage() {
                   )}
                 </div>
 
-                {/* Outsource Catalog List (search-first, zero initial dump) */}
+                {/* Outsource Catalog List (show already-booked outsource tests immediately + instant search) */}
                 {deferredTestSearch.trim() === "" ? (
-                  <div className="text-center py-10 px-4 rounded-2xl border border-dashed border-emerald-500/30 bg-emerald-500/5 space-y-2.5">
-                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                      <Search className="h-5 w-5" />
+                  <div className="space-y-4">
+                    {selectedOutsourceTests.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">
+                            Already Added Outsource Tests ({selectedOutsourceTests.length})
+                          </span>
+                          <div className="h-px flex-1 bg-border/80" />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {selectedOutsourceTests.map((t, idx) => (
+                            <div
+                              key={`booked-out-${t.id || idx}`}
+                              className="flex items-center justify-between p-3.5 rounded-2xl border bg-emerald-500/15 border-emerald-500 shadow-sm ring-1 ring-emerald-500/40"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <Checkbox
+                                  checked={true}
+                                  onCheckedChange={() => handleRemoveOutsourceTest(idx)}
+                                  className="border-emerald-500 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="notranslate text-xs font-bold text-foreground truncate" translate="no">{t.name}</p>
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+                                      Outsource
+                                    </span>
+                                  </div>
+                                  <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                                    {outsourcePartnerLab} · {t.category || "Outsource"}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0 ml-2">
+                                ₹{Number(t.price || 0).toFixed(0)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="text-center py-8 px-4 rounded-2xl border border-dashed border-emerald-500/30 bg-emerald-500/5 space-y-2.5">
+                      <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                        <Search className="h-5 w-5" />
+                      </div>
+                      <p className="text-xs font-bold text-foreground">Search Above to Add More Outsource Investigations</p>
+                      <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
+                        Type any investigation name or code in the search bar to find instant partner pricing without lag.
+                      </p>
                     </div>
-                    <p className="text-xs font-bold text-foreground">Search Above to Add Outsource Investigations</p>
-                    <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
-                      Type any investigation name or code in the search bar to find instant partner pricing without lag.
-                    </p>
                   </div>
                 ) : Object.keys(filteredGroups).length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground space-y-2">
@@ -6809,8 +6922,9 @@ function RegisterPatientPage() {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {tests.map((test) => {
+                          const targetNameLower = String(test.name || "").trim().toLowerCase();
                           const isOutsourced = selectedOutsourceTests.some(
-                            (st) => (st.id && st.id === test.id) || st.name.toLowerCase() === test.name.toLowerCase()
+                            (st) => (st.id && test.id && String(st.id) === String(test.id)) || st.name.trim().toLowerCase() === targetNameLower
                           );
                           return (
                             <div
