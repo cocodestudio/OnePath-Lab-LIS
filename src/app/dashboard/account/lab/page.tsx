@@ -3,13 +3,38 @@
 import React, { useState, useEffect, Suspense, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  CreditCard, MessageSquare, FileText, Building2, CheckCircle2,
-  AlertCircle, Download, Printer, Shield, ArrowRight, Sparkles,
-  Loader2, RefreshCw, Eye, Plus, Check, Info, Phone, Mail, MapPin,
-  Upload, Trash2, Calendar, Zap, Receipt, Activity, TrendingUp, Lock,
-  Send, Clock, CheckCheck, Table2
-} from "lucide-react";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Zap from "@icons-d2/react/vadivam/icons/zap";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCheck from "@icons-d2/react/icons/check-read-linear";
+import Table2 from "@icons-d2/react/vadivam/icons/table-2";
 import { fetchFromLaravel, getStoredUser, updateStoredUser, clearApiCache } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
 import {
@@ -153,6 +178,11 @@ function LabAccountContent() {
   const [showVolumeConfirmModal, setShowVolumeConfirmModal] = useState(false);
   const [updatingVolume, setUpdatingVolume] = useState(false);
   const [volumeSaved, setVolumeSaved] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    setCurrentUser(getStoredUser());
+  }, []);
 
   // Payment & Settlement State
   const [initiatingPayment, setInitiatingPayment] = useState<string | null>(null);
@@ -792,46 +822,46 @@ function LabAccountContent() {
   if (loading && !lab) {
     return (
       <div className="space-y-6 animate-fade-in pb-16">
-        {/* Header Shimmer */}
+        {/* Header Skeleton */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-4">
           <div className="space-y-2">
-            <div className="h-4 w-32 rounded shimmer-gradient" />
-            <div className="h-7 w-64 rounded-lg shimmer-gradient" />
-            <div className="h-3 w-80 rounded shimmer-gradient" />
+            <div className="h-4 w-32 rounded bg-muted/70" />
+            <div className="h-7 w-64 rounded-lg bg-muted/70" />
+            <div className="h-3 w-80 rounded bg-muted/70" />
           </div>
-          <div className="h-10 w-36 rounded-xl shimmer-gradient shrink-0" />
+          <div className="h-10 w-36 rounded-lg bg-muted/70 shrink-0" />
         </div>
 
-        {/* Tab Pills Shimmer */}
-        <div className="flex items-center gap-2 p-1.5 bg-muted/50 rounded-2xl w-fit">
-          <div className="h-9 w-32 rounded-xl shimmer-gradient" />
-          <div className="h-9 w-36 rounded-xl shimmer-gradient" />
-          <div className="h-9 w-28 rounded-xl shimmer-gradient" />
-          <div className="h-9 w-32 rounded-xl shimmer-gradient" />
+        {/* Tab Pills Skeleton */}
+        <div className="flex items-center gap-2 p-1.5 bg-muted/50 rounded-lg w-fit">
+          <div className="h-9 w-32 rounded-lg bg-muted/70" />
+          <div className="h-9 w-36 rounded-lg bg-muted/70" />
+          <div className="h-9 w-28 rounded-lg bg-muted/70" />
+          <div className="h-9 w-32 rounded-lg bg-muted/70" />
         </div>
 
-        {/* 4 Stat Cards Shimmer */}
+        {/* 4 Stat Cards Skeleton */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="p-5 rounded-2xl border border-border/80 bg-card space-y-3 shadow-xs">
+            <div key={i} className="p-5 rounded-lg border border-border/80 bg-card space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <div className="h-3.5 w-24 rounded shimmer-gradient" />
-                <div className="h-8 w-8 rounded-lg shimmer-gradient" />
+                <div className="h-3.5 w-24 rounded bg-muted/70" />
+                <div className="h-8 w-8 rounded-lg bg-muted/70" />
               </div>
-              <div className="h-7 w-28 rounded-md shimmer-gradient" />
-              <div className="h-3 w-36 rounded shimmer-gradient" />
+              <div className="h-7 w-28 rounded-md bg-muted/70" />
+              <div className="h-3 w-36 rounded bg-muted/70" />
             </div>
           ))}
         </div>
 
-        {/* Main Body Shimmer */}
-        <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-xs space-y-4">
-          <div className="h-5 w-48 rounded-md shimmer-gradient mb-2" />
+        {/* Main Body Skeleton */}
+        <div className="rounded-lg border border-border/80 bg-card p-6 shadow-xs space-y-4">
+          <div className="h-5 w-48 rounded-md bg-muted/70 mb-2" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="h-12 rounded-xl shimmer-gradient" />
-            <div className="h-12 rounded-xl shimmer-gradient" />
-            <div className="h-12 rounded-xl shimmer-gradient" />
-            <div className="h-12 rounded-xl shimmer-gradient" />
+            <div className="h-12 rounded-lg bg-muted/70" />
+            <div className="h-12 rounded-lg bg-muted/70" />
+            <div className="h-12 rounded-lg bg-muted/70" />
+            <div className="h-12 rounded-lg bg-muted/70" />
           </div>
         </div>
       </div>
@@ -853,7 +883,6 @@ function LabAccountContent() {
   );
 
   // Active Plan & Expiry Logic using shared subscription utility
-  const currentUser = getStoredUser();
   const isExpired = isSubscriptionExpired(lab, currentUser);
   const isPaidPlanActive = !isExpired && (planStatus.toLowerCase() === "active" || planStatus.toLowerCase() === "paid");
 
@@ -889,7 +918,7 @@ function LabAccountContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Lab Account &amp; Billing</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Lab Account &amp; Billing</h1>
             <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20 whitespace-nowrap">
               Lab ID #: {customLabId}
             </span>
@@ -940,14 +969,14 @@ function LabAccountContent() {
 
       {/* Prominent Subscription Expired / Lockdown Notice */}
       {isExpired && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-rose-500/15 via-amber-500/10 to-rose-500/15 border-2 border-rose-500/40 text-foreground space-y-2 shadow-md animate-in fade-in">
+        <div className="p-4 sm:p-5 rounded-lg bg-rose-500/10 border border-rose-500/40 text-foreground space-y-2 shadow-xs animate-in fade-in">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center shrink-0 text-rose-600 dark:text-rose-400 shadow-inner">
-              <Lock className="h-5 w-5 animate-pulse" />
+            <div className="h-10 w-10 rounded-lg bg-rose-500/20 border border-rose-500/30 flex items-center justify-center shrink-0 text-rose-600 dark:text-rose-400">
+              <Lock className="h-5 w-5" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                <span className="text-[11px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
                   Operations Strictly Locked
                 </span>
                 <h3 className="text-sm sm:text-base font-bold text-foreground">
@@ -983,7 +1012,7 @@ function LabAccountContent() {
             <Sparkles className={`h-3.5 w-3.5 ${activeTab === "SUBSCRIPTION" ? "text-primary" : "text-muted-foreground"}`} />
             <span>Subscription &amp; Usage</span>
             {!isCentreSaved && (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold text-amber-600 bg-amber-500/10 px-1 py-0.2 rounded border border-amber-500/20">
+              <span className="flex items-center gap-0.5 text-[11px] font-bold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
                 <Lock className="h-2.5 w-2.5" /> Locked
               </span>
             )}
@@ -1012,17 +1041,17 @@ function LabAccountContent() {
           >
             <FileText className={`h-3.5 w-3.5 ${activeTab === "INVOICES" ? "text-primary" : "text-muted-foreground"}`} />
             <span>GST Tax Invoices</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
               activeTab === "INVOICES" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
             }`}>
               {invoices.length}
             </span>
             {isExpired ? (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold text-rose-600 bg-rose-500/10 px-1 py-0.2 rounded border border-rose-500/20">
+              <span className="flex items-center gap-0.5 text-[11px] font-bold text-rose-600 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20">
                 <Lock className="h-2.5 w-2.5" /> Locked
               </span>
             ) : !isCentreSaved ? (
-              <span className="flex items-center gap-0.5 text-[9px] font-bold text-amber-600 bg-amber-500/10 px-1 py-0.2 rounded border border-amber-500/20">
+              <span className="flex items-center gap-0.5 text-[11px] font-bold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
                 <Lock className="h-2.5 w-2.5" /> Locked
               </span>
             ) : null}
@@ -1074,7 +1103,7 @@ function LabAccountContent() {
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="h-7 w-7" />
           </div>
-          <h3 className="font-display text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
+          <h3 className="text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
             Please complete and save your Diagnostic Centre profile (Centre Name, Contact Phone, and Address) under the <strong>Centre &amp; GST Profile</strong> tab first. Your subscription plans, tax invoices, and daily patient quota will unlock immediately upon saving.
           </p>
@@ -1096,7 +1125,7 @@ function LabAccountContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs text-muted-foreground font-medium">Your current active plan is</p>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-foreground mt-0.5">{planName}</h2>
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground mt-0.5">{planName}</h2>
               </div>
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 whitespace-nowrap shrink-0 self-start sm:self-auto">
                 {planPeriod}
@@ -1108,11 +1137,11 @@ function LabAccountContent() {
               <div>
                 <p className="text-[11px] font-semibold text-muted-foreground">Status</p>
                 {isExpired ? (
-                  <span className="inline-block mt-1.5 text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 whitespace-nowrap shrink-0">
+                  <span className="inline-block mt-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 whitespace-nowrap shrink-0">
                     Expired · Action Required
                   </span>
                 ) : (
-                  <span className="inline-block mt-1.5 text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                  <span className="inline-block mt-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 whitespace-nowrap shrink-0">
                     {planStatus}
                   </span>
                 )}
@@ -1120,8 +1149,8 @@ function LabAccountContent() {
 
               <div>
                 <p className="text-[11px] font-semibold text-muted-foreground">Patient Bill Quota</p>
-                <p className="font-bold text-foreground mt-1.5 whitespace-nowrap">{billLimit} bills</p>
-                <p className="text-[10px] text-muted-foreground">Unlimited Tests</p>
+                <p className="font-bold text-foreground mt-1.5 whitespace-nowrap tabular-nums">{billLimit} bills</p>
+                <p className="text-[11px] text-muted-foreground">Unlimited Tests</p>
               </div>
 
               <div>
@@ -1129,7 +1158,7 @@ function LabAccountContent() {
                 <p className={`font-bold mt-1.5 whitespace-nowrap ${isExpired ? "text-rose-600 font-extrabold" : "text-foreground"}`}>
                   {planExpires ? formatDate(planExpires) : "Expired"} {isExpired ? "(Expired)" : ""}
                 </p>
-                <p className="text-[10px] text-muted-foreground whitespace-nowrap">
+                <p className="text-[11px] text-muted-foreground whitespace-nowrap">
                   {isExpired ? "Renew with PayU" : "Auto-Renewal Active"}
                 </p>
               </div>
@@ -1139,7 +1168,7 @@ function LabAccountContent() {
             <div className="pt-6 border-t border-border/70 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h4 className="font-display font-bold text-sm text-foreground flex items-center gap-2">
+                  <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
                     <Activity className="h-4 w-4 text-primary shrink-0" />
                     <span>Daily Patient Volume &amp; Over-Limit Billing</span>
                   </h4>
@@ -1174,10 +1203,10 @@ function LabAccountContent() {
                         </span>
                         {isSelected && <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />}
                       </div>
-                      <p className="text-[10px] text-muted-foreground">{tier.subtitle}</p>
+                      <p className="text-[11px] text-muted-foreground">{tier.subtitle}</p>
                       <div className="pt-0.5">
                         <span
-                          className="text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider inline-block whitespace-nowrap shrink-0"
+                          className="text-[11px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider inline-block whitespace-nowrap shrink-0"
                           style={{ color: tier.tagColor, backgroundColor: tier.tagBg }}
                         >
                           {tier.tag}
@@ -1205,15 +1234,15 @@ function LabAccountContent() {
                   </div>
 
                   <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 border-border/50 pt-2 sm:pt-0">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground whitespace-nowrap">Today's Extra:</span>
-                    <p className="font-mono font-bold text-emerald-600 whitespace-nowrap">{extraBills} bills (₹{extraCharges})</p>
+                    <span className="text-[11px] uppercase font-bold text-muted-foreground whitespace-nowrap">Today's Extra:</span>
+                    <p className="font-mono font-bold text-emerald-600 whitespace-nowrap tabular-nums">{extraBills} bills (₹{extraCharges})</p>
                   </div>
                 </div>
 
                 {/* Yearly Cycle Settlement Card */}
-                <div className="p-3.5 sm:p-4 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-transparent rounded-xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="p-3.5 sm:p-4 bg-amber-500/10 rounded-lg border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
+                    <div className="h-9 w-9 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
                       <Receipt className="h-4 w-4" />
                     </div>
                     <div>
@@ -1225,12 +1254,12 @@ function LabAccountContent() {
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto border-t sm:border-t-0 border-amber-500/20 pt-2 sm:pt-0">
-                    <span className="font-mono font-black text-sm text-foreground whitespace-nowrap">₹{yearlyExtraCharges}</span>
+                    <span className="font-mono font-bold text-sm text-foreground whitespace-nowrap tabular-nums">₹{yearlyExtraCharges}</span>
                     <button
                       type="button"
                       onClick={() => handlePayUsage()}
                       disabled={initiatingPayment === "usage" || Number(yearlyExtraCharges) <= 0}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs hover:opacity-95 transition-all shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {initiatingPayment === "usage" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -1248,7 +1277,7 @@ function LabAccountContent() {
             <div className="pt-6 border-t border-border/70 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h4 className="font-display font-bold text-sm text-foreground flex items-center gap-2">
+                  <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
                     <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>WhatsApp Free Credits &amp; Overlimit Billing</span>
                   </h4>
@@ -1309,15 +1338,15 @@ function LabAccountContent() {
                   </div>
 
                   <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 border-border/50 pt-2 sm:pt-0">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground whitespace-nowrap">Remaining Free:</span>
-                    <p className="font-mono font-bold text-emerald-600 whitespace-nowrap">{whatsappRemainingCredits.toLocaleString()} msgs</p>
+                    <span className="text-[11px] uppercase font-bold text-muted-foreground whitespace-nowrap">Remaining Free:</span>
+                    <p className="font-mono font-bold text-emerald-600 whitespace-nowrap tabular-nums">{whatsappRemainingCredits.toLocaleString()} msgs</p>
                   </div>
                 </div>
 
                 {/* Overlimit Settlement Card */}
-                <div className="p-3.5 sm:p-4 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent rounded-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="p-3.5 sm:p-4 bg-emerald-500/10 rounded-lg border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <div className="h-9 w-9 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                       <Receipt className="h-4 w-4" />
                     </div>
                     <div>
@@ -1329,12 +1358,12 @@ function LabAccountContent() {
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto border-t sm:border-t-0 border-emerald-500/20 pt-2 sm:pt-0">
-                    <span className="font-mono font-black text-sm text-foreground whitespace-nowrap">₹{whatsappOverlimitCharge}</span>
+                    <span className="font-mono font-bold text-sm text-foreground whitespace-nowrap tabular-nums">₹{whatsappOverlimitCharge}</span>
                     <button
                       type="button"
                       onClick={() => handlePayWhatsAppUsage()}
                       disabled={initiatingPayment === "whatsapp" || Number(whatsappOverlimitCharge) <= 0}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs hover:opacity-95 transition-all shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {initiatingPayment === "whatsapp" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -1358,7 +1387,7 @@ function LabAccountContent() {
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="h-7 w-7" />
           </div>
-          <h3 className="font-display text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
+          <h3 className="text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
             GST Tax Invoices cannot be generated or accessed until your Diagnostic Centre profile (Centre Name, Contact Phone, and Address) is filled and saved under the <strong>Centre &amp; GST Profile</strong> tab.
           </p>
@@ -1377,7 +1406,7 @@ function LabAccountContent() {
         <div className="space-y-6 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="font-display text-lg font-bold text-foreground">Official GST Tax Invoices</h3>
+              <h3 className="text-lg font-bold text-foreground">Official GST Tax Invoices</h3>
               <p className="text-xs text-muted-foreground">
                 Official GST tax invoices generated automatically for your OnePath LIS subscription and usage settlements.
               </p>
@@ -1633,7 +1662,7 @@ function LabAccountContent() {
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="h-7 w-7" />
           </div>
-          <h3 className="font-display text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
+          <h3 className="text-xl font-bold text-foreground">Diagnostic Centre Profile Required</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
             Please save your Diagnostic Centre profile (Centre Name, Contact Phone, and Address) under the <strong>Centre &amp; GST Profile</strong> tab first to enable automated dispatch.
           </p>
@@ -1654,8 +1683,8 @@ function LabAccountContent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-display text-lg font-bold text-foreground">Auto-Dispatch &amp; Summaries</h3>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                <h3 className="text-lg font-bold text-foreground">Auto-Dispatch &amp; Summaries</h3>
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                   Email &bull; .CSV Audit Ledger
                 </span>
               </div>
@@ -1760,14 +1789,14 @@ function LabAccountContent() {
                         {dispatchSettings.frequency === "daily" && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <span className="inline-block text-[10px] font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    <span className="inline-block text-[11px] font-bold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                       12:00 AM Sharp (Recommended)
                     </span>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
                       Every night at 12:00 AM (Midnight / 23:59:59), compiles today&apos;s complete billing, collected revenue, patient count, tests, and attaches full CSV.
                     </p>
                     {dispatchSettings.lastDispatchedAt && (
-                      <div className="mt-2 pt-2 border-t border-border/50 text-[10px] space-y-0.5">
+                      <div className="mt-2 pt-2 border-t border-border/50 text-[11px] space-y-0.5">
                         <div className="text-muted-foreground flex items-center gap-1 font-mono">
                           <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
                           <span>Last sent: {new Date(dispatchSettings.lastDispatchedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
@@ -1796,7 +1825,7 @@ function LabAccountContent() {
                         {dispatchSettings.frequency === "weekly" && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <span className="inline-block text-[10px] font-bold text-sky-600 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
+                    <span className="inline-block text-[11px] font-bold text-sky-600 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
                       Sunday Midnight
                     </span>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -1823,7 +1852,7 @@ function LabAccountContent() {
                         {dispatchSettings.frequency === "monthly" && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <span className="inline-block text-[10px] font-bold text-purple-600 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
+                    <span className="inline-block text-[11px] font-bold text-purple-600 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
                       1st of Each Month
                     </span>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -1850,7 +1879,7 @@ function LabAccountContent() {
                         {dispatchSettings.frequency === "yearly" && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
                     </div>
-                    <span className="inline-block text-[10px] font-bold text-indigo-600 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                    <span className="inline-block text-[11px] font-bold text-indigo-600 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
                       Annual Benchmark
                     </span>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -1892,7 +1921,7 @@ function LabAccountContent() {
         <div className="space-y-6 animate-fade-in">
           <form onSubmit={handleSaveCentre} className="p-6 sm:p-8 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
             <div>
-              <h3 className="font-display text-lg font-bold text-foreground">Diagnostic Centre &amp; GST Profile</h3>
+              <h3 className="text-lg font-bold text-foreground">Diagnostic Centre &amp; GST Profile</h3>
               <p className="text-xs text-muted-foreground">Save your clinical registration numbers, GSTIN, official logo, contact information, and physical centre address. All billing tax invoices &amp; reports will automatically use these details.</p>
             </div>
 
@@ -1938,7 +1967,7 @@ function LabAccountContent() {
                     </div>
                     <div>
                       <p className="text-xs font-bold text-foreground">Click to Upload Official Lab Logo</p>
-                      <p className="text-[10px] text-muted-foreground">PNG, JPG or SVG (Transparent recommended)</p>
+                      <p className="text-[11px] text-muted-foreground">PNG, JPG or SVG (Transparent recommended)</p>
                     </div>
                     <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
                   </label>

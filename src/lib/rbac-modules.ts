@@ -701,3 +701,26 @@ export function getFirstAllowedAdminPath(user: RbacUserLike | null | undefined):
   }
   return "/dashboard/account/profile";
 }
+
+/**
+ * Generates a valid, unique email-format Login ID for staff/branches
+ * who do not have a dedicated real email inbox.
+ */
+export function generateTerminalLoginId(staffName: string, staffRole: string): string {
+  const slug = String(staffName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 18);
+  const roleTag =
+    staffRole === "B2B"
+      ? "partner"
+      : staffRole === "COLLECTION_CENTER"
+      ? "cc"
+      : staffRole === "STAFF"
+      ? "tech"
+      : "desk";
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  const prefix = slug ? `${slug}.${roleTag}.${suffix}` : `${roleTag}.staff.${suffix}`;
+  return `${prefix}@onepath.local`;
+}

@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ShieldAlert, ArrowRight, Lock } from "lucide-react";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
 import { getStoredUser } from "@/lib/api-client";
 import {
   ADMIN_MODULE_DEFINITIONS,
@@ -58,7 +60,7 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
             <ShieldAlert className="h-7 w-7" />
           </div>
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
               <Lock className="h-3 w-3" />
               <span>{blockedWritePath ? "Read-Only Access Restricted" : "Module Access Restricted"}</span>
             </span>

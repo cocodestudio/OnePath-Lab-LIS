@@ -1,15 +1,47 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  Building2, PlusCircle, RefreshCw, Trash2, KeyRound, Eye, EyeOff,
-  Copy, Check, ShieldCheck, Phone, Mail, Calendar, AlertCircle,
-  Loader2, Sparkles, MapPin, CheckCircle2, UserCheck, ArrowLeft,
-  X, Lock, Shield, Sliders, Briefcase, Filter, Layers, Users,
-  ClipboardList, CheckSquare, Square, FileText, Receipt, Barcode,
-  Activity, Settings, MoreVertical, Ban, CheckCircle
-} from "lucide-react";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import KeyRound from "@icons-d2/react/vadivam/icons/key-round";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import UserCheck from "@icons-d2/react/icons/user-check-rounded-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import Briefcase from "@icons-d2/react/icons/case-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import ClipboardList from "@icons-d2/react/icons/clipboard-list-linear";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import Square from "@icons-d2/react/vadivam/icons/square";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Barcode from "@icons-d2/react/icons/barcode-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Settings from "@icons-d2/react/icons/settings-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import Ban from "@icons-d2/react/icons/forbidden-circle-linear";
+import CheckCircle from "@icons-d2/react/icons/check-circle-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import {
   DEFAULT_LAB_TECHNICIAN_MODULES,
@@ -26,6 +58,7 @@ import {
   isScopedCollectionCenterUser,
   isScopedB2bUser,
   isReadOnlyUser,
+  generateTerminalLoginId,
 } from "@/lib/rbac-modules";
 import { StaffModuleSelector } from "@/components/staff-module-selector";
 import {
@@ -34,26 +67,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import {
+  type PermissionKey,
+  type PermissionDefinition,
+  ROLE_DEFAULT_PERMISSIONS,
+  hasPermission,
+} from "@/lib/permissions";
 
-export type PermissionKey =
-  | "can_register_patients"
-  | "can_edit_demographics"
-  | "can_scan_barcodes"
-  | "can_manage_billing"
-  | "can_generate_order_bill"
-  | "can_edit_test_price"
-  | "can_print_reports"
-  | "can_enter_results"
-  | "can_approve_reports"
-  | "can_manage_settings";
-
-export interface PermissionDefinition {
-  key: PermissionKey;
-  label: string;
-  description: string;
-  icon: any;
-  category: "Intake & Billing" | "Phlebotomy & Samples" | "Laboratory & Medical" | "Master Control";
-}
+export type { PermissionKey, PermissionDefinition };
+export { ROLE_DEFAULT_PERMISSIONS, hasPermission };
 
 export const ALL_PERMISSIONS: PermissionDefinition[] = [
   {
@@ -128,78 +150,7 @@ export const ALL_PERMISSIONS: PermissionDefinition[] = [
   },
 ];
 
-export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
-  RECEPTIONIST: DEFAULT_RECEPTIONIST_MODULES,
-  COLLECTION_CENTER: DEFAULT_COLLECTION_CENTER_MODULES,
-  B2B: DEFAULT_B2B_MODULES,
-  STAFF: DEFAULT_LAB_TECHNICIAN_MODULES,
-};
-
-/**
- * Defensive RBAC permission check for UI elements and workflow actions.
- * Admins always possess all permissions.
- * Scoped STAFF accounts are checked against their explicit permissions array.
- * Legacy unscoped STAFF accounts fall back to true for backwards compatibility.
- */
-export function hasPermission(
-  user: any,
-  permission: PermissionKey | string
-): boolean {
-  if (!user) return false;
-  const role = (user.role || "").toUpperCase();
-  if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "LAB_ADMIN" || role === "OWNER" || role === "PATHOLOGIST") {
-    return true;
-  }
-
-  if (role === "STAFF") {
-    if (!isScopedStaffUser(user)) return true;
-    if (isReadOnlyUser(user) && WRITE_PERMISSION_KEYS.includes(permission)) return false;
-    return Array.isArray(user.permissions) && user.permissions.includes(permission);
-  }
-
-  if (isReadOnlyUser(user) && WRITE_PERMISSION_KEYS.includes(permission)) {
-    return false;
-  }
-
-  if (Array.isArray(user.permissions)) {
-    if (user.permissions.includes(permission)) return true;
-    if (
-      permission === "can_generate_order_bill" &&
-      role !== "COLLECTION_CENTER" &&
-      role !== "COLLECTION_CENTRE" &&
-      user.permissions.includes("can_manage_billing")
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  const defaultPerms = ROLE_DEFAULT_PERMISSIONS[role] || [];
-  return defaultPerms.includes(permission);
-}
-
-/**
- * Generates a valid, unique email-format Login ID for staff/branches
- * who do not have a dedicated real email inbox.
- */
-export function generateTerminalLoginId(staffName: string, staffRole: string): string {
-  const slug = String(staffName || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ".")
-    .replace(/^\.+|\.+$/g, "")
-    .slice(0, 18);
-  const roleTag =
-    staffRole === "B2B"
-      ? "partner"
-      : staffRole === "COLLECTION_CENTER"
-      ? "cc"
-      : staffRole === "STAFF"
-      ? "tech"
-      : "desk";
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  const prefix = slug ? `${slug}.${roleTag}.${suffix}` : `${roleTag}.staff.${suffix}`;
-  return `${prefix}@onepath.local`;
-}
+export { generateTerminalLoginId };
 
 interface CollectionCenter {
   id: string | number;
@@ -289,6 +240,7 @@ export function CollectionCentersTab() {
 
   // Delete & Status Action State
   const [deletingId, setDeletingId] = useState<string | number | null>(null);
+  const [pendingDeleteCenter, setPendingDeleteCenter] = useState<{ id: string | number; name: string } | null>(null);
   const [togglingStatusId, setTogglingStatusId] = useState<string | number | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | number | null>(null);
 
@@ -631,17 +583,20 @@ export function CollectionCentersTab() {
     }
   };
 
-  const handleDeleteCenter = async (id: string | number, name: string) => {
-    if (!confirm(`Are you sure you want to permanently delete account "${name}"? Access will be revoked immediately.`)) {
-      return;
-    }
+  const handleDeleteCenter = (id: string | number, name: string) => {
+    setPendingDeleteCenter({ id, name });
+  };
 
+  const confirmDeleteCenter = async () => {
+    if (!pendingDeleteCenter) return;
+    const { id, name } = pendingDeleteCenter;
     try {
       setDeletingId(id);
       await fetchFromLaravel(`/collection-centers/${id}`, {
         method: "DELETE",
       });
       setToast({ text: `Account "${name}" deleted.`, type: "success" });
+      setPendingDeleteCenter(null);
       loadCenters();
     } catch (err: any) {
       setToast({ text: err?.message || "Failed to delete account", type: "error" });
@@ -755,7 +710,7 @@ export function CollectionCentersTab() {
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground flex items-center justify-between">
                     <span>Role / Access Privilege *</span>
-                    <span className="text-[10px] font-mono text-primary font-bold">PRESET AUTO-LOAD</span>
+                    <span className="text-[11px] font-mono text-primary font-bold">PRESET AUTO-LOAD</span>
                   </label>
                   <select
                     value={role}
@@ -833,7 +788,7 @@ export function CollectionCentersTab() {
                   <div className="space-y-1.5 pt-1">
                     <label className="text-xs font-bold text-foreground flex items-center justify-between">
                       <span>Assigned Rate Tier</span>
-                      <span className="text-[10.5px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
+                      <span className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
                     </label>
                     <select
                       value={rateTier}
@@ -894,7 +849,7 @@ export function CollectionCentersTab() {
                       placeholder={role === "RECEPTIONIST" ? "receptionist@lab.local" : role === "B2B" ? "partner@clinic.local" : "branch@lab.local"}
                       className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors disabled:opacity-85 disabled:bg-muted/30"
                     />
-                    <p className="text-[10.5px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                       No real Gmail inbox required — enter any email-format Login ID or click Auto-Generate.
                     </p>
                   </div>
@@ -947,7 +902,7 @@ export function CollectionCentersTab() {
                             <span className="text-xs font-bold text-foreground block leading-tight truncate">
                               Staff Email Authorization
                             </span>
-                            <span className="text-[10.5px] text-muted-foreground block truncate">
+                            <span className="text-[11px] text-muted-foreground block truncate">
                               6-digit OTP code sent to <strong className="text-primary">{email}</strong>
                             </span>
                           </div>
@@ -959,7 +914,7 @@ export function CollectionCentersTab() {
                             setShowOtpModal(false);
                             setOtpCode("");
                           }}
-                          className="text-[10px] font-bold px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                          className="text-[11px] font-bold px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
                           title="Change Email or Password"
                         >
                           Change
@@ -969,7 +924,7 @@ export function CollectionCentersTab() {
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-bold text-foreground flex items-center justify-between">
                           <span>Enter 6-Digit Verification Code *</span>
-                          <span className="text-[10px] text-muted-foreground font-mono">10 min expiry</span>
+                          <span className="text-[11px] text-muted-foreground font-mono">10 min expiry</span>
                         </label>
                         <input
                           type="text"
@@ -984,9 +939,9 @@ export function CollectionCentersTab() {
                           className="w-full px-4 py-2.5 rounded-xl bg-background border-2 border-primary focus:border-primary text-center text-xl font-mono font-bold tracking-[8px] outline-none transition-all shadow-inner text-foreground"
                         />
                         <div className="flex items-center justify-between text-[11px] pt-1 px-0.5">
-                          <span className="text-muted-foreground text-[10.5px]">Didn't get code?</span>
+                          <span className="text-muted-foreground text-[11px]">Didn't get code?</span>
                           {resendCooldown > 0 ? (
-                            <span className="text-muted-foreground font-mono font-semibold text-[10.5px]">
+                            <span className="text-muted-foreground font-mono font-semibold text-[11px]">
                               Resend in {resendCooldown}s
                             </span>
                           ) : (
@@ -994,7 +949,7 @@ export function CollectionCentersTab() {
                               type="button"
                               disabled={isSendingOtp}
                               onClick={() => handleRequestOtp(true)}
-                              className="text-primary hover:underline font-bold text-[10.5px] cursor-pointer disabled:opacity-50"
+                              className="text-primary hover:underline font-bold text-[11px] cursor-pointer disabled:opacity-50"
                             >
                               {isSendingOtp ? "Resending..." : "Resend Code"}
                             </button>
@@ -1124,7 +1079,7 @@ export function CollectionCentersTab() {
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground flex items-center justify-between">
                     <span>Role / Access Privilege *</span>
-                    <span className="text-[10px] font-mono text-primary font-bold">RBAC PRIVILEGE</span>
+                    <span className="text-[11px] font-mono text-primary font-bold">RBAC PRIVILEGE</span>
                   </label>
                   <select
                     value={editRole}
@@ -1175,7 +1130,7 @@ export function CollectionCentersTab() {
                   <div className="space-y-1.5 pt-1">
                     <label className="text-xs font-bold text-foreground flex items-center justify-between">
                       <span>Assigned Rate Tier</span>
-                      <span className="text-[10.5px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
+                      <span className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
                     </label>
                     <select
                       value={editRateTier}
@@ -1330,7 +1285,7 @@ export function CollectionCentersTab() {
               <div>
                 <h3 className="text-base font-bold text-foreground flex items-center gap-2 flex-wrap">
                   <span>RBAC Staff &amp; Partner Roles</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary shrink-0 whitespace-nowrap">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary shrink-0 whitespace-nowrap">
                     {filteredCenters.length} Accounts
                   </span>
                 </h3>
@@ -1468,7 +1423,7 @@ export function CollectionCentersTab() {
                               </div>
                               <div>
                                 <p className="font-bold text-foreground text-sm leading-tight">{c.name}</p>
-                                <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                                   <MapPin className="h-3 w-3" />
                                   {isStaff ? "Lab Technician / Restricted Admin" : isReceptionist ? "Front-Desk Reception" : isCC ? "Phlebotomy Collection Center" : "B2B Partner Lab"}
                                 </span>
@@ -1490,7 +1445,7 @@ export function CollectionCentersTab() {
                                     <span>{isRowReadOnly ? "View-Only (MO / Doctor)" : "Lab Tech / Staff"}</span>
                                   </span>
                                 </div>
-                                <div className="mt-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                <div className="mt-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                                   {activeModulesCount} Admin {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
                                 </div>
                               </div>
@@ -1505,7 +1460,7 @@ export function CollectionCentersTab() {
                                   <span>{isReadOnlyUser(c) ? "Receptionist (View-Only)" : "Receptionist"}</span>
                                 </span>
                                 {isScopedReceptionistUser(c) && (
-                                  <div className="mt-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                  <div className="mt-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
                                     {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
                                   </div>
                                 )}
@@ -1521,7 +1476,7 @@ export function CollectionCentersTab() {
                                   <span>{isReadOnlyUser(c) ? "Collection Center (View-Only)" : "Collection Center"}</span>
                                 </span>
                                 {isScopedCollectionCenterUser(c) && (
-                                  <div className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  <div className="mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                                     {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
                                   </div>
                                 )}
@@ -1536,14 +1491,14 @@ export function CollectionCentersTab() {
                                   <Briefcase className="h-3 w-3" />
                                   <span>{isReadOnlyUser(c) ? "B2B Partner (View-Only)" : "B2B Partner"}</span>
                                 </span>
-                                <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-purple-600 dark:text-purple-400">
+                                <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
                                   <Sliders className="h-3 w-3 shrink-0" />
                                   <span className="truncate max-w-[130px]" title={c.rate_list_name ? `Rate List: ${c.rate_list_name}` : `Tier ${c.rate_tier || c.rateTier || "HIGH"}`}>
                                     {c.rate_list_name ? c.rate_list_name : `Tier ${c.rate_tier || c.rateTier || "HIGH"}`}
                                   </span>
                                 </div>
                                 {isScopedB2bUser(c) && (
-                                  <div className="mt-0.5 text-[10px] font-semibold text-purple-600 dark:text-purple-400">
+                                  <div className="mt-0.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
                                     {activeModulesCount} {activeModulesCount === 1 ? "Module" : "Modules"} Allowed
                                   </div>
                                 )}
@@ -1666,6 +1621,18 @@ export function CollectionCentersTab() {
           </div>
         </>
       )}
+      <ConfirmDialog
+        open={!!pendingDeleteCenter}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteCenter(null);
+        }}
+        title="Delete Account?"
+        description={pendingDeleteCenter ? `Are you sure you want to permanently delete account "${pendingDeleteCenter.name}"? Access will be revoked immediately.` : ""}
+        confirmLabel="Delete Account"
+        variant="destructive"
+        loading={!!pendingDeleteCenter && deletingId === pendingDeleteCenter.id}
+        onConfirm={confirmDeleteCenter}
+      />
     </div>
   );
 }

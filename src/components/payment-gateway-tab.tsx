@@ -1,12 +1,22 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  CreditCard, ShieldCheck, QrCode, Save, Loader2,
-  Eye, EyeOff, CheckCircle2, AlertCircle, RefreshCw,
-  Sparkles, IndianRupee, ArrowRight, Building, Smartphone,
-  Check
-} from "lucide-react";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Building from "@icons-d2/react/icons/buildings-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import Check from "@icons-d2/react/icons/check-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 
@@ -114,10 +124,10 @@ export function PaymentGatewayTab() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base sm:text-lg font-bold text-foreground">PayU Payment Gateway & Bank Settlement</h2>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                   <ShieldCheck className="h-3 w-3" /> 100% Direct Bank Settlement
                 </span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border shrink-0 whitespace-nowrap ${
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border shrink-0 whitespace-nowrap ${
                   payuMode === "test"
                     ? "bg-amber-50 text-amber-700 border-amber-200"
                     : "bg-blue-50 text-blue-700 border-blue-200"
@@ -220,7 +230,7 @@ export function PaymentGatewayTab() {
               </div>
             </div>
 
-            <span className="text-[10px] sm:text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground shrink-0 self-start sm:self-auto">
+            <span className="text-[11px] sm:text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground shrink-0 self-start sm:self-auto">
               SHA-512 Hash
             </span>
           </div>

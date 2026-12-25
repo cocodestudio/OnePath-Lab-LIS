@@ -2,13 +2,39 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
-import {
-  Briefcase, Users, TrendingUp, FlaskConical, Search, RefreshCw,
-  Calendar, Clock, Check, Copy, ChevronLeft, ChevronRight,
-  AlertCircle, CheckCircle2, Building, Phone, Mail, Wallet,
-  ShieldCheck, ArrowRight, X, Filter, Sparkles, PlusCircle, IndianRupee,
-  Receipt, Download, Printer, Loader2, MessageSquare, ChevronDown, Store, Building2
-} from "lucide-react";
+import Briefcase from "@icons-d2/react/icons/case-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Building from "@icons-d2/react/icons/buildings-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Store from "@icons-d2/react/icons/shop-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -465,10 +491,10 @@ export default function B2bSalesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               {partnerType === "COLLECTION_CENTER" ? <Store className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               {partnerType === "COLLECTION_CENTER" ? "Collection Centres & Sales" : "B2B Clients & Sales"}
             </h1>
           </div>
@@ -503,11 +529,11 @@ export default function B2bSalesPage() {
             </button>
 
             {isTypeDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 rounded-2xl border border-border/80 bg-popover/95 backdrop-blur-md shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-1.5 w-60 rounded-xl border border-border bg-popover shadow-lg p-1.5 z-50">
                 <button
                   type="button"
                   onClick={() => handlePartnerTypeChange("B2B")}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-colors cursor-pointer ${partnerType === "B2B"
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${partnerType === "B2B"
                       ? "bg-primary/10 text-primary font-bold"
                       : "text-foreground hover:bg-muted font-medium"
                     }`}
@@ -518,7 +544,7 @@ export default function B2bSalesPage() {
                     </div>
                     <div>
                       <div className="font-bold">B2B Partners</div>
-                      <div className="text-[10px] text-muted-foreground">Wholesale rate tiers & labs</div>
+                      <div className="text-[11px] text-muted-foreground">Wholesale rate tiers & labs</div>
                     </div>
                   </div>
                   {partnerType === "B2B" && <Check className="h-4 w-4 text-primary" />}
@@ -527,7 +553,7 @@ export default function B2bSalesPage() {
                 <button
                   type="button"
                   onClick={() => handlePartnerTypeChange("COLLECTION_CENTER")}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-colors cursor-pointer mt-1 ${partnerType === "COLLECTION_CENTER"
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer mt-1 ${partnerType === "COLLECTION_CENTER"
                       ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold"
                       : "text-foreground hover:bg-muted font-medium"
                     }`}
@@ -538,7 +564,7 @@ export default function B2bSalesPage() {
                     </div>
                     <div>
                       <div className="font-bold">Collection Centres</div>
-                      <div className="text-[10px] text-muted-foreground">Direct collection branches & MRP</div>
+                      <div className="text-[11px] text-muted-foreground">Direct collection branches & MRP</div>
                     </div>
                   </div>
                   {partnerType === "COLLECTION_CENTER" && <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
@@ -617,9 +643,9 @@ export default function B2bSalesPage() {
               ({period === "all" ? "All Time" : period === "today" ? "Today" : period === "this_month" ? "This Month" : "Custom"})
             </span>
             {isLoadingSales ? (
-              <div className="h-8 w-32 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-32 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground">
+              <div className="text-2xl font-bold text-foreground tabular-nums">
                 {formatCurrency(summary.total_sales)}
               </div>
             )}
@@ -644,9 +670,9 @@ export default function B2bSalesPage() {
               {selectedClient ? "Client's Patients" : "Total Patients Intake"}
             </span>
             {isLoadingSales ? (
-              <div className="h-8 w-16 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-16 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground">
+              <div className="text-2xl font-bold text-foreground tabular-nums">
                 {summary.total_patients}
               </div>
             )}
@@ -668,9 +694,9 @@ export default function B2bSalesPage() {
               Total MRP
             </span>
             {isLoadingSales ? (
-              <div className="h-8 w-28 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-28 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground">
+              <div className="text-2xl font-bold text-foreground tabular-nums">
                 {formatCurrency(summary.total_mrp || 0)}
               </div>
             )}
@@ -690,9 +716,9 @@ export default function B2bSalesPage() {
               {partnerType === "COLLECTION_CENTER" ? "Active Collection Centres" : "Active B2B Partners"}
             </span>
             {isLoadingClients ? (
-              <div className="h-8 w-14 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-14 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground">
+              <div className="text-2xl font-bold text-foreground tabular-nums">
                 {clients.length}
               </div>
             )}
@@ -770,7 +796,7 @@ export default function B2bSalesPage() {
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/20 text-primary">
+                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/20 text-primary">
                       {partnerType === "COLLECTION_CENTER" ? "All Centres" : "All Partners"}
                     </span>
                     <span className="text-xs font-bold text-foreground font-mono">
@@ -821,13 +847,13 @@ export default function B2bSalesPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
-                        <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${c.rate_list_name
-                            ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20"
+                        <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full ${c.rate_list_name
+                            ? "bg-primary/10 text-primary border border-primary/20"
                             : c.rate_tier === "LOW"
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                               : c.rate_tier === "MEDIUM"
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                                : "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
                           }`}>
                           {c.rate_list_name ? c.rate_list_name : `Tier: ${c.rate_tier || "HIGH"}`}
                         </span>
@@ -1017,7 +1043,7 @@ export default function B2bSalesPage() {
         <div className="w-full overflow-x-auto">
           <table className="w-full text-left text-xs table-auto">
             <thead>
-              <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+              <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                 <th className="py-2.5 px-3">Patient Name</th>
                 <th className="py-2.5 px-3">Patient ID &amp; Barcode</th>
                 <th className="py-2.5 px-3">{partnerType === "COLLECTION_CENTER" ? "Collection Centre" : "B2B Partner & Tier"}</th>
@@ -1100,7 +1126,7 @@ export default function B2bSalesPage() {
                             <button
                               type="button"
                               onClick={() => handleCopy(p.vial_barcode!)}
-                              className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 bg-muted px-1.5 py-0.5 rounded cursor-pointer"
+                              className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 bg-muted px-1.5 py-0.5 rounded cursor-pointer"
                               title="Copy barcode"
                             >
                               {copiedCode === p.vial_barcode ? (
@@ -1122,7 +1148,7 @@ export default function B2bSalesPage() {
                               {p.b2b_user.lab_name || p.b2b_user.name}
                             </span>
                             {partnerType === "B2B" && (
-                              <span className="inline-block text-[9px] font-extrabold uppercase px-1 py-0.2 rounded bg-muted/80 text-muted-foreground shrink-0">
+                              <span className="inline-block text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground shrink-0">
                                 {p.b2b_user.rate_tier || "HIGH"}
                               </span>
                             )}
@@ -1141,7 +1167,7 @@ export default function B2bSalesPage() {
                             p.tests.slice(0, 2).map((testName, i) => (
                               <span
                                 key={i}
-                                className="inline-block px-1.5 py-0.5 rounded bg-muted text-[10px] font-medium text-foreground truncate max-w-[100px] shrink-0"
+                                className="inline-block px-1.5 py-0.5 rounded bg-muted text-[11px] font-medium text-foreground truncate max-w-[110px] shrink-0"
                                 title={testName}
                               >
                                 {testName}
@@ -1151,7 +1177,7 @@ export default function B2bSalesPage() {
                             <span className="text-muted-foreground italic text-xs">Standard</span>
                           )}
                           {p.tests && p.tests.length > 2 && (
-                            <span className="inline-block px-1 py-0.5 rounded bg-muted/70 text-[9.5px] font-bold text-muted-foreground shrink-0">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-muted/70 text-[11px] font-bold text-muted-foreground shrink-0">
                               +{p.tests.length - 2}
                             </span>
                           )}
@@ -1167,19 +1193,19 @@ export default function B2bSalesPage() {
                       <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         {partnerType === "COLLECTION_CENTER" ? (
                           <div>
-                            <span className="font-bold text-foreground font-mono text-xs">
+                            <span className="font-bold text-foreground font-mono text-xs tabular-nums">
                               ₹{Number((p as any).mrp_amount || (p as any).mrp || p.bill_amount || 0).toFixed(0)}
                             </span>
-                            <div className="text-[9.5px] text-muted-foreground">
+                            <div className="text-[11px] text-muted-foreground">
                               MRP
                             </div>
                           </div>
                         ) : (
                           <div>
-                            <span className="font-bold text-foreground font-mono text-xs">
+                            <span className="font-bold text-foreground font-mono text-xs tabular-nums">
                               ₹{Number(p.bill_amount || 0).toFixed(0)}
                             </span>
-                            <div className="text-[9.5px] text-muted-foreground">
+                            <div className="text-[11px] text-muted-foreground">
                               B2B
                             </div>
                           </div>
@@ -1266,10 +1292,10 @@ export default function B2bSalesPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                  <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
                     B2B Tax Invoice Preview
                   </h3>
-                  <span className="font-mono bg-primary/15 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                  <span className="font-mono bg-primary/15 text-primary text-[11px] font-bold px-2 py-0.5 rounded uppercase">
                     {selectedPatientForInvoice?.bill?.custom_id || selectedPatientForInvoice?.bill_custom_id || `INV-${selectedPatientForInvoice?.custom_id}`}
                   </span>
                 </div>
@@ -1299,7 +1325,7 @@ export default function B2bSalesPage() {
                 type="button"
                 onClick={handleDownloadInvoicePdf}
                 disabled={isDownloadingPdf}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-px transition-all cursor-pointer disabled:opacity-50"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 title="Download pristine high-resolution vector PDF"
               >
                 {isDownloadingPdf ? (

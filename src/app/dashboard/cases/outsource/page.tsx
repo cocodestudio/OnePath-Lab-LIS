@@ -3,13 +3,38 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Building2, Calendar, ChevronLeft, ChevronRight, Loader2, Clock,
-  RefreshCw, X, Eye, Receipt, Stethoscope, CheckCircle2, AlertCircle,
-  FileText, ArrowRight, PlusCircle, Paperclip, Upload, Trash2, ExternalLink,
-  Search, Plus, Check, User, Phone, DollarSign, Printer, ChevronDown,
-  Boxes, FlaskConical, Edit2
-} from "lucide-react";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Paperclip from "@icons-d2/react/icons/paperclip-linear";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import DollarSign from "@icons-d2/react/icons/dollar-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Edit2 from "@icons-d2/react/icons/pen-2-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
@@ -129,12 +154,27 @@ export default function OutsourceCasesPage() {
   const hasLoadedOnceRef = useRef<boolean>(false);
   const hasLoadedDoctorStatsRef = useRef<boolean>(false);
 
-  const canEditPatients = useMemo(() => {
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    confirmLabel?: string;
+    onConfirm: () => Promise<void> | void;
+  }>({ open: false, title: "", description: "", onConfirm: () => {} });
+
+  const [canEditPatients, setCanEditPatients] = useState(true);
+  useEffect(() => {
     const u = getStoredUser();
-    if (!u) return true;
-    if (isReadOnlyUser(u)) return false;
+    if (!u) {
+      setCanEditPatients(true);
+      return;
+    }
+    if (isReadOnlyUser(u)) {
+      setCanEditPatients(false);
+      return;
+    }
     const role = String(u.role || "").toUpperCase().trim();
-    return role !== "TECHNICIAN" && role !== "DOCTOR";
+    setCanEditPatients(role !== "TECHNICIAN" && role !== "DOCTOR");
   }, []);
 
   // Pagination
@@ -405,10 +445,7 @@ export default function OutsourceCasesPage() {
     }
   };
 
-  const handleDeletePartnerLab = async (labId: string, labName: string) => {
-    if (!confirm(`Are you sure you want to delete "${labName}" and its test rate configuration?`)) {
-      return;
-    }
+  const executeDeletePartnerLab = async (labId: string, labName: string) => {
     setDeletingLabId(labId);
     try {
       const res = await fetchFromLaravel(`/outsource/partner-labs/${labId}`, {
@@ -439,6 +476,16 @@ export default function OutsourceCasesPage() {
     } finally {
       setDeletingLabId(null);
     }
+  };
+
+  const handleDeletePartnerLab = (labId: string, labName: string) => {
+    setConfirmState({
+      open: true,
+      title: "Delete Partner Lab",
+      description: `Are you sure you want to delete "${labName}" and its test rate configuration?`,
+      confirmLabel: "Delete Lab",
+      onConfirm: () => executeDeletePartnerLab(labId, labName),
+    });
   };
 
   // Debounce backend search by 350ms while keeping client filtering 0ms instant
@@ -653,8 +700,7 @@ export default function OutsourceCasesPage() {
     }
   };
 
-  const handleDetachReport = async (caseId: string) => {
-    if (!confirm("Are you sure you want to remove this attached report?")) return;
+  const executeDetachReport = async (caseId: string) => {
     try {
       const res = await fetchFromLaravel(`/outsource-cases/${caseId}/detach-report`, {
         method: "DELETE",
@@ -690,6 +736,16 @@ export default function OutsourceCasesPage() {
         type: "error",
       });
     }
+  };
+
+  const handleDetachReport = (caseId: string) => {
+    setConfirmState({
+      open: true,
+      title: "Remove Attached Report",
+      description: "Are you sure you want to remove this attached PDF report from the outsource case?",
+      confirmLabel: "Remove Report",
+      onConfirm: () => executeDetachReport(caseId),
+    });
   };
 
 
@@ -778,13 +834,7 @@ export default function OutsourceCasesPage() {
       ═══════════════════════════════════════════════════════════════ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-purple-600 animate-pulse" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-purple-600 dark:text-purple-400">
-              External Diagnostic Dispatch
-            </span>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Outsource Cases
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -872,9 +922,9 @@ export default function OutsourceCasesPage() {
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-border">
-                    <span className="text-[10px] font-bold uppercase text-muted-foreground">Custom Date Range</span>
+                    <span className="text-[11px] font-bold uppercase text-muted-foreground">Custom Date Range</span>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-muted-foreground font-semibold">From Date</label>
+                      <label className="text-[11px] text-muted-foreground font-semibold">From Date</label>
                       <input
                         type="date"
                         value={fromDate}
@@ -882,11 +932,11 @@ export default function OutsourceCasesPage() {
                           setFromDate(e.target.value);
                           setDateFilterMode("CUSTOM");
                         }}
-                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:border-primary"
+                        className="w-full h-9 px-2.5 rounded-lg border border-border bg-background text-base md:text-xs text-foreground outline-none focus:border-primary"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-muted-foreground font-semibold">To Date</label>
+                      <label className="text-[11px] text-muted-foreground font-semibold">To Date</label>
                       <input
                         type="date"
                         value={toDate}
@@ -894,7 +944,7 @@ export default function OutsourceCasesPage() {
                           setToDate(e.target.value);
                           setDateFilterMode("CUSTOM");
                         }}
-                        className="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:border-primary"
+                        className="w-full h-9 px-2.5 rounded-lg border border-border bg-background text-base md:text-xs text-foreground outline-none focus:border-primary"
                       />
                     </div>
                   </div>
@@ -906,7 +956,7 @@ export default function OutsourceCasesPage() {
                       setCurrentPage(1);
                       fetchCases();
                     }}
-                    className="w-full h-8 text-xs rounded-xl gradient-primary text-primary-foreground font-bold cursor-pointer"
+                    className="w-full h-9 text-xs rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold cursor-pointer"
                   >
                     Apply Range
                   </Button>
@@ -1049,17 +1099,17 @@ export default function OutsourceCasesPage() {
             <tbody className="divide-y divide-border/30">
               {loading ? (
                 Array.from({ length: 7 }).map((_, idx) => (
-                  <tr key={idx} className="animate-fade-in">
-                    <td className="px-6 py-4"><div className="h-4 w-16 rounded shimmer-gradient" /></td>
-                    <td className="px-6 py-4"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
+                  <tr key={idx}>
+                    <td className="px-6 py-4"><div className="h-4 w-16 rounded bg-muted" /></td>
+                    <td className="px-6 py-4"><div className="h-4 w-20 rounded bg-muted" /></td>
                     <td className="px-6 py-4 space-y-1">
-                      <div className="h-4 w-32 rounded shimmer-gradient" />
-                      <div className="h-3 w-16 rounded shimmer-gradient" />
+                      <div className="h-4 w-32 rounded bg-muted" />
+                      <div className="h-3 w-16 rounded bg-muted" />
                     </td>
-                    <td className="px-6 py-4"><div className="h-4 w-48 rounded shimmer-gradient" /></td>
-                    <td className="px-6 py-4 text-center"><div className="h-7 w-28 rounded-xl shimmer-gradient mx-auto" /></td>
-                    <td className="px-6 py-4 text-center"><div className="h-6 w-20 rounded-full shimmer-gradient mx-auto" /></td>
-                    <td className="px-6 py-4 text-right"><div className="h-8 w-20 rounded-xl shimmer-gradient ml-auto" /></td>
+                    <td className="px-6 py-4"><div className="h-4 w-48 rounded bg-muted" /></td>
+                    <td className="px-6 py-4 text-center"><div className="h-7 w-28 rounded-lg bg-muted mx-auto" /></td>
+                    <td className="px-6 py-4 text-center"><div className="h-6 w-20 rounded-full bg-muted mx-auto" /></td>
+                    <td className="px-6 py-4 text-right"><div className="h-8 w-20 rounded-lg bg-muted ml-auto" /></td>
                   </tr>
                 ))
               ) : displayedCases.length === 0 ? (
@@ -1091,7 +1141,7 @@ export default function OutsourceCasesPage() {
                               type="button"
                               size="sm"
                               onClick={() => handleDatePreset("ALL")}
-                              className="h-8 px-3 rounded-xl gradient-primary text-primary-foreground font-bold text-xs cursor-pointer"
+                              className="h-8 px-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs cursor-pointer"
                             >
                               Search Across All Dates
                             </Button>
@@ -1107,7 +1157,7 @@ export default function OutsourceCasesPage() {
                         <Link href="/dashboard/patients/register" className="inline-block mt-4">
                           <Button
                             size="sm"
-                            className="h-9 px-4 rounded-xl gradient-primary text-primary-foreground font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
+                            className="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-1.5 cursor-pointer"
                           >
                             <PlusCircle className="h-4 w-4" />
                             <span>Go to Patient Registration</span>
@@ -1174,7 +1224,7 @@ export default function OutsourceCasesPage() {
                             )}
                           </div>
                           {c.partner_lab && (
-                            <p className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
+                            <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
                               <Building2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>{c.partner_lab}</span>
                             </p>
@@ -1359,19 +1409,19 @@ export default function OutsourceCasesPage() {
             <DialogTitle className="sr-only">Print Invoice</DialogTitle>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-4 sm:px-6 py-4 border-b border-border/80 bg-card shrink-0 gap-3 print:hidden">
               <div className="flex items-center gap-2.5 sm:gap-3">
-                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                   <Receipt className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                    <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
                       Tax Invoice Preview
                     </h3>
-                    <span className="font-mono bg-primary/15 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                    <span className="font-mono bg-primary/15 text-primary text-[11px] font-bold px-2 py-0.5 rounded uppercase">
                       {selectedBillCase.bill?.custom_id || `INV-${selectedBillCase.reg_no}`}
                     </span>
                   </div>
-                  <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate mt-0.5">
+                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                     Patient: <strong className="text-foreground">{selectedBillCase.patient?.name}</strong> · Reg No:{" "}
                     <span className="font-mono">{selectedBillCase.reg_no}</span>
                   </p>
@@ -1382,7 +1432,7 @@ export default function OutsourceCasesPage() {
                 <button
                   type="button"
                   onClick={handlePrintInvoice}
-                  className="gradient-primary text-primary-foreground font-bold text-xs px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm hover:-translate-y-px transition-all cursor-pointer w-full sm:w-auto mr-0 sm:mr-6"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-4 py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto mr-0 sm:mr-6"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Print / Download PDF</span>
@@ -1418,7 +1468,7 @@ export default function OutsourceCasesPage() {
                   <Building2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <DialogTitle className="font-display text-base font-bold text-foreground">
+                  <DialogTitle className="text-base font-bold text-foreground">
                     Outsource Partner Labs &amp; Rates
                   </DialogTitle>
                   <DialogDescription className="text-xs text-muted-foreground">
@@ -1492,7 +1542,7 @@ export default function OutsourceCasesPage() {
                         Partner Lab Details
                       </span>
                       {labFormId && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30">
                           Editing Existing Lab
                         </span>
                       )}
@@ -1561,7 +1611,7 @@ export default function OutsourceCasesPage() {
                             >
                               <div>
                                 <p className="text-xs font-bold text-foreground">{t.name}</p>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-[11px] text-muted-foreground">
                                   {t.category || "General"} {t.code ? `· Code: ${t.code}` : ""}
                                 </p>
                               </div>
@@ -1580,7 +1630,7 @@ export default function OutsourceCasesPage() {
                           <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                             {selectedBatchTest.name}
                           </p>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground">
                             Category: {selectedBatchTest.category || "Pathology"} · Master MRP: ₹{Number(selectedBatchTest.price || 0).toFixed(0)}
                           </p>
                         </div>
@@ -1605,14 +1655,14 @@ export default function OutsourceCasesPage() {
                         <span className="text-xs font-bold text-foreground">
                           Enter Outsource Price for Each Lab
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           Leave blank to skip a lab
                         </span>
                       </div>
 
                       <div className="border border-border/80 rounded-xl overflow-hidden max-h-[280px] overflow-y-auto custom-scrollbar">
                         <table className="w-full text-xs">
-                          <thead className="bg-muted/90 backdrop-blur-xs border-b border-border text-[11px] font-bold text-muted-foreground sticky top-0 z-10">
+                          <thead className="bg-muted border-b border-border text-[11px] font-bold text-muted-foreground sticky top-0 z-10">
                             <tr>
                               <th className="px-3.5 py-2.5 text-left">Partner Lab</th>
                               <th className="px-3.5 py-2.5 text-right">Outsource Price (₹)</th>
@@ -1684,7 +1734,7 @@ export default function OutsourceCasesPage() {
                               <h5 className="font-bold text-sm text-foreground">{lab.name}</h5>
                             </div>
 
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                               {testCount} {testCount === 1 ? "Rate Set" : "Rates Set"}
                             </span>
                           </div>
@@ -1807,6 +1857,16 @@ export default function OutsourceCasesPage() {
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDialog
+        open={confirmState.open}
+        onOpenChange={(open) => setConfirmState((prev) => ({ ...prev, open }))}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel={confirmState.confirmLabel || "Confirm"}
+        variant="destructive"
+        onConfirm={confirmState.onConfirm}
+      />
     </div>
   );
 }

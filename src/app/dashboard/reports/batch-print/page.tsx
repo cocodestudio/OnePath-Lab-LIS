@@ -3,12 +3,17 @@
 import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useReactToPrint } from "react-to-print";
-import {
-  Printer, ArrowLeft, X, Loader2, CheckCircle2, AlertTriangle, FileText,
-  ZoomIn, ZoomOut, Check, SlidersHorizontal, Sparkles, User, Calendar,
-  RefreshCw, Search, ChevronRight, ChevronDown, CheckSquare, Square,
-  Layers, Filter, Eye, ChevronUp
-} from "lucide-react";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
@@ -574,12 +579,11 @@ function BatchPrintContent() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col overflow-hidden select-none animate-fade-in text-foreground">
+    <div className="fixed inset-0 z-50 bg-background flex flex-col overflow-hidden select-none text-foreground">
       {/* ═══════════════════════════════════════════════════════════════
           1. TOP APP BAR: Status, Letterhead Toggle, Zoom, Actions
-          (Fully Mobile Responsive with Single-Line Text Labels)
       ═══════════════════════════════════════════════════════════════ */}
-      <header className="no-print border-b border-border bg-card/95 backdrop-blur-md px-3 sm:px-6 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2.5 sm:py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shrink-0 z-20 shadow-2xs">
+      <header className="no-print border-b border-border bg-card px-3 sm:px-6 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2.5 sm:py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 shrink-0 z-20">
         {/* Top Line / Mobile Header Bar */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -588,25 +592,24 @@ function BatchPrintContent() {
               variant="ghost"
               size="sm"
               onClick={handleClose}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer rounded-xl border border-border/60 shrink-0"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer rounded-md border border-border shrink-0"
               title="Return to reports list"
             >
               <ArrowLeft className="h-3.5 sm:h-4 w-3.5 sm:w-4" />
               <span className="hidden sm:inline font-semibold">Reports</span>
             </Button>
 
-            <div className="h-5 w-px bg-border/80 hidden sm:block" />
+            <div className="h-5 w-px bg-border hidden sm:block" />
 
             <div className="flex items-center gap-2 min-w-0">
-              <div className="h-7 sm:h-8 w-7 sm:w-8 rounded-lg gradient-primary text-primary-foreground flex items-center justify-center font-bold shadow-xs shrink-0">
+              <div className="h-7 sm:h-8 w-7 sm:w-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <Printer className="h-3.5 sm:h-4 w-3.5 sm:w-4" />
               </div>
               <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                <h1 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                <h1 className="text-sm sm:text-base font-semibold text-foreground truncate">
                   Batch Print Studio
                 </h1>
-                {/* Single line text label (Replacing pill shape badge for clean mobile fit) */}
-                <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap tabular-nums">
                   ({preparedReports.length} Queued)
                 </span>
               </div>
@@ -618,7 +621,7 @@ function BatchPrintContent() {
             <button
               type="button"
               onClick={handleClose}
-              className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               title="Close Tab"
             >
               <X className="h-4 w-4" />
@@ -629,7 +632,7 @@ function BatchPrintContent() {
         {/* Center / Right Action Controls */}
         <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
           {/* Pre-printed Letterhead Toggle */}
-          <label className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-border bg-muted/30 text-xs font-semibold text-foreground cursor-pointer select-none hover:bg-muted/50 transition-colors shrink-0">
+          <label className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-md border border-border bg-muted/30 text-xs font-semibold text-foreground cursor-pointer select-none hover:bg-muted/50 transition-colors shrink-0">
             <Checkbox
               checked={printWithHeaderFooter}
               onCheckedChange={(c) => setPrintWithHeaderFooter(Boolean(c))}
@@ -639,7 +642,7 @@ function BatchPrintContent() {
           </label>
 
           {/* Zoom Controls (Hidden on mobile for maximum clean space) */}
-          <div className="hidden sm:flex items-center gap-1 border border-border rounded-xl px-2 py-1 bg-muted/20 text-xs">
+          <div className="hidden sm:flex items-center gap-1 border border-border rounded-md px-2 py-1 bg-muted/20 text-xs">
             <button
               type="button"
               onClick={() => setZoomScale((z) => Math.max(0.35, Number((z - 0.05).toFixed(2))))}
@@ -648,7 +651,7 @@ function BatchPrintContent() {
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
-            <span className="w-12 text-center font-mono font-semibold text-[11px]">
+            <span className="w-12 text-center font-mono font-semibold text-[11px] tabular-nums">
               {Math.round(zoomScale * 100)}%
             </span>
             <button
@@ -666,7 +669,7 @@ function BatchPrintContent() {
             type="button"
             onClick={() => handlePrint()}
             disabled={loading || preparedReports.length === 0}
-            className="gradient-primary text-primary-foreground font-bold h-8 sm:h-9 px-3.5 sm:px-5 gap-1.5 sm:gap-2 text-xs shadow-md cursor-pointer hover:opacity-95 rounded-xl shrink-0"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-9 px-3.5 sm:px-5 gap-1.5 sm:gap-2 text-xs cursor-pointer rounded-md shrink-0"
             title="Press Ctrl + P to print"
           >
             {loading ? (
@@ -675,7 +678,7 @@ function BatchPrintContent() {
               <Printer className="h-3.5 sm:h-4 w-3.5 sm:w-4" />
             )}
             <span>Print ({preparedReports.length})</span>
-            <kbd className="hidden lg:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded text-white">
+            <kbd className="hidden lg:inline-block ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-white/20 rounded text-white">
               Ctrl+P
             </kbd>
           </Button>
@@ -684,7 +687,7 @@ function BatchPrintContent() {
           <button
             type="button"
             onClick={handleClose}
-            className="hidden sm:flex p-2 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+            className="hidden sm:flex p-2 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
             title="Close Tab"
           >
             <X className="h-4 w-4" />
@@ -997,15 +1000,15 @@ function BatchPrintContent() {
                (Allows quick desktop test inclusion/exclusion with instant live preview)
         ═══════════════════════════════════════════════════════════════ */}
         {activeReport && activeReportMainTests.length > 0 && (
-          <aside className="no-print hidden lg:flex flex-col w-72 shrink-0 border-l border-border bg-card/75 backdrop-blur-sm overflow-hidden">
+          <aside className="no-print hidden lg:flex flex-col w-72 shrink-0 border-l border-border bg-card overflow-hidden">
             {/* Header */}
-            <div className="p-3.5 border-b border-border/70 space-y-1">
+            <div className="p-3.5 border-b border-border space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <CheckSquare className="h-3.5 w-3.5 text-primary" />
                   <span>Tests to Print</span>
                 </span>
-                <span className="text-[10px] font-mono text-primary font-bold">
+                <span className="text-[11px] font-mono text-primary font-semibold tabular-nums">
                   {activeReport.customId}
                 </span>
               </div>

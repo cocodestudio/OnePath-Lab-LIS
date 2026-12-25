@@ -3,13 +3,34 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  LifeBuoy, Bug, MessageSquare, Lightbulb, HelpCircle,
-  Phone, Mail, Clock, ArrowRight, CheckCircle2, AlertCircle, Loader2,
-  Paperclip, Upload, ChevronRight, X, Sparkles, RefreshCw, Send,
-  ShieldCheck, ExternalLink, Calendar, User, MessageCircle, AlertTriangle,
-  FileText, ArrowLeft, Headphones
-} from "lucide-react";
+import LifeBuoy from "@icons-d2/react/vadivam/icons/life-buoy";
+import Bug from "@icons-d2/react/icons/bug-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import Lightbulb from "@icons-d2/react/icons/lightbulb-linear";
+import HelpCircle from "@icons-d2/react/icons/question-circle-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Paperclip from "@icons-d2/react/icons/paperclip-linear";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import MessageCircle from "@icons-d2/react/icons/chat-round-line-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Headphones from "@icons-d2/react/icons/headphones-round-linear";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
@@ -206,11 +227,7 @@ function SupportContent() {
               <ArrowLeft className="h-4 w-4" />
             </button>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                <p className="text-[11px] font-bold text-primary uppercase tracking-[0.2em]">Customer Success & Helpdesk</p>
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-0.5">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Customer Support
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-3xl leading-relaxed">
@@ -234,7 +251,7 @@ function SupportContent() {
                 setActiveView("HISTORY");
               }}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap flex-1 sm:flex-none ${activeView === "HISTORY"
-                  ? "gradient-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground"
                   : "border border-border/90 bg-card hover:bg-accent text-foreground"
                 }`}
             >
@@ -269,7 +286,7 @@ function SupportContent() {
             <div className="bg-card/90 rounded-2xl border border-border/90 p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-border/80 pb-3">
                 <div>
-                  <h3 className="font-display text-base font-bold text-foreground uppercase tracking-wide">
+                  <h3 className="text-base font-bold text-foreground uppercase tracking-wide">
                     Raise a Support Ticket
                   </h3>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -291,7 +308,7 @@ function SupportContent() {
                   placeholder="+91 98765 43210"
                   className="w-full h-10 px-3.5 bg-background border border-border/90 rounded-xl text-xs font-medium text-foreground outline-none focus:border-primary font-mono"
                 />
-                <p className="text-[10px] text-muted-foreground">Our support executive will reach you on this number.</p>
+                <p className="text-[11px] text-muted-foreground">Our support executive will reach you on this number.</p>
               </div>
 
               {/* Query Description */}
@@ -305,7 +322,7 @@ function SupportContent() {
                   className="w-full p-3.5 bg-background border border-border/90 rounded-xl text-xs text-foreground outline-none focus:border-primary resize-none placeholder:text-muted-foreground/50"
                   maxLength={500}
                 />
-                <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
                   <span>Be specific for faster resolution</span>
                   <span>{500 - description.length} chars left</span>
                 </div>
@@ -313,7 +330,7 @@ function SupportContent() {
 
               {/* Quick Tags Selection */}
               <div className="space-y-2 pt-1">
-                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Quick Category Tags</label>
+                <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Quick Category Tags</label>
                 <div className="flex flex-wrap gap-1.5">
                   {quickPillTags.map(tag => {
                     const isSelected = selectedTags.includes(tag);
@@ -356,13 +373,13 @@ function SupportContent() {
                 type="button"
                 onClick={() => handleSubmitTicket("GENERAL_SUPPORT")}
                 disabled={submitting || !description.trim()}
-                className="w-full gradient-primary text-primary-foreground font-bold text-xs py-3 rounded-xl ring-inset-top hover:-translate-y-px active:scale-[0.99] transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs py-3 rounded-lg transition-colors shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 <span>Submit Support Ticket →</span>
               </button>
 
-              <div className="pt-2 border-t border-border/70 text-center text-[10px] text-muted-foreground">
+              <div className="pt-2 border-t border-border/70 text-center text-[11px] text-muted-foreground">
                 <p>Support timings: Mon - Fri, 10:30 AM to 05:30 PM (Except public holidays)</p>
               </div>
             </div>
@@ -405,7 +422,7 @@ function SupportContent() {
                       setHistoryCategoryFilter("ISSUE");
                       setActiveView("HISTORY");
                     }}
-                    className="text-[10px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
+                    className="text-[11px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
                   >
                     History
                   </button>
@@ -413,7 +430,7 @@ function SupportContent() {
               </div>
 
               {/* Card 2: Feedbacks */}
-              <div className="p-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 to-transparent flex flex-col justify-between space-y-4 hover:border-emerald-500/40 transition-all shadow-sm">
+              <div className="p-5 rounded-lg border border-emerald-500/20 bg-card flex flex-col justify-between space-y-4 hover:border-emerald-500/40 transition-colors shadow-xs">
                 <div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -443,7 +460,7 @@ function SupportContent() {
                       setHistoryCategoryFilter("FEEDBACK");
                       setActiveView("HISTORY");
                     }}
-                    className="text-[10px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
+                    className="text-[11px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
                   >
                     History
                   </button>
@@ -451,7 +468,7 @@ function SupportContent() {
               </div>
 
               {/* Card 3: Feature Requests */}
-              <div className="p-5 rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/5 to-transparent flex flex-col justify-between space-y-4 hover:border-blue-500/40 transition-all shadow-sm">
+              <div className="p-5 rounded-lg border border-blue-500/20 bg-card flex flex-col justify-between space-y-4 hover:border-blue-500/40 transition-colors shadow-xs">
                 <div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -481,7 +498,7 @@ function SupportContent() {
                       setHistoryCategoryFilter("FEATURE_REQUEST");
                       setActiveView("HISTORY");
                     }}
-                    className="text-[10px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
+                    className="text-[11px] font-bold text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
                   >
                     History
                   </button>
@@ -539,7 +556,7 @@ function SupportContent() {
           <div className="lg:col-span-7 bg-card/90 rounded-2xl border border-border/90 p-6 sm:p-7 shadow-sm space-y-5">
             <div>
               <p className="text-[11px] font-bold text-red-600 uppercase tracking-widest">Customer Support &gt; Issues</p>
-              <h2 className="font-display text-2xl font-bold text-foreground mt-1">Report an Issue</h2>
+              <h2 className="text-2xl font-bold text-foreground mt-1">Report an Issue</h2>
             </div>
 
             <div className="space-y-1">
@@ -603,7 +620,7 @@ function SupportContent() {
                 type="button"
                 onClick={() => handleSubmitTicket("ISSUE")}
                 disabled={submitting}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-xl ring-inset-top hover:-translate-y-px transition-all shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-lg transition-colors shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bug className="h-4 w-4" />}
                 <span>Report Issue</span>
@@ -613,7 +630,7 @@ function SupportContent() {
 
           {/* Right Guidance */}
           <div className="lg:col-span-5 space-y-6 pt-2">
-            <h3 className="font-display text-xl font-bold text-foreground">When to report an issue?</h3>
+            <h3 className="text-xl font-bold text-foreground">When to report an issue?</h3>
 
             <div className="space-y-4 text-xs">
               <div className="flex items-start gap-3.5">
@@ -667,7 +684,7 @@ function SupportContent() {
           <div className="lg:col-span-7 bg-card/90 rounded-2xl border border-border/90 p-6 sm:p-7 shadow-sm space-y-5">
             <div>
               <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-widest">Customer Support &gt; Share your feedback</p>
-              <h2 className="font-display text-2xl font-bold text-foreground mt-1">Share your feedback</h2>
+              <h2 className="text-2xl font-bold text-foreground mt-1">Share your feedback</h2>
             </div>
 
             <div className="space-y-1">
@@ -731,7 +748,7 @@ function SupportContent() {
                 type="button"
                 onClick={() => handleSubmitTicket("FEEDBACK")}
                 disabled={submitting}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-xl ring-inset-top hover:-translate-y-px transition-all shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-lg transition-colors shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
                 <span>Share your feedback</span>
@@ -741,7 +758,7 @@ function SupportContent() {
 
           {/* Right Guidance */}
           <div className="lg:col-span-5 space-y-6 pt-2">
-            <h3 className="font-display text-xl font-bold text-foreground">You can share feedback about:</h3>
+            <h3 className="text-xl font-bold text-foreground">You can share feedback about:</h3>
 
             <div className="space-y-4 text-xs">
               <div className="border-l-2 border-primary pl-3 space-y-1">
@@ -780,7 +797,7 @@ function SupportContent() {
           <div className="lg:col-span-7 bg-card/90 rounded-2xl border border-border/90 p-6 sm:p-7 shadow-sm space-y-5">
             <div>
               <p className="text-[11px] font-bold text-blue-600 uppercase tracking-widest">Customer Support &gt; Feature request</p>
-              <h2 className="font-display text-2xl font-bold text-foreground mt-1">Request a feature</h2>
+              <h2 className="text-2xl font-bold text-foreground mt-1">Request a feature</h2>
             </div>
 
             <div className="space-y-1">
@@ -844,7 +861,7 @@ function SupportContent() {
                 type="button"
                 onClick={() => handleSubmitTicket("FEATURE_REQUEST")}
                 disabled={submitting}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-xl ring-inset-top hover:-translate-y-px transition-all shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-6 sm:px-8 py-3 rounded-lg transition-colors shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap w-full sm:w-auto"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
                 <span>Request a new feature</span>
@@ -854,7 +871,7 @@ function SupportContent() {
 
           {/* Right Guidance */}
           <div className="lg:col-span-5 space-y-6 pt-2">
-            <h3 className="font-display text-xl font-bold text-foreground">We can build the right feature, if you:</h3>
+            <h3 className="text-xl font-bold text-foreground">We can build the right feature, if you:</h3>
 
             <div className="space-y-4 text-xs">
               <div className="border-l-2 border-blue-500 pl-3 space-y-1">
@@ -937,11 +954,11 @@ function SupportContent() {
                           <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded border border-primary/20">
                             {ticket.customId || ticket.custom_id}
                           </span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                          <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-muted text-muted-foreground">
                             {ticket.category}
                           </span>
                           <span
-                            className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${ticket.status === "RESOLVED"
+                            className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${ticket.status === "RESOLVED"
                                 ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
                                 : ticket.status === "IN_PROGRESS"
                                   ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
@@ -991,7 +1008,7 @@ function SupportContent() {
                 <LifeBuoy className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">
+                <h3 className="text-base font-bold text-foreground">
                   {selectedTicket?.customId || selectedTicket?.custom_id}
                 </h3>
                 <p className="text-xs text-muted-foreground font-medium">{selectedTicket?.subject}</p>
@@ -1003,19 +1020,19 @@ function SupportContent() {
             <div className="p-4 sm:p-6 space-y-5 bg-card text-xs overflow-y-auto">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-background/60 p-4 rounded-xl border border-border/70">
                 <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">Category</p>
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase">Category</p>
                   <p className="font-bold text-foreground mt-0.5">{selectedTicket.category}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">Status</p>
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase">Status</p>
                   <p className="font-bold text-primary mt-0.5">{selectedTicket.status}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">Contact Mobile</p>
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase">Contact Mobile</p>
                   <p className="font-mono font-medium text-foreground mt-0.5">{selectedTicket.mobile || "N/A"}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">Submitted Date</p>
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase">Submitted Date</p>
                   <p className="font-medium text-foreground mt-0.5">
                     {formatSafeDate(selectedTicket.createdAt || selectedTicket.created_at, true)}
                   </p>
@@ -1024,7 +1041,7 @@ function SupportContent() {
 
               {/* Description */}
               <div className="space-y-1.5">
-                <p className="font-bold text-foreground uppercase tracking-wider text-[10px]">Your Detailed Description</p>
+                <p className="font-bold text-foreground uppercase tracking-wider text-[11px]">Your Detailed Description</p>
                 <div className="p-4 rounded-xl bg-card border border-border/80 text-foreground leading-relaxed whitespace-pre-wrap">
                   {selectedTicket.description}
                 </div>
@@ -1032,14 +1049,14 @@ function SupportContent() {
 
               {/* Admin Reply */}
               <div className="space-y-1.5 pt-2">
-                <p className="font-bold text-primary uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                <p className="font-bold text-primary uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4" />
                   Official Response from OnePath Engineering Team
                 </p>
                 {(selectedTicket.adminReply || selectedTicket.admin_reply) ? (
                   <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-foreground leading-relaxed space-y-2">
                     <p className="font-medium">{selectedTicket.adminReply || selectedTicket.admin_reply}</p>
-                    <div className="flex justify-between items-center text-[10px] text-muted-foreground pt-2 border-t border-emerald-500/20">
+                    <div className="flex justify-between items-center text-[11px] text-muted-foreground pt-2 border-t border-emerald-500/20">
                       <span>Replied By: <strong>{selectedTicket.repliedBy || selectedTicket.replied_by || "Support Specialist"}</strong></span>
                       {(selectedTicket.repliedAt || selectedTicket.replied_at) && (
                         <span>{formatSafeDate(selectedTicket.repliedAt || selectedTicket.replied_at, true)}</span>

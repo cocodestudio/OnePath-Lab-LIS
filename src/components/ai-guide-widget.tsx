@@ -2,14 +2,30 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import {
-  Sparkles, Bot, X, Send, RotateCcw,
-  ArrowRight, ExternalLink, HelpCircle,
-  FlaskConical, Users, FileText, Settings,
-  Cpu, Receipt, Layers, Compass, Loader2,
-  Clock, Activity, Wallet, Boxes, FileSpreadsheet, Shield, AlertTriangle,
-  Stethoscope, Gift
-} from "lucide-react";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Bot from "@icons-d2/react/icons/bot-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import ExternalLink from "@icons-d2/react/icons/square-top-up-linear";
+import HelpCircle from "@icons-d2/react/icons/question-circle-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Cpu from "@icons-d2/react/icons/cpu-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Compass from "@icons-d2/react/icons/compass-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import Boxes from "@icons-d2/react/icons/box-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Gift from "@icons-d2/react/icons/gift-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import {
   getClientFallbackAnswer,
@@ -583,7 +599,7 @@ export function AiGuideWidget() {
       <div
         onClick={() => setIsOpen(false)}
         aria-hidden="true"
-        className={`sm:hidden fixed inset-0 bg-slate-900/40 z-40 backdrop-blur-2xs transition-opacity duration-300 ${
+        className={`sm:hidden fixed inset-0 bg-[hsl(160_32%_6%/0.48)] z-40 transition-opacity duration-200 ${
           isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
       />
@@ -592,26 +608,26 @@ export function AiGuideWidget() {
           FLOATING CHATBOX WINDOW (Responsive on PC, Tablets and Mobile)
       ========================================================================= */}
       <div
-        className={`fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-6 sm:left-4 md:left-[268px] z-50 w-auto sm:w-[460px] md:w-[480px] max-w-[calc(100vw-16px)] sm:max-w-[500px] h-[calc(100dvh-16px)] sm:h-[620px] max-h-[calc(100dvh-16px)] sm:max-h-[740px] flex flex-col rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden origin-bottom-left transition-all duration-300 ease-out ${
+        className={`fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-6 sm:left-4 md:left-[268px] z-50 w-auto sm:w-[460px] md:w-[480px] max-w-[calc(100vw-16px)] sm:max-w-[500px] h-[calc(100dvh-16px)] sm:h-[620px] max-h-[calc(100dvh-16px)] sm:max-h-[740px] flex flex-col rounded-lg border border-border bg-card shadow-overlay overflow-hidden origin-bottom-left transition-all duration-200 ease-out ${
           isOpen
             ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 scale-90 translate-y-4 pointer-events-none"
+            : "opacity-0 scale-95 translate-y-4 pointer-events-none"
         }`}
       >
         {/* Header */}
-        <div className="p-3 sm:p-3.5 px-3.5 sm:px-4 bg-slate-50/90 dark:bg-zinc-800/60 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between shrink-0 gap-2">
+        <div className="p-3 sm:p-3.5 px-3.5 sm:px-4 bg-muted/40 border-b border-border flex items-center justify-between shrink-0 gap-2">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
-              <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+              <Bot strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{portalInfo.title}</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-semibold text-[9px] border border-emerald-200 dark:border-emerald-800 shrink-0 whitespace-nowrap">
+                <span className="font-semibold text-xs sm:text-sm text-foreground truncate">{portalInfo.title}</span>
+                <span className="px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary font-semibold text-[11px] border border-primary/25 shrink-0 whitespace-nowrap">
                   {portalInfo.badge}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[10.5px] text-slate-500 dark:text-slate-400 truncate max-w-[180px] sm:max-w-xs">
+              <p className="text-[11px] text-muted-foreground truncate max-w-[180px] sm:max-w-xs">
                 {portalInfo.subtitle}
               </p>
             </div>
@@ -621,40 +637,42 @@ export function AiGuideWidget() {
             <button
               type="button"
               onClick={handleResetChat}
-              className="min-h-[30px] min-w-[30px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               title="Clear conversation"
+              aria-label="Clear conversation"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="min-h-[30px] min-w-[30px] sm:min-h-[28px] sm:min-w-[28px] flex items-center justify-center p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               title="Close"
+              aria-label="Close AI Guide"
             >
-              <X className="h-4 w-4" />
+              <X strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Messages Area */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-3.5 space-y-3 bg-slate-50/40 dark:bg-zinc-950/40">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-3.5 space-y-3 bg-background/60">
           {messages.map((msg) => (
             <div
               key={msg.id}
               className={`flex gap-1.5 sm:gap-2 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {msg.role === "assistant" && (
-                <div className="w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-                  <Bot className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                  <Bot strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                 </div>
               )}
 
               <div
-                className={`relative max-w-[90%] sm:max-w-[85%] rounded-xl p-2.5 sm:p-3 shadow-2xs text-xs sm:text-[13px] ${
+                className={`relative max-w-[90%] sm:max-w-[85%] rounded-lg p-2.5 sm:p-3 text-xs sm:text-[13px] ${
                   msg.role === "user"
-                    ? "bg-emerald-600 text-white rounded-tr-xs font-medium"
-                    : "bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 text-slate-800 dark:text-zinc-100 rounded-tl-xs"
+                    ? "bg-primary text-primary-foreground rounded-tr-xs font-medium"
+                    : "bg-card border border-border text-foreground rounded-tl-xs"
                 }`}
               >
                 {msg.role === "user" ? (
@@ -664,8 +682,8 @@ export function AiGuideWidget() {
                 )}
                 <span
                   suppressHydrationWarning
-                  className={`block text-[8.5px] sm:text-[9px] mt-1.5 text-right ${
-                    msg.role === "user" ? "text-emerald-100/70" : "text-slate-400"
+                  className={`block text-[11px] mt-1.5 text-right ${
+                    msg.role === "user" ? "text-primary-foreground/75" : "text-muted-foreground"
                   }`}
                 >
                   {msg.timestamp || "Just now"}
@@ -677,11 +695,11 @@ export function AiGuideWidget() {
           {/* Typing Loader */}
           {loading && (
             <div className="flex gap-1.5 sm:gap-2 items-center">
-              <div className="w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                <Bot className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Bot strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
               </div>
-              <div className="px-3 py-2 rounded-xl rounded-tl-xs bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-slate-400 text-xs flex items-center gap-2 shadow-2xs">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
+              <div className="px-3 py-2 rounded-lg rounded-tl-xs bg-card border border-border text-muted-foreground text-xs flex items-center gap-2">
+                <Loader2 strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
                 <span className="truncate">OnePath AI is finding the guide...</span>
               </div>
             </div>
@@ -690,8 +708,8 @@ export function AiGuideWidget() {
           {/* Quick FAQ Suggestion Cards (Shown ONLY before user enters any prompt - removes immediately upon sending) */}
           {!hasUserMessage && !loading && (
             <div className="pt-2 space-y-2">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-1">
-                <Compass className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
+                <Compass strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>Common Help Topics:</span>
               </div>
               <div className="grid grid-cols-1 gap-1.5">
@@ -702,13 +720,13 @@ export function AiGuideWidget() {
                       key={idx}
                       type="button"
                       onClick={() => handleSendMessage(faq.query)}
-                      className="w-full flex items-center justify-between p-2.5 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-emerald-50/50 dark:hover:bg-zinc-800/70 hover:border-emerald-300 dark:hover:border-zinc-700 text-left transition-all group cursor-pointer shadow-2xs active:scale-[0.99]"
+                      className="w-full flex items-center justify-between p-2.5 px-3 rounded-md border border-border bg-card hover:bg-accent hover:border-primary/40 text-left transition-colors group cursor-pointer"
                     >
-                      <div className="flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 min-w-0 pr-2">
-                        <Icon className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-medium text-foreground group-hover:text-primary min-w-0 pr-2">
+                        <Icon strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary shrink-0" />
                         <span className="truncate">{faq.label}</span>
                       </div>
-                      <ArrowRight className="h-3 w-3 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ArrowRight strokeWidth={1.5} aria-hidden="true" className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
                     </button>
                   );
                 })}
@@ -720,8 +738,8 @@ export function AiGuideWidget() {
         </div>
 
         {/* Bottom Chat Input Form (Upgraded, Professional Textarea Container & Responsive Send Button) */}
-        <div className="shrink-0 sticky bottom-0 z-10 p-2.5 sm:p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] bg-white dark:bg-zinc-900 border-t border-slate-200/80 dark:border-zinc-800 shadow-[0_-4px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_-4px_12px_rgba(0,0,0,0.2)]">
-          <div className="relative flex flex-col rounded-xl border border-slate-200 dark:border-zinc-750 bg-slate-50/80 dark:bg-zinc-950/70 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 focus-within:bg-white dark:focus-within:bg-zinc-900 transition-all shadow-2xs">
+        <div className="shrink-0 sticky bottom-0 z-10 p-2.5 sm:p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] bg-card border-t border-border">
+          <div className="relative flex flex-col rounded-md border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25 focus-within:bg-card transition-colors">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -730,37 +748,38 @@ export function AiGuideWidget() {
               onKeyDown={handleKeyDown}
               placeholder={portalInfo.placeholder}
               disabled={loading}
-              className="w-full resize-none bg-transparent px-3 sm:px-3.5 pt-2 sm:pt-2.5 pb-1.5 sm:pb-2 text-xs sm:text-[13px] leading-5 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none disabled:opacity-50 min-h-[42px] sm:min-h-[46px] max-h-[100px] sm:max-h-[120px]"
+              className="w-full resize-none bg-transparent px-3 sm:px-3.5 pt-2 sm:pt-2.5 pb-1.5 sm:pb-2 text-xs sm:text-[13px] leading-5 text-foreground placeholder:text-muted-foreground/80 focus:outline-none disabled:opacity-50 min-h-[42px] sm:min-h-[46px] max-h-[100px] sm:max-h-[120px]"
             />
-            <div className="flex items-center justify-between px-2.5 sm:px-3 pb-2 pt-1 border-t border-slate-100 dark:border-zinc-800/60 gap-2">
-              <div className="flex items-center gap-1.5 text-[10px] sm:text-[10.5px] text-slate-400 shrink-0">
-                <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
-                <span className="font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">OnePath AI</span>
+            <div className="flex items-center justify-between px-2.5 sm:px-3 pb-2 pt-1 border-t border-border/60 gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground shrink-0">
+                <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="font-medium text-muted-foreground whitespace-nowrap">OnePath AI</span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {input.trim() && (
                   <button
                     type="button"
                     onClick={() => setInput("")}
-                    className="p-1 sm:p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                    className="p-1 sm:p-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
                     title="Clear input"
+                    aria-label="Clear input"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => handleSendMessage()}
                   disabled={!input.trim() || loading}
-                  className="min-h-[32px] sm:h-7.5 px-3 sm:px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                  className="min-h-[32px] sm:h-7.5 px-3 sm:px-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                   title="Send message (Enter ↵)"
                 >
                   {loading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <>
                       <span>Send</span>
-                      <Send className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                      <Send strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                     </>
                   )}
                 </button>
@@ -768,7 +787,7 @@ export function AiGuideWidget() {
             </div>
           </div>
 
-          <div className="mt-1.5 flex items-center justify-between px-1 text-[9px] sm:text-[9.5px] text-slate-400">
+          <div className="mt-1.5 flex items-center justify-between px-1 text-[11px] text-muted-foreground">
             <span className="truncate max-w-[60%]">{portalInfo.footer}</span>
             <span className="shrink-0 text-right">
               <span className="hidden sm:inline">Press <strong>Enter ↵</strong> to send</span>

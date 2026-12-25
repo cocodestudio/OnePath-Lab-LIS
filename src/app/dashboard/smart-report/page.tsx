@@ -1,12 +1,22 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Sparkles, Save, Upload, Check, CheckCircle2, Trash2,
-  ZoomIn, ZoomOut, RotateCcw, Palette, FileText, Activity,
-  HeartPulse, Apple, ShieldAlert, Loader2, Stethoscope,
-  Layers, LayoutTemplate, QrCode,
-} from "lucide-react";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import Palette from "@icons-d2/react/icons/palette-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import LayoutTemplate from "@icons-d2/react/vadivam/icons/layout-template";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";

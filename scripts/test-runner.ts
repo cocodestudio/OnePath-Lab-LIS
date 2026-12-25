@@ -8745,7 +8745,7 @@ assert(
 
 import {
   generateTerminalLoginId,
-} from "../src/components/collection-centers-tab";
+} from "../src/lib/rbac-modules";
 
 // ============================================================================
 // 107. RBAC Direct Staff Creation Without Mandatory Email OTP & Auto Login ID
@@ -10462,6 +10462,157 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     registerPageSrc.includes("Back to Outsource Cases") &&
     registerPageSrc.includes("needsNewInHouseReport"),
     "[OUTSOURCE PATIENT EDIT FLOW] Normalizes both camelCase & snake_case outsource metadata, resolves nested root test IDs, shows existing outsource tests in Outsource tab, and avoids button-in-link DOM nesting"
+  );
+
+  console.log("\n🧪 MODULE 129: Reports Worklist Pilot UI Redesign & @icons-d2/react Migration");
+  const reportsPilotSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/page.tsx"), "utf-8");
+  assert(
+    !reportsPilotSrc.includes('from "lucide-react"') &&
+    reportsPilotSrc.includes('@icons-d2/react/icons/printer-linear') &&
+    reportsPilotSrc.includes('showMobileFilters') &&
+    reportsPilotSrc.includes('md:hidden divide-y divide-border') &&
+    reportsPilotSrc.includes('hidden md:block w-full max-w-full') &&
+    reportsPilotSrc.includes('tabular-nums') &&
+    !reportsPilotSrc.includes('text-[9px]') &&
+    !reportsPilotSrc.includes('text-[10px]') &&
+    !reportsPilotSrc.includes('animate-pulse') &&
+    reportsPilotSrc.includes('min-h-[44px]') &&
+    reportsPilotSrc.includes('text-base md:text-xs'),
+    "[REPORTS PILOT REDESIGN] Reports worklist migrates icons to @icons-d2/react, removes sub-11px & pulse slop, enforces 16px mobile inputs, 44px touch targets, and mobile card view"
+  );
+
+  console.log("\n🧪 MODULE 130: Phase 3 LIS Foundations (Tokens, Primitives, App Shell & Hydration Fix)");
+  const pkgJson130 = fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf-8");
+  const globalsCss130 = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf-8");
+  const tailwindCfg130 = fs.readFileSync(path.resolve(__dirname, "../tailwind.config.ts"), "utf-8");
+  const scroller130 = fs.readFileSync(path.resolve(__dirname, "../src/components/dashboard-scroller.tsx"), "utf-8");
+  const smooth130 = fs.readFileSync(path.resolve(__dirname, "../src/components/smooth-scrolling.tsx"), "utf-8");
+  const sidebar130 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf-8");
+  const navbar130 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/navbar.tsx"), "utf-8");
+  const installPill130 = fs.readFileSync(path.resolve(__dirname, "../src/components/lims-install-pill.tsx"), "utf-8");
+  const aiGuide130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ai-guide-widget.tsx"), "utf-8");
+  const dateRibbon130 = fs.readFileSync(path.resolve(__dirname, "../src/components/date-filter-ribbon.tsx"), "utf-8");
+  const uiButton130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/button.tsx"), "utf-8");
+  const uiDialog130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/dialog.tsx"), "utf-8");
+  const uiSelect130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/select.tsx"), "utf-8");
+  const uiCheckbox130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/checkbox.tsx"), "utf-8");
+  const uiDropdown130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/dropdown-menu.tsx"), "utf-8");
+  const confirmDialog130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/confirm-dialog.tsx"), "utf-8");
+  const pageHeader130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/page-header.tsx"), "utf-8");
+  const emptyState130 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/empty-state.tsx"), "utf-8");
+
+  assert(
+    pkgJson130.includes('"@icons-d2/react"') &&
+    !pkgJson130.includes('"lenis"') &&
+    globalsCss130.includes("--primary: 161 59% 23%") &&
+    globalsCss130.includes("--background: 60 11% 98%") &&
+    globalsCss130.includes("@media (prefers-reduced-motion: reduce)") &&
+    !globalsCss130.includes("html.lenis") &&
+    tailwindCfg130.includes('xl: "8px"') &&
+    !scroller130.includes("lenis") &&
+    !smooth130.includes("lenis"),
+    "[PHASE 3 TOKENS & LENIS] Option A design tokens, 4/6/8px radius scale, reduced-motion guardrails, and full Lenis removal"
+  );
+
+  assert(
+    !sidebar130.includes('from "lucide-react"') &&
+    sidebar130.includes("const [labProfile, setLabProfile] = useState<any>(null);") &&
+    sidebar130.includes("isTabletRail") &&
+    sidebar130.includes('collapsed ? "w-[64px]" : "w-[240px]"') &&
+    sidebar130.includes("line-clamp-2 break-words") &&
+    !navbar130.includes('from "lucide-react"') &&
+    navbar130.includes("hidden xl:inline-flex") &&
+    !navbar130.includes("animate-pulse") &&
+    !installPill130.includes('from "lucide-react"') &&
+    installPill130.includes("bottom-4 right-4") &&
+    !aiGuide130.includes('from "lucide-react"') &&
+    !dateRibbon130.includes('from "lucide-react"') &&
+    !uiDialog130.includes('from "lucide-react"') &&
+    !uiSelect130.includes('from "lucide-react"') &&
+    !uiCheckbox130.includes('from "lucide-react"') &&
+    !uiDropdown130.includes('from "lucide-react"') &&
+    !uiButton130.includes("gradient-primary") &&
+    confirmDialog130.includes("export function ConfirmDialog") &&
+    pageHeader130.includes("export function PageHeader") &&
+    emptyState130.includes("export function EmptyState"),
+    "[PHASE 3 SHELL & PRIMITIVES] Sidebar fixes hydration bug & 3-tier 64px/240px rail, navbar fixes 200% Kbd overlap, shared ConfirmDialog/PageHeader/EmptyState added, all primitives & shell migrated to @icons-d2/react"
+  );
+
+  // =========================================================================
+  // MODULE 131: Phase 4 Full LIS Screen Polish, @icons-d2/react & ConfirmDialog Sweep
+  // =========================================================================
+  console.log("\n🧪 MODULE 131: Phase 4 Full LIS Screen Polish, @icons-d2/react & ConfirmDialog Sweep");
+
+  const collectTsxFiles131 = (dir: string, acc: string[] = []): string[] => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        collectTsxFiles131(fullPath, acc);
+      } else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
+        acc.push(fullPath);
+      }
+    }
+    return acc;
+  };
+
+  const allSrcFiles131 = collectTsxFiles131(path.resolve(__dirname, "../src"));
+  const lucideFiles131 = allSrcFiles131.filter((fp) => {
+    const src = fs.readFileSync(fp, "utf-8");
+    return src.includes('from "lucide-react"') || src.includes("from 'lucide-react'");
+  });
+  const nativeConfirmFiles131 = allSrcFiles131.filter((fp) => {
+    const src = fs.readFileSync(fp, "utf-8");
+    const nonCommentLines = src
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith("*") && !line.trim().startsWith("//"))
+      .join("\n");
+    return /\bconfirm\(/.test(nonCommentLines);
+  });
+
+  assert(
+    lucideFiles131.length === 0,
+    `[PHASE 4 ZERO LUCIDE-REACT] Zero files in src/ still import lucide-react (found: ${lucideFiles131.length})`
+  );
+
+  assert(
+    nativeConfirmFiles131.length === 0,
+    `[PHASE 4 ZERO NATIVE CONFIRM] Zero files in src/ use blocking window.confirm/confirm() (found: ${nativeConfirmFiles131.length})`
+  );
+
+  const confirmDialogPages131 = [
+    "../src/app/dashboard/cases/outsource/page.tsx",
+    "../src/app/dashboard/doctors/manage/page.tsx",
+    "../src/app/dashboard/doctors/portal/page.tsx",
+    "../src/app/dashboard/tests/packages/page.tsx",
+    "../src/app/dashboard/inventory/manage/page.tsx",
+    "../src/components/whatsapp-gateway-tab.tsx",
+    "../src/components/collection-centers-tab.tsx",
+    "../src/components/machine-integration-tab.tsx",
+    "../src/components/abha-integration-section.tsx",
+    "../src/app/dashboard/settings/page.tsx",
+    "../src/app/dashboard/account/profile/page.tsx",
+    "../src/app/doctor-portal/page.tsx",
+  ];
+  assert(
+    confirmDialogPages131.every((rel) => {
+      const content = fs.readFileSync(path.resolve(__dirname, rel), "utf-8");
+      return content.includes("@icons-d2/react/") && content.includes("<ConfirmDialog");
+    }),
+    "[PHASE 4 CONFIRM DIALOG ADOPTION] All clinical & settings destructive actions use accessible ConfirmDialog and @icons-d2/react icons"
+  );
+
+  const overviewSrc131 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/page.tsx"), "utf-8");
+  const settingsSrc131 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"), "utf-8");
+  const b2bClosingSrc131 = fs.readFileSync(path.resolve(__dirname, "../src/components/b2b-monthly-closing.tsx"), "utf-8");
+  const accountLabSrc131 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/account/lab/page.tsx"), "utf-8");
+
+  assert(
+    overviewSrc131.includes("tabular-nums") &&
+    !overviewSrc131.includes("font-display") &&
+    !settingsSrc131.includes("shimmer-gradient") &&
+    !b2bClosingSrc131.includes('useState(() => getStoredUser())') &&
+    !accountLabSrc131.includes("\n  const currentUser = getStoredUser();"),
+    "[PHASE 4 OPTION A & HYDRATION SAFETY] Overview enforces tabular-nums, Settings drops shimmer-gradient, and SSR hydration hazards are eliminated"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

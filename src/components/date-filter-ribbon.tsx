@@ -2,7 +2,10 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Calendar, CalendarRange } from "lucide-react";
+import AltArrowLeftLinear from "@icons-d2/react/icons/alt-arrow-left-linear";
+import AltArrowRightLinear from "@icons-d2/react/icons/alt-arrow-right-linear";
+import CalendarLinear from "@icons-d2/react/icons/calendar-linear";
+import CalendarDateLinear from "@icons-d2/react/icons/calendar-date-linear";
 import { getTodayStr, getYesterdayStr, getDaysAgoStr, getStartOfMonthStr } from "@/lib/date-utils";
 
 export interface DateFilterRibbonProps {
@@ -67,18 +70,18 @@ export function DateFilterRibbon({
       {/* Top Label & Mode Switcher Pill */}
       <div className="flex items-center justify-between gap-2">
         <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <Calendar className="h-3.5 w-3.5 text-primary" />
+          <CalendarLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
           <span>{label}</span>
         </label>
 
         {/* Segmented Pill: Single Date vs Date Range */}
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/60 border border-border/70 shrink-0">
+        <div className="inline-flex items-center p-0.5 rounded-md bg-muted/60 border border-border shrink-0">
           <button
             type="button"
             onClick={() => onDateModeChange("single")}
-            className={`px-2 py-0.5 text-[10px] sm:text-[11px] font-bold rounded-md transition-all cursor-pointer flex items-center gap-1 ${
+            className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
               dateMode === "single"
-                ? "bg-background text-foreground shadow-xs border border-border/80"
+                ? "bg-background text-foreground border border-border"
                 : "text-muted-foreground hover:text-foreground"
             }`}
             title="Filter by single specific date"
@@ -88,14 +91,14 @@ export function DateFilterRibbon({
           <button
             type="button"
             onClick={() => onDateModeChange("range")}
-            className={`px-2 py-0.5 text-[10px] sm:text-[11px] font-bold rounded-md transition-all cursor-pointer flex items-center gap-1 ${
+            className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
               dateMode === "range"
-                ? "bg-background text-foreground shadow-xs border border-border/80"
+                ? "bg-background text-foreground border border-border"
                 : "text-muted-foreground hover:text-foreground"
             }`}
             title="Filter by custom date range (From Date to To Date)"
           >
-            <CalendarRange className="h-3 w-3" />
+            <CalendarDateLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Range</span>
           </button>
         </div>
@@ -105,16 +108,16 @@ export function DateFilterRibbon({
       {dateMode === "single" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Single Date Picker with Previous / Next Arrows */}
-          <div className="flex items-center bg-background border border-border/90 rounded-xl p-0.5 shadow-xs shrink-0">
+          <div className="flex items-center bg-background border border-border rounded-md p-0.5 shrink-0">
             {onShiftSingleDate && (
               <button
                 type="button"
                 onClick={() => onShiftSingleDate(-1)}
-                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                 title="Previous Day"
                 aria-label="Previous Day"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <AltArrowLeftLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
 
@@ -130,11 +133,11 @@ export function DateFilterRibbon({
               <button
                 type="button"
                 onClick={() => onShiftSingleDate(1)}
-                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                 title="Next Day"
                 aria-label="Next Day"
               >
-                <ChevronRight className="h-4 w-4" />
+                <AltArrowRightLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -146,9 +149,9 @@ export function DateFilterRibbon({
               variant="outline"
               size="sm"
               onClick={() => onSingleDateChange(todayStr)}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+              className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                 singleDate === todayStr
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground bg-background"
               }`}
             >
@@ -160,9 +163,9 @@ export function DateFilterRibbon({
               variant="outline"
               size="sm"
               onClick={() => onSingleDateChange(yesterdayStr)}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+              className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                 singleDate === yesterdayStr
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground bg-background"
               }`}
             >
@@ -174,9 +177,9 @@ export function DateFilterRibbon({
               variant="ghost"
               size="sm"
               onClick={() => onSingleDateChange("")}
-              className={`h-9 text-xs px-2.5 cursor-pointer font-bold transition-all rounded-xl ${
+              className={`h-9 text-xs px-2.5 cursor-pointer font-semibold transition-colors rounded-md ${
                 !singleDate
-                  ? "bg-primary text-primary-foreground shadow-xs"
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -186,11 +189,11 @@ export function DateFilterRibbon({
         </div>
       ) : (
         /* Date Range Mode: From Date to To Date (Responsive Dual Grid for Mobile & Desktop) */
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
           {/* Dual Date Input: Side-by-side 50/50 on Mobile with zero overflow */}
-          <div className="grid grid-cols-2 sm:flex sm:items-center bg-background border border-border/90 rounded-xl p-1 sm:px-2.5 sm:py-0.5 shadow-xs gap-1 sm:gap-1.5 w-full sm:w-auto">
-            <div className="flex items-center gap-1.5 px-2 py-1 sm:p-0 rounded-lg bg-muted/20 sm:bg-transparent min-w-0">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0">From</span>
+          <div className="grid grid-cols-2 sm:flex sm:items-center bg-background border border-border rounded-md p-1 sm:px-2.5 sm:py-0.5 gap-1 sm:gap-1.5 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 px-2 py-1 sm:p-0 rounded-sm bg-muted/20 sm:bg-transparent min-w-0">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0">From</span>
               <input
                 type="date"
                 value={startDate}
@@ -200,8 +203,8 @@ export function DateFilterRibbon({
               />
             </div>
             <span className="text-muted-foreground/60 hidden sm:inline">→</span>
-            <div className="flex items-center gap-1.5 px-2 py-1 sm:p-0 rounded-lg bg-muted/20 sm:bg-transparent min-w-0">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider shrink-0">To</span>
+            <div className="flex items-center gap-1.5 px-2 py-1 sm:p-0 rounded-sm bg-muted/20 sm:bg-transparent min-w-0">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0">To</span>
               <input
                 type="date"
                 value={endDate}
@@ -219,9 +222,9 @@ export function DateFilterRibbon({
               variant="outline"
               size="sm"
               onClick={() => handleRangePreset("today")}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+              className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                 isRangeToday
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground bg-background"
               }`}
             >
@@ -233,9 +236,9 @@ export function DateFilterRibbon({
               variant="outline"
               size="sm"
               onClick={() => handleRangePreset("7days")}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+              className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                 isRange7Days
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground bg-background"
               }`}
             >
@@ -247,9 +250,9 @@ export function DateFilterRibbon({
               variant="outline"
               size="sm"
               onClick={() => handleRangePreset("thisMonth")}
-              className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+              className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                 isRangeThisMonth
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground bg-background"
               }`}
             >
@@ -262,9 +265,9 @@ export function DateFilterRibbon({
                 variant="outline"
                 size="sm"
                 onClick={() => handleRangePreset("30days")}
-                className={`h-9 px-2.5 text-xs font-bold cursor-pointer transition-all rounded-xl ${
+                className={`h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors rounded-md ${
                   isRange30Days
-                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 hover:text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground bg-background"
                 }`}
               >
@@ -277,9 +280,9 @@ export function DateFilterRibbon({
               variant="ghost"
               size="sm"
               onClick={() => handleRangePreset("all")}
-              className={`h-9 text-xs px-2.5 cursor-pointer font-bold transition-all rounded-xl ${
+              className={`h-9 text-xs px-2.5 cursor-pointer font-semibold transition-colors rounded-md ${
                 isRangeAll
-                  ? "bg-primary text-primary-foreground shadow-xs"
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

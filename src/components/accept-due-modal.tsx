@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  CheckCircle2, IndianRupee, Banknote, QrCode,
-  Calendar, AlertCircle, Loader2
-} from "lucide-react";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Banknote from "@icons-d2/react/icons/banknote-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
 import { fetchFromLaravel, markApiCacheStale } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { getTodayStr } from "@/lib/date-utils";
@@ -150,13 +153,13 @@ export function AcceptDueModal({ isOpen, onClose, bill, onSuccess }: AcceptDueMo
               <p className="text-xs text-muted-foreground mt-0.5 truncate">Ref By: {doctorName}</p>
             </div>
             <div className="text-left sm:text-right sm:border-l sm:border-border/60 sm:pl-4 pt-2 sm:pt-0 border-t border-border/50 sm:border-t-0 shrink-0">
-              <p className="text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+              <p className="text-[11px] uppercase tracking-wider font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
                 Outstanding Due
               </p>
-              <p className="text-lg sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5 whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5 whitespace-nowrap tabular-nums">
                 ₹{dueAmount.toFixed(2)}
               </p>
-              <p className="text-[10px] text-muted-foreground whitespace-nowrap">
+              <p className="text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
                 Total ₹{netTotal.toFixed(2)} · Paid ₹{paidAmount.toFixed(2)}
               </p>
             </div>

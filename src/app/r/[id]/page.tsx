@@ -2,11 +2,22 @@
 
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useParams } from "next/navigation";
-import { 
-  ShieldCheck, Download, AlertCircle, Loader2, 
-  Calendar, Lock, Check, ZoomIn, ZoomOut, Eye, Share2,
-  CreditCard, Clock, Phone, ShieldAlert, AlertTriangle
-} from "lucide-react";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Share2 from "@icons-d2/react/icons/share-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
 import { ReportSheet } from "@/components/report-sheet";
 import { getCleanLetterheadUrl } from "@/lib/api-client";
 import { useReactToPrint } from "react-to-print";
@@ -447,11 +458,11 @@ export default function PublicReportVerificationPage() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">Verified Diagnostic Report</span>
                 {isDownloadBlocked ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                     <Lock className="h-2.5 w-2.5" /> ACCESS RESTRICTED
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <Check className="h-2.5 w-2.5 stroke-[3]" /> OFFICIAL AUTHENTIC
                   </span>
                 )}
@@ -512,7 +523,7 @@ export default function PublicReportVerificationPage() {
                 {patient.name ? patient.name.charAt(0).toUpperCase() : "P"}
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight">Patient</span>
+                <span className="text-[11px] uppercase font-bold text-slate-400 block leading-tight">Patient</span>
                 <strong className="text-slate-800 font-semibold text-xs">{cleanPatientNameForReport(patient.name, patient.designation)}</strong>
                 <span className="text-slate-500 text-[11px] ml-1">({patient.age}Y / {patient.gender})</span>
               </div>
@@ -521,7 +532,7 @@ export default function PublicReportVerificationPage() {
             <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
               <Calendar className="h-3.5 w-3.5 text-slate-400" />
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight">Date</span>
+                <span className="text-[11px] uppercase font-bold text-slate-400 block leading-tight">Date</span>
                 <span className="text-slate-800 font-medium text-xs">{reportDateStr}</span>
               </div>
             </div>
@@ -562,13 +573,13 @@ export default function PublicReportVerificationPage() {
             </button>
             <button
               onClick={() => setScale(fitScale)}
-              className="ml-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg transition-colors"
+              className="ml-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg transition-colors"
             >
               Fit Phone
             </button>
             <button
               onClick={() => setScale(1)}
-              className="text-[10px] font-bold text-slate-600 hover:bg-slate-100 px-2 py-0.5 rounded-lg transition-colors hidden sm:inline"
+              className="text-[11px] font-bold text-slate-600 hover:bg-slate-100 px-2 py-0.5 rounded-lg transition-colors hidden sm:inline"
             >
               100% A4
             </button>
@@ -623,7 +634,7 @@ export default function PublicReportVerificationPage() {
               )}
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="text-slate-500 font-medium">Bill Payment Status</span>
-                <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] uppercase ${
                   isBillUnpaid ? "bg-rose-100 text-rose-700 border border-rose-200" : "bg-emerald-100 text-emerald-700 border border-emerald-200"
                 }`}>
                   {report.bill?.payment_status || (isBillUnpaid ? "UNPAID" : "PAID")}
@@ -631,7 +642,7 @@ export default function PublicReportVerificationPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium">Clinical Approval Status</span>
-                <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] uppercase ${
                   isReportApproved ? "bg-emerald-100 text-emerald-700 border border-emerald-200" : "bg-amber-100 text-amber-700 border border-amber-200"
                 }`}>
                   {report.status || (isReportApproved ? "APPROVED" : "PENDING")}
@@ -668,7 +679,7 @@ export default function PublicReportVerificationPage() {
       </main>
 
       {/* ── Mobile Sticky Bottom Action Bar ── */}
-      <div className="sm:hidden sticky bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 p-2.5 shadow-lg">
+      <div className="sm:hidden sticky bottom-0 z-40 bg-white border-t border-slate-200 p-2.5 shadow-lg">
         {isDownloadBlocked ? (
           <div className="w-full flex items-center justify-between gap-3 py-2 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
             <div className="flex items-center gap-2 min-w-0">

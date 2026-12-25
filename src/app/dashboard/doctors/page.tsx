@@ -2,15 +2,44 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import {
-  Stethoscope, Users, TrendingUp, Search, RefreshCw,
-  Calendar, Clock, Check, Copy, ChevronLeft, ChevronRight,
-  AlertCircle, CheckCircle2, Building2, Phone, Mail, Wallet,
-  ShieldCheck, ArrowRight, X, Filter, Sparkles, PlusCircle,
-  FileText, Percent, IndianRupee, Eye,
-  SlidersHorizontal, Award, ArrowUpRight, BadgePercent, ChevronDown,
-  Printer, Loader2, ExternalLink
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import SlidersHorizontal from "@icons-d2/react/icons/tuning-2-linear";
+import Award from "@icons-d2/react/vadivam/icons/award";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import BadgePercent from "@icons-d2/react/vadivam/icons/badge-percent";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Package from "@icons-d2/react/vadivam/icons/package";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -251,9 +280,9 @@ export default function DoctorsOverviewPage() {
     if (isOutsource) return "Outsource Scope";
     if (isCollectionCenter) {
       if (selectedCenter) {
-        return `🏢 ${selectedCenter.name || selectedCenter.lab_name || "Collection Centre"}`;
+        return selectedCenter.name || selectedCenter.lab_name || "Collection Centre";
       }
-      return "🏢 Collection Centre";
+      return "Collection Centre";
     }
     return "Main Lab Scope";
   }, [isOutsource, isCollectionCenter, selectedCenter]);
@@ -270,9 +299,9 @@ export default function DoctorsOverviewPage() {
   }, [isOutsource, isCollectionCenter, selectedCenter]);
 
   const scopeTriggerIcon = useMemo(() => {
-    if (isOutsource) return "📦";
-    if (isCollectionCenter) return "🏢";
-    return "🔬";
+    if (isOutsource) return <Package className="h-3.5 w-3.5 shrink-0" />;
+    if (isCollectionCenter) return <Building2 className="h-3.5 w-3.5 shrink-0" />;
+    return <FlaskConical className="h-3.5 w-3.5 shrink-0" />;
   }, [isOutsource, isCollectionCenter]);
 
   // Generate URL to doctor's patients page passing active period filter
@@ -305,7 +334,7 @@ export default function DoctorsOverviewPage() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground truncate">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground truncate">
                 Doctor Referrals & Revenue
               </h1>
               <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors shrink-0 ${
@@ -352,20 +381,20 @@ export default function DoctorsOverviewPage() {
                 aria-label="Select Referral Scope: Main Lab, Outsource, or Collection Centres"
               >
                 <div className="flex items-center gap-1.5 truncate">
-                  <span className="text-sm shrink-0">{scopeTriggerIcon}</span>
+                  {scopeTriggerIcon}
                   <span className="truncate">{scopeTriggerLabel}</span>
                 </div>
               </SelectTrigger>
               <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-xl border-border/80 shadow-xl overflow-y-auto">
                 <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
                   <div className="flex items-center gap-2">
-                    <span>🔬</span>
+                    <FlaskConical className="h-3.5 w-3.5 text-primary shrink-0" />
                     <span className="font-semibold">Main Lab (In-House)</span>
                   </div>
                 </SelectItem>
                 <SelectItem value="outsource" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
                   <div className="flex items-center gap-2">
-                    <span>📦</span>
+                    <Package className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                     <span className="font-semibold">Outsource Tests</span>
                   </div>
                 </SelectItem>
@@ -374,13 +403,13 @@ export default function DoctorsOverviewPage() {
                 {collectionCenters.length > 0 && (
                   <>
                     <div className="my-1.5 border-t border-border/70 px-2 pt-2 pb-1">
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
+                      <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
                     </div>
 
                     {collectionCenters.map((cc) => (
                       <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-lg">
                         <div className="flex items-center gap-2 truncate">
-                          <span className="text-xs shrink-0">📍</span>
+                          <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           <span className="truncate">{cc.name || cc.lab_name || "Collection Centre"}</span>
                         </div>
                       </SelectItem>
@@ -563,7 +592,7 @@ export default function DoctorsOverviewPage() {
               <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
                 ₹{(summary.total_lab_revenue ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded tabular-nums">
                 {labMarginPercent}%
               </span>
             </div>
@@ -670,7 +699,7 @@ export default function DoctorsOverviewPage() {
               {isLoading ? (
                 // Shimmer Effect Skeleton Rows
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
+                  <tr key={i}>
                     <td className="py-3.5 px-4 sm:px-6">
                       <div className="flex items-center gap-3">
                         <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
@@ -731,11 +760,11 @@ export default function DoctorsOverviewPage() {
                               {doc.name}
                             </span>
                             {doc.id === "self_referral" || doc.name.toLowerCase() === "self" ? (
-                              <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
                                 Direct Walk-in
                               </span>
                             ) : !doc.is_registered ? (
-                              <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
                                 Historical
                               </span>
                             ) : null}
@@ -776,7 +805,7 @@ export default function DoctorsOverviewPage() {
                         ₹{(doc.net_sales ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       {(doc.discount_total ?? 0) > 0 && (
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[11px] text-muted-foreground tabular-nums">
                           Gross: ₹{(doc.gross_sales ?? 0).toFixed(0)} | Disc: ₹{(doc.discount_total ?? 0).toFixed(0)}
                         </div>
                       )}
@@ -785,11 +814,11 @@ export default function DoctorsOverviewPage() {
                     {/* Commission % */}
                     <td className="py-3.5 px-3 text-center">
                       <div className="inline-flex flex-col items-center">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono border border-indigo-200/50 dark:border-indigo-800/50">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono border border-indigo-200/50 dark:border-indigo-800/50 tabular-nums">
                           {doc.commission_percent ?? 0}%
                         </span>
                         {doc.is_using_global_rate && (
-                          <span className="text-[9px] text-muted-foreground mt-0.5">Global</span>
+                          <span className="text-[11px] text-muted-foreground mt-0.5">Global</span>
                         )}
                       </div>
                     </td>

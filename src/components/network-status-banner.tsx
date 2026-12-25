@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { WifiOff, Wifi, RefreshCw, X } from "lucide-react";
+import WifiOff from "@icons-d2/react/vadivam/icons/wifi-off";
+import Wifi from "@icons-d2/react/vadivam/icons/wifi";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import X from "@icons-d2/react/icons/close-linear";
 import { clearApiCache } from "@/lib/api-client";
 
 export function NetworkStatusBanner() {
@@ -92,12 +95,11 @@ export function NetworkStatusBanner() {
     >
       {/* 1. Complete Offline State (Triggered ONLY when internet is completely lost) */}
       {status === "offline" && (
-        <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-destructive text-destructive-foreground shadow-2xl border border-destructive-foreground/20 backdrop-blur-md w-full">
-          <div className="relative flex items-center justify-center h-9 w-9 rounded-xl bg-destructive-foreground/15 shrink-0">
-            <WifiOff className="h-5 w-5 animate-pulse text-white" />
+        <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-destructive text-destructive-foreground shadow-lg border border-destructive-foreground/20 w-full">
+          <div className="relative flex items-center justify-center h-9 w-9 rounded-lg bg-destructive-foreground/15 shrink-0">
+            <WifiOff className="h-5 w-5 text-white" />
             <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
             </span>
           </div>
           <div className="flex-1 min-w-0 pr-1">
@@ -122,7 +124,7 @@ export function NetworkStatusBanner() {
 
       {/* 2. Restored State */}
       {status === "restored" && (
-        <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-emerald-600 dark:bg-emerald-700 text-white shadow-2xl border border-emerald-400/30 backdrop-blur-md w-full">
+        <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-primary text-primary-foreground shadow-lg border border-primary-foreground/20 w-full">
           <div className="flex items-center justify-center h-9 w-9 rounded-xl bg-white/20 shrink-0">
             <Wifi className="h-5 w-5 text-white" />
           </div>

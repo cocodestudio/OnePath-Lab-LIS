@@ -2,19 +2,61 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Upload, X, Loader2, Save, Eye,
-  Sliders, CheckCircle2, Trash2, RefreshCw,
-  Layers, ZoomIn, ZoomOut, RotateCcw, Check,
-  FileText, Layout, Type, ListOrdered, Palette,
-  AlignLeft, AlignCenter, AlignRight, ShieldCheck,
-  Tag, Sparkles, ArrowLeftRight, Columns, MessageSquare,
-  Pilcrow, MoveHorizontal, Receipt, QrCode, PlusCircle,
-  CreditCard, PenTool, Image as ImageIcon, ClipboardList,
-  CheckSquare, Stethoscope, User, Shield, Lock, Asterisk,
-  Cpu, Radio, Activity, HardDrive, Terminal, Building2,
-  GripVertical, FlaskConical, Plus, Barcode, Printer
-} from "lucide-react";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Layout from "@icons-d2/react/vadivam/icons/layout-template";
+import Type from "@icons-d2/react/vadivam/icons/type";
+import ListOrdered from "@icons-d2/react/icons/list-ordered-linear";
+import Palette from "@icons-d2/react/icons/palette-linear";
+import AlignLeft from "@icons-d2/react/icons/align-left-linear";
+import AlignCenter from "@icons-d2/react/icons/align-horizontal-center-linear";
+import AlignRight from "@icons-d2/react/icons/align-right-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import ArrowLeftRight from "@icons-d2/react/vadivam/icons/arrow-left-right";
+import Columns from "@icons-d2/react/icons/columns-2-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import Pilcrow from "@icons-d2/react/vadivam/icons/pilcrow";
+import MoveHorizontal from "@icons-d2/react/icons/move-horizontal-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import PenTool from "@icons-d2/react/icons/pen-2-linear";
+import ImageIcon from "@icons-d2/react/icons/gallery-linear";
+import ClipboardList from "@icons-d2/react/icons/clipboard-list-linear";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Asterisk from "@icons-d2/react/vadivam/icons/asterisk";
+import Cpu from "@icons-d2/react/icons/cpu-linear";
+import Radio from "@icons-d2/react/icons/radio-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import HardDrive from "@icons-d2/react/vadivam/icons/hard-drive";
+import Terminal from "@icons-d2/react/vadivam/icons/terminal";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import GripVertical from "@icons-d2/react/icons/grip-vertical-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Barcode from "@icons-d2/react/icons/barcode-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   printThermalBarcodeLabels,
   generateBatchBarcodeRange,
@@ -420,9 +462,14 @@ function SettingsContent() {
   const [isResettingBarcodeCounter, setIsResettingBarcodeCounter] = useState(false);
   const [isSavingBarcodeSeries, setIsSavingBarcodeSeries] = useState(false);
   const [barcodeUiTick, setBarcodeUiTick] = useState(0);
+  const [clientLabId, setClientLabId] = useState("default");
+  const [showDeleteLetterheadConfirm, setShowDeleteLetterheadConfirm] = useState(false);
 
   useEffect(() => {
     const user = getStoredUser();
+    if (user) {
+      setClientLabId(user.lab_id || user.labId || "default");
+    }
     if (user && (user.role === "B2B" || user.role === "COLLECTION_CENTER" || user.role === "COLLECTION_CENTRE" || user.role === "RECEPTIONIST")) {
       window.location.replace("/dashboard");
     }
@@ -853,11 +900,12 @@ function SettingsContent() {
 
   const [isDeletingLetterhead, setIsDeletingLetterhead] = useState(false);
 
-  const handleDeleteLetterhead = async () => {
-    if (!confirm("Are you sure you want to delete and remove your custom letterhead from the server? Reports will revert to the standard layout.")) {
-      return;
-    }
+  const handleDeleteLetterhead = () => {
+    setShowDeleteLetterheadConfirm(true);
+  };
 
+  const confirmDeleteLetterhead = async () => {
+    setShowDeleteLetterheadConfirm(false);
     setIsDeletingLetterhead(true);
     setToast({ text: "Deleting letterhead from server...", type: "success" });
 
@@ -1336,29 +1384,29 @@ function SettingsContent() {
   if (isLoading) {
     return (
       <div className="max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in">
-        {/* Header Shimmer */}
+        {/* Header Skeleton */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-4">
           <div className="space-y-2">
-            <div className="h-7 w-64 rounded-lg shimmer-gradient" />
-            <div className="h-3.5 w-96 rounded shimmer-gradient" />
+            <div className="h-7 w-64 rounded-lg bg-muted/70" />
+            <div className="h-3.5 w-96 rounded bg-muted/70" />
           </div>
-          <div className="h-10 w-36 rounded-xl shimmer-gradient shrink-0" />
+          <div className="h-10 w-36 rounded-lg bg-muted/70 shrink-0" />
         </div>
-        {/* Tabs Shimmer */}
+        {/* Tabs Skeleton */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-9 w-32 rounded-xl shimmer-gradient shrink-0" />
+            <div key={i} className="h-9 w-32 rounded-lg bg-muted/70 shrink-0" />
           ))}
         </div>
-        {/* Content & Preview Layout Shimmer */}
+        {/* Content & Preview Layout Skeleton */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-6 space-y-4">
-            <div className="h-44 rounded-2xl border border-border/80 bg-card p-6 shimmer-card-pulse" />
-            <div className="h-60 rounded-2xl border border-border/80 bg-card p-6 shimmer-card-pulse" />
+            <div className="h-44 rounded-lg border border-border/80 bg-muted/50 p-6" />
+            <div className="h-60 rounded-lg border border-border/80 bg-muted/50 p-6" />
           </div>
           <div className="lg:col-span-6">
-            <div className="h-[600px] rounded-2xl border border-border/80 bg-card p-6 shimmer-card-pulse flex items-center justify-center">
-              <div className="w-3/4 h-5/6 rounded-xl shimmer-gradient opacity-60" />
+            <div className="h-[600px] rounded-lg border border-border/80 bg-card p-6 flex items-center justify-center">
+              <div className="w-3/4 h-5/6 rounded-lg bg-muted/60" />
             </div>
           </div>
         </div>
@@ -1370,13 +1418,13 @@ function SettingsContent() {
     <div className="max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in relative">
 
       {/* Sticky Header Bar with Sub-Tabs and Save Button */}
-      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md pb-4 pt-1 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="sticky top-0 z-30 bg-background/95 pb-4 pt-1 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 sm:gap-2.5 flex-nowrap min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight whitespace-nowrap truncate">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight whitespace-nowrap truncate">
               Lab & Stationery Settings
             </h1>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary uppercase tracking-wider shrink-0 whitespace-nowrap self-center">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary uppercase tracking-wider shrink-0 whitespace-nowrap self-center">
               LIS Pro
             </span>
           </div>
@@ -1470,7 +1518,7 @@ function SettingsContent() {
               type="button"
               onClick={saveSettings}
               disabled={isSaving}
-              className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:brightness-105 transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 ring-inset-top"
+              className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               <span>{isSaving ? "Saving..." : "Save Settings"}</span>
@@ -1486,7 +1534,7 @@ function SettingsContent() {
           <div className="lg:col-span-5 space-y-6">
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-xl shadow-xs space-y-6">
               <div>
-                <h3 className="font-display font-bold text-sm text-foreground">Interactive Margin Controls</h3>
+                <h3 className="font-bold text-sm text-foreground">Interactive Margin Controls</h3>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                   Adjust printable boundaries. Changes reflect live on the real-time canvas sheet.
                 </p>
@@ -1511,7 +1559,7 @@ function SettingsContent() {
                   }}
                   className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
                 />
-                <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
                   <span>0 px</span>
                   <span>150 px</span>
                   <span>300 px</span>
@@ -1537,7 +1585,7 @@ function SettingsContent() {
                   }}
                   className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
                 />
-                <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
                   <span>0 px</span>
                   <span>150 px</span>
                   <span>300 px</span>
@@ -1633,7 +1681,7 @@ function SettingsContent() {
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-xl shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-display font-bold text-sm text-foreground">Letterhead Background Image</h3>
+                  <h3 className="font-bold text-sm text-foreground">Letterhead Background Image</h3>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Upload your official clinic or hospital stationery pad (PNG / JPG).
                   </p>
@@ -1734,7 +1782,7 @@ function SettingsContent() {
               <div className="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto">
                 <span className="text-xs font-bold text-foreground">Interactive Live Preview</span>
                 <div className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded-lg border border-border/60 shrink-0">
-                  <span className="text-[10px] text-muted-foreground font-mono font-bold">
+                  <span className="text-[11px] text-muted-foreground font-mono font-bold">
                     A4 Canvas ({Math.round(previewScale * 100)}%)
                   </span>
                 </div>
@@ -1817,7 +1865,7 @@ function SettingsContent() {
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 pb-3">
               <div>
-                <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <Tag className="h-4 w-4 text-primary shrink-0" />
                   <span>Default Designation</span>
                 </h2>
@@ -1866,7 +1914,7 @@ function SettingsContent() {
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 pb-3">
               <div>
-                <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <Barcode className="h-4 w-4 text-primary shrink-0" />
                   <span>Specimen Vial Barcode Auto-Generation Series</span>
                 </h2>
@@ -1876,7 +1924,7 @@ function SettingsContent() {
               </div>
               <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto" data-tick={barcodeUiTick}>
                 <span className="text-xs font-mono font-bold px-2.5 py-1 bg-primary/10 text-primary rounded-lg border border-primary/20">
-                  Next Barcode: {peekNextBarcode(layoutSettings.barcodeSeries, getStoredUser()?.lab_id || getStoredUser()?.labId || "default")}
+                  Next Barcode: {peekNextBarcode(layoutSettings.barcodeSeries, clientLabId)}
                 </span>
               </div>
             </div>
@@ -2175,7 +2223,7 @@ function SettingsContent() {
           {/* SECTION 2: REPORT SETTING & FLAGS */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
             <div className="border-b border-border/80 pb-3">
-              <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Palette className="h-4 w-4 text-primary" />
                 <span>Report Setting</span>
               </h2>
@@ -2333,10 +2381,10 @@ function SettingsContent() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ClipboardList className="h-5 w-5 text-primary shrink-0" />
-                  <h2 className="font-display text-base font-bold text-foreground">
+                  <h2 className="text-base font-bold text-foreground">
                     Patient Intake Fields & Form Rules
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary shrink-0 whitespace-nowrap">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary shrink-0 whitespace-nowrap">
                     Registration & Report Sync
                   </span>
                 </div>
@@ -2388,7 +2436,7 @@ function SettingsContent() {
                     }`}
                   >
                     <span>{cat.label}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                    <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                       isActive ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
                     }`}>
                       {cat.count}
@@ -2420,11 +2468,11 @@ function SettingsContent() {
                               <span className="text-rose-500 font-extrabold text-sm" title="Mandatory Field">*</span>
                             )}
                           </p>
-                          <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded mt-0.5 inline-block">
+                          <span className="text-[11px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded mt-0.5 inline-block">
                             Tag: {field.orderingName}
                           </span>
                         </div>
-                        <span className={`text-[9.5px] font-extrabold uppercase px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${
+                        <span className={`text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${
                           field.enabled
                             ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/30"
                             : "bg-muted text-muted-foreground border border-border"
@@ -2434,7 +2482,7 @@ function SettingsContent() {
                       </div>
 
                       {/* 3 Interactive Option Checkboxes */}
-                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-border/60 text-[10.5px] sm:text-[11px]">
+                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-border/60 text-[11px]">
                         {/* 1. Show on Registration Form */}
                         {(() => {
                           const isCore = field.key === "phone" || field.key === "address" || field.key === "name" || field.key === "ageGender" || field.key === "refDoctor";
@@ -2489,7 +2537,7 @@ function SettingsContent() {
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 pb-3">
               <div>
-                <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <ListOrdered className="h-4 w-4 text-primary" />
                   <span>Report Ordering (Patient Details Box)</span>
                 </h2>
@@ -2535,7 +2583,7 @@ function SettingsContent() {
                   >
                     <span>{fieldName}</span>
                     {isSelected && (
-                      <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground font-mono text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+                      <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground font-mono text-[11px] font-extrabold flex items-center justify-center shadow-xs">
                         {seqIndex + 1}
                       </span>
                     )}
@@ -2551,10 +2599,10 @@ function SettingsContent() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <FileText className="h-5 w-5 text-primary shrink-0" />
-                  <h2 className="font-display text-base font-bold text-foreground">
+                  <h2 className="text-base font-bold text-foreground">
                     Multi-Page Test Separation (1 Test Per Page)
                   </h2>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 whitespace-nowrap ${
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 whitespace-nowrap ${
                     layoutSettings.separatePagePerTest
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                       : "bg-muted text-muted-foreground border border-border"
@@ -2587,7 +2635,7 @@ function SettingsContent() {
                     Print Each Test on a Separate Page (1 Test Per Page)
                   </span>
                   {layoutSettings.separatePagePerTest && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                       <Check className="h-3 w-3" /> Enabled
                     </span>
                   )}
@@ -2605,10 +2653,10 @@ function SettingsContent() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Layers className="h-5 w-5 text-primary shrink-0" />
-                  <h2 className="font-display text-base font-bold text-foreground">
+                  <h2 className="text-base font-bold text-foreground">
                     Department Sequence &amp; Grouping Priority
                   </h2>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 whitespace-nowrap ${
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 whitespace-nowrap ${
                     layoutSettings.groupByDepartment
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                       : "bg-muted text-muted-foreground border border-border"
@@ -2654,7 +2702,7 @@ function SettingsContent() {
                     Show Reports Department-Wise (Group by Department)
                   </span>
                   {layoutSettings.groupByDepartment && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                       <Check className="h-3 w-3" /> Enabled
                     </span>
                   )}
@@ -2669,7 +2717,7 @@ function SettingsContent() {
             <div className="space-y-2">
               <div className="text-[11px] font-semibold text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
                 <span>Drag &amp; Drop to Reorder Priority ({currentDeptOrder.length} Departments)</span>
-                <span className="text-[10px] text-primary font-medium">Hold &amp; Drag cards to change sequence</span>
+                <span className="text-[11px] text-primary font-medium">Hold &amp; Drag cards to change sequence</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -2748,7 +2796,7 @@ function SettingsContent() {
               <button
                 type="submit"
                 disabled={!newCustomDept.trim()}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-4 py-2.5 sm:py-2 rounded-xl shadow-xs hover:-translate-y-px transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 w-full sm:w-auto"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-4 py-2.5 sm:py-2 rounded-lg shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 w-full sm:w-auto"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Department</span>
@@ -2759,7 +2807,7 @@ function SettingsContent() {
           {/* SECTION 4: TESTS TYPOGRAPHY */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
             <div className="border-b border-border/80 pb-3">
-              <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Type className="h-4 w-4 text-primary shrink-0" />
                 <span>Tests (Typography &amp; Layout)</span>
               </h2>
@@ -2777,7 +2825,7 @@ function SettingsContent() {
                     <h3 className="text-sm font-bold text-foreground">
                       Report Typography &amp; Font Family
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary border border-primary/20 shrink-0 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary border border-primary/20 shrink-0 whitespace-nowrap">
                       Zero-Latency Fast Print
                     </span>
                   </div>
@@ -2786,7 +2834,7 @@ function SettingsContent() {
                   </p>
                 </div>
                 <div className="text-left sm:text-right shrink-0">
-                  <span className="text-[10px] font-mono text-muted-foreground">Active Font: </span>
+                  <span className="text-[11px] font-mono text-muted-foreground">Active Font: </span>
                   <span className="text-xs font-bold text-primary font-mono bg-primary/10 border border-primary/20 px-2 py-1 rounded-lg">
                     {layoutSettings.typography.fontFamily || "Arial"}
                   </span>
@@ -2826,7 +2874,7 @@ function SettingsContent() {
                           >
                             {font.name}
                           </span>
-                          <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap ${
+                          <span className={`text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded-md shrink-0 whitespace-nowrap ${
                             isSelected
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted text-muted-foreground"
@@ -2834,7 +2882,7 @@ function SettingsContent() {
                             {font.category}
                           </span>
                         </div>
-                        <p className="text-[10.5px] text-muted-foreground leading-snug line-clamp-2">
+                        <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
                           {font.description}
                         </p>
                       </div>
@@ -2845,7 +2893,7 @@ function SettingsContent() {
                         style={{ fontFamily: font.fontFamily }}
                         title="Sample: Hemoglobin: 14.2 g/dL (13.0 - 17.0)"
                       >
-                        Hb: 14.2 g/dL <span className="text-[10px] text-muted-foreground">(13.0 - 17.0)</span>
+                        Hb: 14.2 g/dL <span className="text-[11px] text-muted-foreground">(13.0 - 17.0)</span>
                       </div>
 
                       {isSelected && (
@@ -3110,7 +3158,7 @@ function SettingsContent() {
           {/* SECTION 5: SPACING & INTERCHANGE COLUMNS */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
             <div className="border-b border-border/80 pb-3">
-              <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <MoveHorizontal className="h-4 w-4 text-primary" />
                 <span>Spacing & Column Placement</span>
               </h2>
@@ -3282,7 +3330,7 @@ function SettingsContent() {
                                 {preset.label}
                               </span>
                               {isActive && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground shrink-0">
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground shrink-0">
                                   Active
                                 </span>
                               )}
@@ -3341,7 +3389,7 @@ function SettingsContent() {
           {/* SECTION 6: COLUMN WIDTH & LABELS */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
             <div className="border-b border-border/80 pb-3">
-              <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Columns className="h-4 w-4 text-primary" />
                 <span>Column Width & Labelling</span>
               </h2>
@@ -3419,10 +3467,10 @@ function SettingsContent() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <PenTool className="h-5 w-5 text-primary shrink-0" />
-                    <h2 className="font-display text-base font-bold text-foreground">
+                    <h2 className="text-base font-bold text-foreground">
                       Doctor Digital Signatures
                     </h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0 whitespace-nowrap">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0 whitespace-nowrap">
                       {(layoutSettings.doctorSignatures || [layoutSettings.doctorSignature]).length} Doctor{(layoutSettings.doctorSignatures || [layoutSettings.doctorSignature]).length > 1 ? "s" : ""} Added
                     </span>
                   </div>
@@ -3523,8 +3571,8 @@ function SettingsContent() {
                             : "bg-background border-border text-foreground hover:bg-muted/40"
                         }`}
                       >
-                        <span className="font-extrabold">📌 Static Fixed Position</span>
-                        <span className={`text-[10px] font-normal ${
+                        <span className="font-extrabold">Static Fixed Position</span>
+                        <span className={`text-[11px] font-normal ${
                           (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "fixed" ? "text-primary-foreground/80" : "text-muted-foreground"
                         }`}>
                           Locked coordinates on canvas, unaffected by table row counts
@@ -3548,8 +3596,8 @@ function SettingsContent() {
                             : "bg-background border-border text-foreground hover:bg-muted/40"
                         }`}
                       >
-                        <span className="font-extrabold">🌊 Dynamic Flow</span>
-                        <span className={`text-[10px] font-normal ${
+                        <span className="font-extrabold">Dynamic Flow</span>
+                        <span className={`text-[11px] font-normal ${
                           (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "flow" ? "text-primary-foreground/80" : "text-muted-foreground"
                         }`}>
                           Appears immediately following report table content
@@ -3585,7 +3633,7 @@ function SettingsContent() {
                           }}
                           className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
                         />
-                        <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                        <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
                           <span>0 px</span>
                           <span>150 px</span>
                           <span>300 px</span>
@@ -3655,7 +3703,7 @@ function SettingsContent() {
                           }}
                           className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
                         />
-                        <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                        <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
                           <span>0 px</span>
                           <span>150 px</span>
                           <span>300 px</span>
@@ -3757,7 +3805,7 @@ function SettingsContent() {
                                     />
 
                                     <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs shrink-0 whitespace-nowrap">
+                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs shrink-0 whitespace-nowrap">
                                         Transparent PNG
                                       </span>
                                       <button
@@ -3793,7 +3841,7 @@ function SettingsContent() {
                                         onChange={(e) => handleReprocessSignature(Number(e.target.value), sigIndex)}
                                         className="w-full accent-primary cursor-pointer"
                                       />
-                                      <p className="text-[10px] text-muted-foreground">
+                                      <p className="text-[11px] text-muted-foreground">
                                         Slide right if paper tone remains; slide left if ink lines appear faint.
                                       </p>
                                     </div>
@@ -3922,10 +3970,10 @@ function SettingsContent() {
                                     marginTop: 450,
                                     marginBottom: 0,
                                   })}
-                                  className="px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[10.5px] font-bold text-primary transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[11px] font-bold text-primary transition-colors inline-flex items-center gap-1 cursor-pointer"
                                   title="Slide signature all the way down to touch the letterhead footer"
                                 >
-                                  <span>👇 Push to Footer</span>
+                                  <span>Push to Footer</span>
                                 </button>
                                 <button
                                   type="button"
@@ -3933,10 +3981,10 @@ function SettingsContent() {
                                     marginTop: 16,
                                     marginBottom: 0,
                                   })}
-                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[10.5px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
                                   title="Position right below the test tables"
                                 >
-                                  <span>📄 Below Tests</span>
+                                  <span>Below Tests</span>
                                 </button>
                                 <button
                                   type="button"
@@ -3944,10 +3992,10 @@ function SettingsContent() {
                                     marginTop: -10,
                                     marginBottom: 0,
                                   })}
-                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[10.5px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
                                   title="Pull signature upwards towards test content"
                                 >
-                                  <span>⬆️ Compact</span>
+                                  <span>Compact</span>
                                 </button>
                                 <button
                                   type="button"
@@ -3958,7 +4006,7 @@ function SettingsContent() {
                                     marginLeft: 0,
                                     marginRight: 0,
                                   })}
-                                  className="px-2 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[10.5px] font-bold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-2 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
                                   title="Reset all margins to default"
                                 >
                                   <RotateCcw className="h-3 w-3" />
@@ -4000,7 +4048,7 @@ function SettingsContent() {
                               {/* Top Margin */}
                               <div className="space-y-1.5 p-2.5 rounded-xl bg-background border border-border/80 hover:border-primary/50 transition-colors">
                                 <div className="flex justify-between items-center text-[11px] font-bold text-foreground">
-                                  <span className="flex items-center gap-1">Top Margin <span className="text-[9px] text-muted-foreground">(to footer)</span></span>
+                                  <span className="flex items-center gap-1">Top Margin <span className="text-[11px] text-muted-foreground">(to footer)</span></span>
                                   <div className="flex items-center gap-1">
                                     <input
                                       type="number"
@@ -4011,7 +4059,7 @@ function SettingsContent() {
                                       onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginTop: Number(e.target.value) })}
                                       className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
                                     />
-                                    <span className="text-[10px] text-muted-foreground">px</span>
+                                    <span className="text-[11px] text-muted-foreground">px</span>
                                   </div>
                                 </div>
                                 <input
@@ -4023,7 +4071,7 @@ function SettingsContent() {
                                   onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginTop: Number(e.target.value) })}
                                   className="w-full accent-primary cursor-pointer"
                                 />
-                                <p className="text-[9.5px] text-muted-foreground leading-tight">
+                                <p className="text-[11px] text-muted-foreground leading-tight">
                                   Slide right to push signature all the way down to footer.
                                 </p>
                               </div>
@@ -4042,7 +4090,7 @@ function SettingsContent() {
                                       onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginBottom: Number(e.target.value) })}
                                       className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
                                     />
-                                    <span className="text-[10px] text-muted-foreground">px</span>
+                                    <span className="text-[11px] text-muted-foreground">px</span>
                                   </div>
                                 </div>
                                 <input
@@ -4054,7 +4102,7 @@ function SettingsContent() {
                                   onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginBottom: Number(e.target.value) })}
                                   className="w-full accent-primary cursor-pointer"
                                 />
-                                <p className="text-[9.5px] text-muted-foreground leading-tight">
+                                <p className="text-[11px] text-muted-foreground leading-tight">
                                   Spacing below signature before footer.
                                 </p>
                               </div>
@@ -4073,7 +4121,7 @@ function SettingsContent() {
                                       onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginLeft: Number(e.target.value) })}
                                       className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
                                     />
-                                    <span className="text-[10px] text-muted-foreground">px</span>
+                                    <span className="text-[11px] text-muted-foreground">px</span>
                                   </div>
                                 </div>
                                 <input
@@ -4085,7 +4133,7 @@ function SettingsContent() {
                                   onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginLeft: Number(e.target.value) })}
                                   className="w-full accent-primary cursor-pointer"
                                 />
-                                <p className="text-[9.5px] text-muted-foreground leading-tight">
+                                <p className="text-[11px] text-muted-foreground leading-tight">
                                   Horizontal offset from left edge.
                                 </p>
                               </div>
@@ -4104,7 +4152,7 @@ function SettingsContent() {
                                       onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginRight: Number(e.target.value) })}
                                       className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
                                     />
-                                    <span className="text-[10px] text-muted-foreground">px</span>
+                                    <span className="text-[11px] text-muted-foreground">px</span>
                                   </div>
                                 </div>
                                 <input
@@ -4116,7 +4164,7 @@ function SettingsContent() {
                                   onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginRight: Number(e.target.value) })}
                                   className="w-full accent-primary cursor-pointer"
                                 />
-                                <p className="text-[9.5px] text-muted-foreground leading-tight">
+                                <p className="text-[11px] text-muted-foreground leading-tight">
                                   Horizontal offset from right edge.
                                 </p>
                               </div>
@@ -4144,7 +4192,7 @@ function SettingsContent() {
             {/* SECTION 8: END OF REPORT TEXT */}
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
               <div className="border-b border-border/80 pb-3">
-                <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <Asterisk className="h-4 w-4 text-primary" />
                   <span>End of Report Footer Text</span>
                 </h2>
@@ -4213,7 +4261,7 @@ function SettingsContent() {
             {/* 1. Bill Branding & Logo Customization */}
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-5">
               <div className="border-b border-border/80 pb-3">
-                <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                   <Receipt className="h-4 w-4 text-primary shrink-0" />
                   <span>Bill Branding & Logo Configuration</span>
                 </h2>
@@ -4315,7 +4363,7 @@ function SettingsContent() {
             {/* 2. Stationery Background & Margins */}
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-5">
               <div className="border-b border-border/80 pb-3">
-                <h3 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                   <Layers className="h-4 w-4 text-primary shrink-0" />
                   <span>Letterhead Stationery Background & Layout</span>
                 </h3>
@@ -4461,7 +4509,7 @@ function SettingsContent() {
             {/* 4. Bill Margins */}
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
               <div className="border-b border-border/80 pb-3">
-                <h3 className="font-display font-bold text-sm text-foreground">Bill Page Margins & Spacing</h3>
+                <h3 className="font-bold text-sm text-foreground">Bill Page Margins & Spacing</h3>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                   Adjust printable margins to ensure content fits cleanly over any letterhead or plain paper.
                 </p>
@@ -4579,7 +4627,7 @@ function SettingsContent() {
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-border/80 pb-3">
                 <div>
-                  <h3 className="font-display font-bold text-sm text-foreground">Bill Field Ordering</h3>
+                  <h3 className="font-bold text-sm text-foreground">Bill Field Ordering</h3>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Click fields to select and sequence what appears in the patient/bill header box.
                   </p>
@@ -4612,7 +4660,7 @@ function SettingsContent() {
                     >
                       <span>{fieldName}</span>
                       {isSelected && (
-                        <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground font-mono text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+                        <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground font-mono text-[11px] font-extrabold flex items-center justify-center shadow-xs">
                           {seqIndex + 1}
                         </span>
                       )}
@@ -4682,7 +4730,7 @@ function SettingsContent() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-foreground">Custom UPI QR Active</p>
-                          <p className="text-[10.5px] text-muted-foreground">Will be printed on invoices with outstanding dues</p>
+                          <p className="text-[11px] text-muted-foreground">Will be printed on invoices with outstanding dues</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
@@ -4708,7 +4756,7 @@ function SettingsContent() {
                       </div>
                       <div>
                         <p className="text-xs font-bold text-foreground">Click to Upload Custom UPI QR Code</p>
-                        <p className="text-[10px] text-muted-foreground">Upload PhonePe, Google Pay, Paytm, BharatPe, or Bank QR image (PNG/JPG)</p>
+                        <p className="text-[11px] text-muted-foreground">Upload PhonePe, Google Pay, Paytm, BharatPe, or Bank QR image (PNG/JPG)</p>
                       </div>
                       <input type="file" accept="image/*" onChange={handleUpiQrUpload} className="hidden" />
                     </label>
@@ -4753,7 +4801,7 @@ function SettingsContent() {
             {/* 6. Terms and conditions & Signatures (Image 3) */}
             <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-5">
               <div className="border-b border-border/80 pb-3">
-                <h3 className="font-display font-bold text-sm text-foreground">Terms and conditions & Signatures</h3>
+                <h3 className="font-bold text-sm text-foreground">Terms and conditions & Signatures</h3>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                   Set terms & conditions text and customize authorized signatories printed at the footer.
                 </p>
@@ -4790,7 +4838,7 @@ function SettingsContent() {
                     <div key={sig.id} className="flex items-center justify-between p-3 rounded-xl border border-border bg-background">
                       <div>
                         <p className="text-xs font-bold text-foreground">{sig.name}</p>
-                        <p className="text-[10px] text-muted-foreground">{sig.designation}</p>
+                        <p className="text-[11px] text-muted-foreground">{sig.designation}</p>
                       </div>
                       <button
                         type="button"
@@ -4813,7 +4861,7 @@ function SettingsContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-card p-3 rounded-xl border border-border/80 shadow-xs">
               <div className="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto">
                 <span className="text-xs font-bold text-foreground">Interactive Bill Canvas</span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary/10 text-primary shrink-0">
+                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary shrink-0">
                   {billSettings.size} ({Math.round(previewScale * 100)}%)
                 </span>
               </div>
@@ -4887,7 +4935,7 @@ function SettingsContent() {
       <Dialog open={isSigModalOpen} onOpenChange={setIsSigModalOpen}>
         <DialogContent className="max-w-md bg-card border border-border/80 rounded-2xl p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display font-bold text-foreground">Add Authorized Signatory</DialogTitle>
+            <DialogTitle className="font-bold text-foreground">Add Authorized Signatory</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddSignature} className="space-y-4 pt-2">
             <div className="space-y-1.5">
@@ -4921,7 +4969,7 @@ function SettingsContent() {
               </button>
               <button
                 type="submit"
-                className="gradient-primary text-primary-foreground font-bold text-xs px-5 py-2 rounded-xl shadow-xs cursor-pointer hover:brightness-105 transition-all"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-5 py-2 rounded-lg shadow-xs cursor-pointer transition-colors"
               >
                 Save Signatory
               </button>
@@ -4929,6 +4977,17 @@ function SettingsContent() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={showDeleteLetterheadConfirm}
+        onOpenChange={setShowDeleteLetterheadConfirm}
+        title="Delete Custom Letterhead?"
+        description="Are you sure you want to delete and remove your custom letterhead from the server? Reports will revert to the standard layout."
+        confirmLabel="Delete Letterhead"
+        variant="destructive"
+        loading={isDeletingLetterhead}
+        onConfirm={confirmDeleteLetterhead}
+      />
     </div>
   );
 }

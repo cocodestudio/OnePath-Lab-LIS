@@ -9,14 +9,32 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  Sun, Moon, LogOut, ChevronDown, Bell, LifeBuoy, HelpCircle,
-  MessageSquare, Bug, Lightbulb, CheckCircle2, AlertTriangle,
-  Clock, Check, ExternalLink, ShieldCheck, Search, ArrowLeft,
-  ArrowRight, Users, FileText, Receipt, X, Loader2, Command, Trash2,
-  Copy, Building2, FlaskConical, PlusCircle, Coins, IndianRupee, Mail as MailIcon,
-  Sparkles, Gift, User as UserIcon, Lock, Globe
-} from "lucide-react";
+import Sun from "@icons-d2/react/icons/sun-linear";
+import Moon from "@icons-d2/react/icons/moon-linear";
+import LogOut from "@icons-d2/react/icons/logout-2-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Bell from "@icons-d2/react/icons/bell-linear";
+import LifeBuoy from "@icons-d2/react/vadivam/icons/life-buoy";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import Bug from "@icons-d2/react/icons/bug-linear";
+import Lightbulb from "@icons-d2/react/icons/lightbulb-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import ExternalLink from "@icons-d2/react/icons/square-top-up-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import UserIcon from "@icons-d2/react/icons/user-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Globe from "@icons-d2/react/icons/global-linear";
 import { changeLanguage } from "@/components/google-translator";
 import { getStoredUser, logout, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
@@ -423,37 +441,37 @@ export default function Navbar() {
   const hasResults = searchResults.patients.length > 0;
 
   return (
-    <header className="flex h-[68px] items-center justify-between pl-16 pr-3 sm:px-6 lg:px-8 glass border-b border-border/60 shrink-0 sticky top-0 z-30 gap-2 sm:gap-6">
+    <header className="flex h-[68px] items-center justify-between pl-16 pr-3 sm:pr-6 md:px-6 lg:px-8 bg-card border-b border-border shrink-0 sticky top-0 z-30 gap-2 sm:gap-6">
 
       {/* Left Navigation Buttons + Full Width Global Search Bar */}
       <div className="flex items-center gap-2.5 flex-1 max-w-2xl min-w-0" ref={searchContainerRef}>
 
         {/* Smart History Back & Forward Buttons */}
-        <div className="hidden sm:flex items-center gap-1 bg-card/80 p-1 rounded-xl border border-border/80 shadow-xs shrink-0">
+        <div className="hidden md:flex items-center gap-1 bg-background p-1 rounded-md border border-border shrink-0">
           <button
             type="button"
             onClick={handleSmartBack}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="p-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             title="Go back to previous screen (Alt + Left)"
             aria-label="Back"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={handleSmartForward}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="p-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             title="Go forward"
             aria-label="Forward"
           >
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
         {/* Global Live Search Bar */}
         <div className="relative flex-1 min-w-0">
           <div className="relative flex items-center">
-            <Search className="absolute left-3 sm:left-3.5 h-3.5 sm:h-4 w-3.5 sm:w-4 text-muted-foreground pointer-events-none" />
+            <Search strokeWidth={1.5} aria-hidden="true" className="absolute left-3 sm:left-3.5 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -484,7 +502,7 @@ export default function Navbar() {
                 if (!isLocked) setIsSearchOpen(true);
               }}
               placeholder={isLocked ? "Search locked (Subscription expired)" : "Search by Phone Number, Name, Patient ID, UHID, ABHA..."}
-              className={`w-full h-9 sm:h-10 pl-8 sm:pl-10 pr-7 sm:pr-20 bg-background/90 hover:bg-background focus:bg-background border border-border/90 focus:border-primary rounded-xl text-xs sm:text-sm font-medium text-foreground outline-none transition-all shadow-xs placeholder:text-muted-foreground/60 focus:ring-2 focus:ring-primary/15 truncate ${isLocked ? "opacity-60 cursor-not-allowed" : ""}`}
+              className={`w-full h-9 sm:h-10 pl-9 sm:pl-10 pr-8 xl:pr-16 bg-background hover:bg-card focus:bg-card border border-border focus:border-primary rounded-md text-xs sm:text-sm font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/80 focus:ring-2 focus:ring-ring/25 truncate ${isLocked ? "opacity-60 cursor-not-allowed" : ""}`}
             />
 
             <div className="absolute right-2 sm:right-2.5 flex items-center gap-1.5">
@@ -495,13 +513,14 @@ export default function Navbar() {
                     setSearchQuery("");
                     setSearchResults({ patients: [], reports: [], bills: [] });
                   }}
-                  className="p-1 text-muted-foreground hover:text-foreground rounded"
+                  aria-label="Clear search"
+                  className="p-1 text-muted-foreground hover:text-foreground rounded-sm"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               ) : (
-                <kbd className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-mono font-bold text-muted-foreground bg-muted border border-border/80 rounded-md">
-                  <span className="text-[11px]">⌘</span>K
+                <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-muted-foreground bg-muted border border-border rounded-sm pointer-events-none">
+                  <span>⌘</span>K
                 </kbd>
               )}
             </div>
@@ -509,16 +528,16 @@ export default function Navbar() {
 
           {/* Search Dropdown Results Popover */}
           {isSearchOpen && searchQuery.trim().length > 0 && (
-            <div className="fixed inset-x-2 sm:absolute sm:inset-x-0 sm:left-0 sm:right-0 top-[72px] sm:top-12 bg-card border border-border/90 rounded-2xl shadow-2xl overflow-hidden z-50 animate-scale-in max-h-[70vh] sm:max-h-[440px] overflow-y-auto">
+            <div className="fixed inset-x-2 sm:absolute sm:inset-x-0 sm:left-0 sm:right-0 top-[72px] sm:top-12 bg-card border border-border rounded-lg shadow-overlay overflow-hidden z-50 max-h-[70vh] sm:max-h-[440px] overflow-y-auto">
 
               {isSearching ? (
                 <div className="py-10 flex flex-col items-center justify-center text-muted-foreground gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  <Loader2 strokeWidth={1.5} aria-hidden="true" className="h-5 w-5 animate-spin text-primary" />
                   <p className="text-xs font-semibold">Searching patient records...</p>
                 </div>
               ) : !hasResults ? (
                 <div className="py-10 text-center text-muted-foreground space-y-1">
-                  <Search className="h-7 w-7 mx-auto opacity-30" />
+                  <Search strokeWidth={1.5} aria-hidden="true" className="h-7 w-7 mx-auto opacity-30" />
                   <p className="text-xs font-bold text-foreground">No matches found</p>
                   <p className="text-[11px]">No patient matched &quot;{searchQuery}&quot;</p>
                 </div>
@@ -528,14 +547,14 @@ export default function Navbar() {
                   {/* Patients Only Section */}
                   {searchResults.patients.length > 0 && (
                     <div className="space-y-1">
-                      <div className="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+                      <div className="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <Users className="h-3 w-3 text-primary" />
+                          <Users strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                           <span>Patients ({searchResults.patients.length})</span>
                         </div>
-                        <span className="text-[9.5px] font-normal lowercase text-muted-foreground/75">click to view patient history</span>
+                        <span className="text-[11px] font-normal lowercase text-muted-foreground">click to view patient history</span>
                       </div>
-                      <div className="divide-y divide-border/40 rounded-xl overflow-hidden bg-card/60">
+                      <div className="divide-y divide-border/60 rounded-md overflow-hidden bg-card">
                         {searchResults.patients.map((p: any) => {
                           const isAbha = Boolean(
                             p.is_abha_verified ||
@@ -598,13 +617,13 @@ export default function Navbar() {
                                     {p.abha_address || p.abhaAddress}
                                   </span>
                                 ) : (
-                                  <span className="text-muted-foreground/70 text-[10.5px]">
+                                  <span className="text-muted-foreground text-[11px]">
                                     {p.phone && p.phone !== "N/A" ? p.phone : ""}
                                   </span>
                                 )}
 
                                 {regDate && (
-                                  <span className="text-muted-foreground text-[10.5px] shrink-0 font-medium">
+                                  <span className="text-muted-foreground text-[11px] shrink-0 font-medium">
                                     {regDate}
                                   </span>
                                 )}
@@ -632,9 +651,9 @@ export default function Navbar() {
         {isLocked && (
           <Link
             href="/dashboard/account/lab?tab=subscription"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-extrabold text-xs shadow-xs hover:bg-rose-500/25 transition-all animate-pulse"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-xs hover:bg-rose-500/25 transition-colors"
           >
-            <Lock className="h-3.5 w-3.5" />
+            <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Plan Expired · Activate</span>
             <span className="sm:hidden">Activate</span>
           </Link>
@@ -644,43 +663,43 @@ export default function Navbar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-border/80 bg-card/80 hover:bg-accent text-foreground text-xs font-bold transition-all shadow-xs ring-inset-top shrink-0"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 min-h-[36px] max-sm:min-h-[44px] rounded-md border border-border bg-card hover:bg-accent text-foreground text-xs font-semibold transition-colors shrink-0"
               title="Help & Support"
             >
-              <LifeBuoy className="h-4 w-4 text-primary shrink-0" />
+              <LifeBuoy strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-primary shrink-0" />
               <span className="hidden md:inline">Help</span>
-              <ChevronDown className="h-3 w-3 text-muted-foreground/60 hidden sm:inline" />
+              <ChevronDown strokeWidth={1.5} aria-hidden="true" className="h-3 w-3 text-muted-foreground hidden sm:inline" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className="w-56 rounded-2xl p-1.5 shadow-xl border-border/90 z-50">
-            <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest px-2.5 py-1">
+          <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className="w-56 rounded-lg p-1.5 shadow-overlay border-border z-50">
+            <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2.5 py-1">
               Helpdesk & Assistance
             </DropdownMenuLabel>
 
             <DropdownMenuItem asChild>
-              <Link href="/dashboard/support?view=hub" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer">
-                <LifeBuoy className="h-4 w-4 text-primary" />
+              <Link href="/dashboard/support?view=hub" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-md cursor-pointer">
+                <LifeBuoy strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-primary" />
                 <span>Customer Support Hub</span>
               </Link>
             </DropdownMenuItem>
 
             <DropdownMenuItem asChild>
-              <Link href="/dashboard/support?view=issue" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer text-red-600 dark:text-red-400 hover:text-red-700">
-                <Bug className="h-4 w-4 text-red-500" />
+              <Link href="/dashboard/support?view=issue" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-md cursor-pointer text-red-600 dark:text-red-400 hover:text-red-700">
+                <Bug strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-red-500" />
                 <span>Report an Issue</span>
               </Link>
             </DropdownMenuItem>
 
             <DropdownMenuItem asChild>
-              <Link href="/dashboard/support?view=feedback" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer text-emerald-600 dark:text-emerald-400 hover:text-emerald-700">
-                <MessageSquare className="h-4 w-4 text-emerald-500" />
+              <Link href="/dashboard/support?view=feedback" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-md cursor-pointer text-emerald-700 dark:text-emerald-400 hover:text-emerald-800">
+                <MessageSquare strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-emerald-600" />
                 <span>Share Feedback</span>
               </Link>
             </DropdownMenuItem>
 
             <DropdownMenuItem asChild>
-              <Link href="/dashboard/support?view=feature" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-700">
-                <Lightbulb className="h-4 w-4 text-blue-500" />
+              <Link href="/dashboard/support?view=feature" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-md cursor-pointer text-blue-600 dark:text-blue-400 hover:text-blue-700">
+                <Lightbulb strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-blue-500" />
                 <span>Request a Feature</span>
               </Link>
             </DropdownMenuItem>
@@ -688,8 +707,8 @@ export default function Navbar() {
             <DropdownMenuSeparator />
 
             <DropdownMenuItem asChild>
-              <Link href="/dashboard/support?view=history" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-xl cursor-pointer text-foreground">
-                <Clock className="h-4 w-4 text-muted-foreground" />
+              <Link href="/dashboard/support?view=history" className="flex items-center gap-2 text-xs font-semibold py-2 px-2.5 rounded-md cursor-pointer text-foreground">
+                <Clock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                 <span>Ticket Logs & Replies</span>
               </Link>
             </DropdownMenuItem>
@@ -700,27 +719,27 @@ export default function Navbar() {
         <DropdownMenu open={isNotifOpen} onOpenChange={setIsNotifOpen}>
           <DropdownMenuTrigger asChild>
             <button
-              className="relative p-2 sm:p-2.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl border border-border/80 bg-card/80 hover:bg-accent text-foreground transition-all shadow-xs outline-none shrink-0"
+              className="relative p-2 sm:p-2.5 min-h-[36px] min-w-[36px] max-sm:min-h-[44px] max-sm:min-w-[44px] flex items-center justify-center rounded-md border border-border bg-card hover:bg-accent text-foreground transition-colors outline-none shrink-0"
               title="System Notifications"
               aria-label="Notifications"
             >
-              <Bell className="h-4 w-4 text-foreground/80 shrink-0" />
+              <Bell strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-foreground/80 shrink-0" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full gradient-primary text-[9px] font-bold text-primary-foreground animate-pulse shadow-sm pointer-events-none">
+                <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] px-1 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground pointer-events-none">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className="w-[calc(100vw-1.5rem)] max-w-[360px] sm:w-96 p-0 rounded-2xl border-border/90 bg-card shadow-2xl overflow-hidden animate-scale-in z-50">
+          <DropdownMenuContent align="end" sideOffset={8} collisionPadding={12} className="w-[calc(100vw-1.5rem)] max-w-[360px] sm:w-96 p-0 rounded-lg border-border bg-card shadow-overlay overflow-hidden z-50">
             {/* Header */}
-            <div className="flex items-center justify-between px-3.5 sm:px-4 py-3 sm:py-3.5 border-b border-border/80 bg-muted/40">
+            <div className="flex items-center justify-between px-3.5 sm:px-4 py-3 border-b border-border bg-muted/40">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-primary shrink-0" />
-                <span className="font-bold text-xs text-foreground uppercase tracking-wider">Notifications</span>
+                <Bell strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-primary shrink-0" />
+                <span className="font-semibold text-xs text-foreground uppercase tracking-wider">Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="font-mono text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.2 rounded-full shrink-0">
+                  <span className="font-mono text-[11px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full shrink-0">
                     {unreadCount} new
                   </span>
                 )}
@@ -740,7 +759,7 @@ export default function Navbar() {
             <div className="max-h-[380px] overflow-y-auto divide-y divide-border/60">
               {notifications.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground space-y-2">
-                  <Bell className="h-8 w-8 mx-auto opacity-20" />
+                  <Bell strokeWidth={1.5} aria-hidden="true" className="h-8 w-8 mx-auto opacity-25" />
                   <p className="text-xs font-bold text-foreground">No new notifications</p>
                   <p className="text-[11px]">System alerts and support replies will appear here.</p>
                 </div>
@@ -756,7 +775,7 @@ export default function Navbar() {
                       className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer group ${isRead ? "opacity-75 hover:bg-muted/30" : "bg-primary/5 hover:bg-primary/10"
                         }`}
                     >
-                      <div className="h-8 w-8 rounded-lg bg-background border border-border/80 flex items-center justify-center shrink-0 shadow-xs group-hover:border-primary/40 transition-colors">
+                      <div className="h-8 w-8 rounded-md bg-background border border-border flex items-center justify-center shrink-0 group-hover:border-primary/40 transition-colors">
                         {getNotifIcon(notif.type)}
                       </div>
                       <div className="flex-1 min-w-0 space-y-1">
@@ -765,25 +784,26 @@ export default function Navbar() {
                             {notif.title}
                           </p>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[10px] text-muted-foreground shrink-0 font-mono">
+                            <span className="text-[11px] text-muted-foreground shrink-0 font-mono">
                               {timeStr}
                             </span>
                             <button
                               type="button"
                               onClick={(e) => deleteNotification(notif.id, e)}
                               title="Delete notification"
-                              className="opacity-70 hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer"
+                              aria-label="Delete notification"
+                              className="opacity-70 hover:opacity-100 p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
                         <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
                           {notif.message}
                         </p>
-                        <div className="inline-flex items-center gap-1 text-[10px] font-bold text-primary group-hover:underline pt-0.5">
+                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary group-hover:underline pt-0.5">
                           <span>Open details</span>
-                          <ExternalLink className="h-2.5 w-2.5" />
+                          <ExternalLink strokeWidth={1.5} aria-hidden="true" className="h-3 w-3" />
                         </div>
                       </div>
                     </div>
@@ -793,7 +813,7 @@ export default function Navbar() {
             </div>
 
             {/* Dropdown Footer: Clear Notifications */}
-            <div className="p-2.5 px-3 bg-muted/40 border-t border-border/80 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+            <div className="p-2.5 px-3 bg-muted/40 border-t border-border flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
               <span className="text-[11px] font-medium text-muted-foreground shrink-0">
                 {notifications.length} notification{notifications.length === 1 ? "" : "s"}
               </span>
@@ -801,9 +821,9 @@ export default function Navbar() {
                 type="button"
                 onClick={clearAllNotifications}
                 disabled={notifications.length === 0}
-                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer w-full sm:w-auto shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer w-full sm:w-auto shrink-0"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Clear All Notifications</span>
               </button>
             </div>
@@ -811,26 +831,26 @@ export default function Navbar() {
         </DropdownMenu>
 
         {/* Theme toggle (Hidden) */}
-        <div className="hidden items-center gap-0.5 bg-muted/50 rounded-lg p-0.5 border border-border/60">
+        <div className="hidden items-center gap-0.5 bg-muted/50 rounded-md p-0.5 border border-border">
           <button
             onClick={() => setTheme("light")}
             title="Light mode"
             aria-label="Light mode"
-            className={`p-1.5 rounded-md transition-all ${theme === "light" ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            className={`p-1.5 rounded-sm transition-colors ${theme === "light" ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"}`}
           >
-            <Sun className="h-4 w-4" />
+            <Sun strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
           </button>
           <button
             onClick={() => setTheme("dark")}
             title="Dark mode"
             aria-label="Dark mode"
-            className={`p-1.5 rounded-md transition-all ${theme === "dark" ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+            className={`p-1.5 rounded-sm transition-colors ${theme === "dark" ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"}`}
           >
-            <Moon className="h-4 w-4" />
+            <Moon strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Profile dropdown (matching exact Screenshot 1 reference) */}
+        {/* Profile dropdown */}
         <DropdownMenu onOpenChange={(open) => {
           if (open) {
             try {
@@ -838,28 +858,28 @@ export default function Navbar() {
             } catch { }
           }
         }}>
-          <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl pl-1 pr-2 py-1 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer">
+          <DropdownMenuTrigger className="flex items-center gap-2 rounded-md pl-1 pr-2 py-1 min-h-[36px] max-sm:min-h-[44px] outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer">
             <Avatar className="h-8 w-8">
               {userAvatar && <AvatarImage src={userAvatar} alt={userProfileName} className="object-cover" />}
-              <AvatarFallback className="gradient-primary text-primary-foreground text-[11px] font-bold">
+              <AvatarFallback className="bg-primary text-primary-foreground text-[11px] font-bold">
                 {userProfileName ? userProfileName.slice(0, 2).toUpperCase() : initials}
               </AvatarFallback>
             </Avatar>
             <span className="hidden lg:block text-left leading-none max-w-[170px]">
               <span className="block text-[13px] font-semibold text-foreground truncate">{userProfileName}</span>
-              <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+              <span className="block text-[11px] uppercase tracking-wider text-muted-foreground mt-0.5">
                 {isReadOnly ? "VIEW-ONLY" : role}
               </span>
             </span>
-            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/60 hidden lg:block" />
+            <ChevronDown strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground hidden lg:block" />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-[288px] sm:w-72 p-0 rounded-2xl shadow-2xl border-border/90 bg-card overflow-hidden">
+          <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-[288px] sm:w-72 p-0 rounded-lg shadow-overlay border-border bg-card overflow-hidden">
             {/* Header: Lab Name + Account owner badge */}
             <div className="p-4 pb-3 space-y-1 bg-background">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-display font-bold text-sm text-foreground truncate" title={userProfileName}>
+                  <h4 className="font-semibold text-sm text-foreground truncate" title={userProfileName}>
                     {userProfileName}
                   </h4>
                   {isB2B && (user?.lab_name || labData?.centreName) && (
@@ -869,8 +889,8 @@ export default function Navbar() {
                     <p className="text-[11px] text-muted-foreground truncate">{user.name}</p>
                   )}
                 </div>
-                <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md text-white shadow-xs ${
-                  isReadOnly ? "bg-sky-600" : "bg-emerald-600"
+                <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-sm text-white ${
+                  isReadOnly ? "bg-sky-600" : "bg-primary"
                 }`}>
                   {isAdmin ? "Account owner" : isReadOnly ? "View-Only" : normalizedRole === "STAFF" ? "Lab Staff" : role}
                 </span>
@@ -883,25 +903,25 @@ export default function Navbar() {
                   type="button"
                   onClick={handleCopyLabId}
                   title="Copy Lab ID"
-                  className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  className="p-1 rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                 >
                   {copiedLabId ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
                   )}
                 </button>
                 {copiedLabId && (
-                  <span className="text-[10px] font-bold text-emerald-600 animate-fade-in">Copied!</span>
+                  <span className="text-[11px] font-semibold text-primary">Copied!</span>
                 )}
               </div>
             </div>
 
             {/* Today's Sales Banner */}
             {canViewTodaySales && (
-              <div className="bg-amber-500/10 dark:bg-amber-500/15 border-y border-amber-500/20 px-4 py-2.5 flex items-center justify-between text-xs font-bold text-amber-700 dark:text-amber-300">
+              <div className="bg-amber-500/10 dark:bg-amber-500/15 border-y border-amber-500/20 px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-300">
                 <div className="flex items-center gap-2">
-                  <div className="h-5 w-5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center text-[10px]">
+                  <div className="h-5 w-5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center text-[11px]">
                     ₹
                   </div>
                   <span>
@@ -925,9 +945,9 @@ export default function Navbar() {
               <DropdownMenuItem asChild>
                 <Link
                   href="/dashboard/account/profile"
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-md font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
                 >
-                  <UserIcon className="h-4 w-4 text-muted-foreground" />
+                  <UserIcon strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                   <span>My account</span>
                 </Link>
               </DropdownMenuItem>
@@ -936,9 +956,9 @@ export default function Navbar() {
                 <DropdownMenuItem asChild>
                   <Link
                     href="/dashboard/account/lab"
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-md font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
                   >
-                    <FlaskConical className="h-4 w-4 text-muted-foreground" />
+                    <FlaskConical strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                     <span>Lab account</span>
                   </Link>
                 </DropdownMenuItem>
@@ -946,12 +966,12 @@ export default function Navbar() {
 
               {/* Language Selector */}
               <div
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-foreground hover:bg-muted/60 transition-colors"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-foreground hover:bg-muted/60 transition-colors"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-2.5 font-medium shrink-0">
-                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>Language</span>
                 </div>
                 <select
@@ -959,7 +979,7 @@ export default function Navbar() {
                   onChange={(e) => handleLanguageChange(e.target.value)}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
-                  className="text-xs bg-muted/50 hover:bg-muted font-medium text-foreground border border-border/70 rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-colors max-w-[130px] truncate"
+                  className="text-xs bg-muted/50 hover:bg-muted font-medium text-foreground border border-border rounded-md px-2 py-1 outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-colors max-w-[130px] truncate"
                   title="Select display language"
                   aria-label="Select display language"
                 >
@@ -1004,9 +1024,9 @@ export default function Navbar() {
                 <DropdownMenuItem asChild>
                   <Link
                     href="/dashboard/support"
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-md font-medium text-foreground hover:bg-muted cursor-pointer transition-colors"
                   >
-                    <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                    <LifeBuoy strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
                     <span>Help & Support</span>
                   </Link>
                 </DropdownMenuItem>
@@ -1014,7 +1034,7 @@ export default function Navbar() {
             </div>
 
             {/* Logout */}
-            <div className="p-2 border-t border-border/80 bg-muted/20">
+            <div className="p-2 border-t border-border bg-muted/20">
               <DropdownMenuItem
                 disabled={isLoggingOut}
                 onSelect={(e) => {
@@ -1023,19 +1043,19 @@ export default function Navbar() {
                   setIsLoggingOut(true);
                   logout();
                 }}
-                className={`relative overflow-hidden flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer select-none ${isLoggingOut
-                    ? "logout-btn-shimmer text-destructive pointer-events-none shadow-xs"
+                className={`relative overflow-hidden flex items-center gap-2 px-3 py-2 rounded-md text-xs font-bold transition-colors cursor-pointer select-none ${isLoggingOut
+                    ? "logout-btn-shimmer text-destructive pointer-events-none"
                     : "text-destructive hover:bg-destructive/10"
                   }`}
               >
                 {isLoggingOut ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin text-destructive shrink-0 relative z-10" />
+                    <Loader2 strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 animate-spin text-destructive shrink-0 relative z-10" />
                     <span className="relative z-10 font-bold tracking-wide">Logging out…</span>
                   </>
                 ) : (
                   <>
-                    <LogOut className="h-4 w-4 shrink-0" />
+                    <LogOut strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 shrink-0" />
                     <span>Logout</span>
                   </>
                 )}

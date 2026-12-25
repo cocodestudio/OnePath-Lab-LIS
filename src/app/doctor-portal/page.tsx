@@ -3,11 +3,22 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import { useSearchParams, useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  Stethoscope, FileText, Download, Calendar, Search,
-  CheckCircle2, Clock, Lock, Building2, ShieldCheck,
-  X, Loader2, ArrowLeft, ChevronLeft, ChevronRight
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PaginatedReportPreview, PrintSettings } from "@/components/report-sheet";
 import { downloadNativePdf } from "@/lib/pdf-report-downloader";
 import { getCleanLetterheadUrl } from "@/lib/api-client";
@@ -85,6 +96,8 @@ function DoctorPortalContent() {
   // Single Direct PDF Download state
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [renderReportData, setRenderReportData] = useState<any | null>(null);
+  const [showInAppPdfPrompt, setShowInAppPdfPrompt] = useState(false);
+  const [downloadErrorMsg, setDownloadErrorMsg] = useState<string | null>(null);
   const offscreenPrintRef = useRef<HTMLDivElement>(null);
 
   const apiBase = useMemo(() => getDoctorPortalApiBase(), []);
@@ -272,11 +285,9 @@ function DoctorPortalContent() {
       console.error("PDF download error:", err);
       const isWA = detectInAppBrowser().isInApp;
       if (isWA) {
-        if (confirm("WhatsApp's in-app browser blocked this PDF download. Tap OK to open Doctor Portal in Chrome / your default browser to download your reports seamlessly.")) {
-          openInExternalBrowser();
-        }
+        setShowInAppPdfPrompt(true);
       } else {
-        alert(err?.message || "Failed to download PDF. Please try again.");
+        setDownloadErrorMsg(err?.message || "Failed to download PDF. Please try again.");
       }
     } finally {
       setDownloadingId(null);
@@ -290,11 +301,11 @@ function DoctorPortalContent() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
         <InAppBrowserBanner />
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full p-8 rounded-3xl bg-card border border-border/80 shadow-2xl text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+          <div className="max-w-md w-full p-8 rounded-lg bg-card border border-border/80 shadow-md text-center space-y-4">
+          <div className="w-14 h-14 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <Lock className="w-7 h-7" />
           </div>
-          <h1 className="font-display text-xl font-bold text-foreground">Doctor Portal Access Required</h1>
+          <h1 className="text-xl font-bold text-foreground">Doctor Portal Access Required</h1>
           <p className="text-xs text-muted-foreground leading-relaxed">{authError}</p>
           <div className="p-4 rounded-xl bg-muted/40 border border-border/60 text-left text-xs space-y-2">
             <p className="font-semibold text-foreground flex items-center gap-1.5">
@@ -318,6 +329,30 @@ function DoctorPortalContent() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={showInAppPdfPrompt}
+        onOpenChange={setShowInAppPdfPrompt}
+        title="Open in External Browser"
+        description="WhatsApp's in-app browser blocked this PDF download. Open Doctor Portal in Chrome or your default browser to download reports seamlessly."
+        confirmLabel="Open in Browser"
+        onConfirm={() => {
+          setShowInAppPdfPrompt(false);
+          openInExternalBrowser();
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!downloadErrorMsg}
+        onOpenChange={(open) => {
+          if (!open) setDownloadErrorMsg(null);
+        }}
+        title="PDF Download Failed"
+        description={downloadErrorMsg || ""}
+        confirmLabel="OK"
+        cancelLabel="Close"
+        onConfirm={() => setDownloadErrorMsg(null)}
+      />
     </div>
   );
 }
@@ -342,11 +377,11 @@ function DoctorPortalContent() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-foreground pb-20">
       <InAppBrowserBanner />
       {/* ── Top Header Navigation (Call Lab & Refresh Removed as requested) ── */}
-      <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-md border-b border-border/80 shadow-xs">
+      <header className="sticky top-0 z-40 bg-card border-b border-border/80 shadow-xs">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
           {/* Lab & Doctor Branding */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
               <Stethoscope className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -354,7 +389,7 @@ function DoctorPortalContent() {
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">
                   {labName}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                   <ShieldCheck className="w-3 h-3" />
                   <span>Verified Clinician Access</span>
                 </span>
@@ -371,7 +406,7 @@ function DoctorPortalContent() {
       {/* ── Main Container ── */}
       <main className="w-full px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
         {/* Clinician Welcome Banner */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-600/10 via-emerald-500/5 to-transparent border border-emerald-500/20 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-lg bg-card border border-emerald-500/25 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Doctor Access Portal</span>
@@ -391,17 +426,17 @@ function DoctorPortalContent() {
 
           {/* KPI Counters (Responsive for both Mobile & PC) */}
           <div className="grid grid-cols-3 gap-2 sm:border-l sm:border-border/60 sm:pl-4 shrink-0">
-            <div className="p-2 sm:p-2.5 rounded-2xl bg-card border border-border/80 text-center min-w-[64px] sm:min-w-[72px]">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block">Total</span>
-              <span className="text-base sm:text-lg font-bold font-mono text-foreground">{summary.total_reports}</span>
+            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/40 border border-border/80 text-center min-w-[64px] sm:min-w-[72px]">
+              <span className="text-[11px] uppercase font-bold text-muted-foreground block">Total</span>
+              <span className="text-base sm:text-lg font-bold font-mono text-foreground tabular-nums">{summary.total_reports}</span>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center min-w-[64px] sm:min-w-[72px]">
-              <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 block">Ready</span>
-              <span className="text-base sm:text-lg font-bold font-mono text-emerald-700 dark:text-emerald-400">{summary.ready_reports}</span>
+            <div className="p-2 sm:p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center min-w-[64px] sm:min-w-[72px]">
+              <span className="text-[11px] uppercase font-bold text-emerald-700 dark:text-emerald-400 block">Ready</span>
+              <span className="text-base sm:text-lg font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">{summary.ready_reports}</span>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center min-w-[64px] sm:min-w-[72px]">
-              <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400 block">Pending</span>
-              <span className="text-base sm:text-lg font-bold font-mono text-amber-700 dark:text-amber-400">{summary.pending_reports}</span>
+            <div className="p-2 sm:p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center min-w-[64px] sm:min-w-[72px]">
+              <span className="text-[11px] uppercase font-bold text-amber-700 dark:text-amber-400 block">Pending</span>
+              <span className="text-base sm:text-lg font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">{summary.pending_reports}</span>
             </div>
           </div>
         </div>
@@ -578,12 +613,12 @@ function DoctorPortalContent() {
                           PID: {pat.custom_id || "N/A"}
                         </span>
                         {isReady ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Report Ready</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                             <Clock className="w-3 h-3" />
                             <span>In Process</span>
                           </span>
@@ -718,6 +753,30 @@ function DoctorPortalContent() {
           />
         )}
       </div>
+
+      <ConfirmDialog
+        open={showInAppPdfPrompt}
+        onOpenChange={setShowInAppPdfPrompt}
+        title="Open in External Browser"
+        description="WhatsApp's in-app browser blocked this PDF download. Open Doctor Portal in Chrome or your default browser to download reports seamlessly."
+        confirmLabel="Open in Browser"
+        onConfirm={() => {
+          setShowInAppPdfPrompt(false);
+          openInExternalBrowser();
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!downloadErrorMsg}
+        onOpenChange={(open) => {
+          if (!open) setDownloadErrorMsg(null);
+        }}
+        title="PDF Download Failed"
+        description={downloadErrorMsg || ""}
+        confirmLabel="OK"
+        cancelLabel="Close"
+        onConfirm={() => setDownloadErrorMsg(null)}
+      />
     </div>
   );
 }

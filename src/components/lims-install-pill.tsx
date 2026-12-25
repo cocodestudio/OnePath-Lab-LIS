@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Download, X } from "lucide-react";
+import DownloadLinear from "@icons-d2/react/icons/download-linear";
+import CloseLinear from "@icons-d2/react/icons/close-linear";
 
 const STORAGE_KEY = "onepath_lims_pwa_dismissed";
 
@@ -143,8 +144,8 @@ export function LimsInstallPill() {
   }
 
   return (
-    <div className="hidden lg:flex fixed bottom-6 left-1/2 -translate-x-1/2 z-40 animate-fade-in pointer-events-auto">
-      <div className="inline-flex items-center gap-2 pl-4 pr-2 py-2 rounded-full bg-card/95 hover:bg-card border border-border/90 shadow-xl backdrop-blur-md text-xs sm:text-sm font-semibold text-foreground transition-all duration-200 hover:shadow-2xl">
+    <div className="hidden lg:flex fixed bottom-4 right-4 z-40 pointer-events-auto">
+      <div className="inline-flex items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-md bg-card hover:bg-accent/60 border border-border shadow-elevated text-xs sm:text-sm font-medium text-foreground transition-colors duration-150">
         
         {/* Native Browser Install Action */}
         <button
@@ -153,24 +154,24 @@ export function LimsInstallPill() {
           className="inline-flex items-center gap-2 text-foreground hover:text-primary transition-colors cursor-pointer select-none"
           title="Install OnePath Lab LIMS on Desktop"
         >
-          <Download className="h-4 w-4 text-primary shrink-0" />
+          <DownloadLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-primary shrink-0" />
           <span className="whitespace-nowrap font-medium text-xs sm:text-[13px]">
             Install OnePath Lab
           </span>
         </button>
 
         {/* Divider */}
-        <span className="h-4 w-px bg-border/80 mx-0.5" />
+        <span className="h-4 w-px bg-border mx-0.5" />
 
         {/* Close (x) Button - Permanently Dismisses */}
         <button
           type="button"
           onClick={handleDismiss}
-          className="h-5 w-5 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer shrink-0"
+          className="h-6 w-6 rounded-sm inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
           title="Don't show again"
           aria-label="Close"
         >
-          <X className="h-3 w-3" />
+          <CloseLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
 
       </div>

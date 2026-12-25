@@ -1,17 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Copy,
-  Edit3,
-  Loader2,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Tag,
-  Trash2,
-  Users,
-} from "lucide-react";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Edit3 from "@icons-d2/react/icons/pen-2-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Plus from "@icons-d2/react/icons/add-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -407,10 +405,10 @@ export default function TestsPatientRateListsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <Tag className="h-5 w-5" />
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Rate Lists & Branch Pricing
             </h1>
           </div>
@@ -467,7 +465,7 @@ export default function TestsPatientRateListsPage() {
             size="sm"
             disabled={isReadOnly}
             onClick={() => setCreateOpen(true)}
-            className="gap-1.5 text-xs font-bold h-9 gradient-primary text-primary-foreground"
+            className="gap-1.5 text-xs font-bold h-9 bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             <Plus className="h-4 w-4" />
             <span>Create Rate List</span>
@@ -553,7 +551,7 @@ export default function TestsPatientRateListsPage() {
                   <span className="font-semibold text-foreground">{rl.assigned_users_count ?? 0} assigned</span>
                 </div>
                 {isSelfActive && (
-                  <div className="mt-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                  <div className="mt-1.5 text-[11px] font-bold text-primary">
                     Active on Your Account
                   </div>
                 )}

@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  CheckCircle2, AlertCircle, RefreshCw, Smartphone, QrCode,
-  ShieldCheck, Send, Loader2, LogOut, Check, Sparkles, MessageSquare
-} from "lucide-react";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import LogOut from "@icons-d2/react/icons/logout-2-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function WhatsAppGatewayTab() {
   const toast = useToast();
@@ -16,6 +20,7 @@ export function WhatsAppGatewayTab() {
   const [statusData, setStatusData] = useState<any>(null);
   const [qrCodeData, setQrCodeData] = useState<string | null>(null);
   const [autoRefreshCount, setAutoRefreshCount] = useState(0);
+  const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
 
   // Fetch connection status
   const checkStatus = useCallback(async (silent = false) => {
@@ -66,30 +71,29 @@ export function WhatsAppGatewayTab() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-16 animate-fade-in">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 p-6 sm:p-8 text-white shadow-xl">
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="rounded-lg bg-primary p-5 sm:p-6 text-primary-foreground border border-primary/80">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold tracking-wide">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white/15 text-xs font-bold tracking-wide">
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current shrink-0" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
               </svg>
               <span>Automated WhatsApp Integration</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
               OnePath Official WhatsApp Gateway
             </h2>
-            <p className="text-emerald-100/90 text-sm max-w-xl leading-relaxed">
+            <p className="text-primary-foreground/85 text-sm max-w-xl leading-relaxed">
               Connect your laboratory WhatsApp account to automatically deliver diagnostic test reports in PDF format directly to patient phone numbers with a single click.
             </p>
           </div>
 
           {/* Status Capsule */}
-          <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 shrink-0">
-            <div className={`h-3.5 w-3.5 rounded-full animate-pulse ${isConnected ? "bg-emerald-300 shadow-[0_0_12px_#6ee7b7]" : "bg-amber-300 shadow-[0_0_12px_#fcd34d]"}`} />
+          <div className="flex items-center gap-3 bg-white/10 p-4 rounded-lg border border-white/20 shrink-0">
+            <div className={`h-3 w-3 rounded-full ${isConnected ? "bg-emerald-300" : "bg-amber-300"}`} />
             <div>
-              <span className="text-[11px] uppercase tracking-wider text-emerald-100 font-semibold block">Gateway Status</span>
-              <span className="text-base font-black tracking-wide">
+              <span className="text-[11px] uppercase tracking-wider text-primary-foreground/80 font-semibold block">Gateway Status</span>
+              <span className="text-base font-bold tracking-wide">
                 {isConnected ? "Connected & Ready" : rawStatus === "QR_READY" ? "Pairing Required" : rawStatus}
               </span>
             </div>
@@ -167,17 +171,7 @@ export function WhatsAppGatewayTab() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={async () => {
-                    if (!confirm("Are you sure you want to disconnect WhatsApp? You will need to scan the QR code again.")) return;
-                    setRefreshing(true);
-                    try {
-                      await fetchFromLaravel("/whatsapp/status", { method: "DELETE" }).catch(() => {});
-                      toast.info("Logged Out", "WhatsApp session reset. Please scan QR to reconnect.");
-                      checkStatus();
-                    } catch {
-                      checkStatus();
-                    }
-                  }}
+                  onClick={() => setShowDisconnectConfirm(true)}
                   className="gap-2 rounded-xl text-destructive hover:bg-destructive/10 border-destructive/30"
                 >
                   <LogOut className="h-4 w-4" />
@@ -290,6 +284,27 @@ export function WhatsAppGatewayTab() {
         </div>
 
       </div>
+
+      <ConfirmDialog
+        open={showDisconnectConfirm}
+        onOpenChange={setShowDisconnectConfirm}
+        title="Disconnect WhatsApp?"
+        description="Are you sure you want to disconnect WhatsApp? You will need to scan the QR code again to resume automated report delivery."
+        confirmLabel="Disconnect"
+        variant="destructive"
+        loading={refreshing}
+        onConfirm={async () => {
+          setShowDisconnectConfirm(false);
+          setRefreshing(true);
+          try {
+            await fetchFromLaravel("/whatsapp/status", { method: "DELETE" }).catch(() => {});
+            toast.info("Logged Out", "WhatsApp session reset. Please scan QR to reconnect.");
+            checkStatus();
+          } catch {
+            checkStatus();
+          }
+        }}
+      />
     </div>
   );
 }

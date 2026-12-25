@@ -8,11 +8,28 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
-import {
-  Printer, FileText, CheckCircle2, ChevronUp, ChevronDown,
-  Trash2, Eye, EyeOff, Save, Check, Loader2, Sparkles, Sliders, BookOpen,
-  GripVertical, Layers, ChevronRight, Phone, Send, Download, MoreVertical, ExternalLink
-} from "lucide-react";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Check from "@icons-d2/react/icons/check-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import BookOpen from "@icons-d2/react/icons/book-linear";
+import GripVertical from "@icons-d2/react/icons/grip-vertical-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
 import {
   DropdownMenu,
   DropdownMenuTrigger,

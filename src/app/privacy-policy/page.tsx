@@ -1,6 +1,10 @@
 import React from "react";
 import Link from "next/link";
-import { ShieldCheck, Lock, Eye, Server, ArrowLeft } from "lucide-react";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Server from "@icons-d2/react/icons/server-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
 
 export const metadata = {
   title: "Privacy Policy | OnePath Lab LIS",

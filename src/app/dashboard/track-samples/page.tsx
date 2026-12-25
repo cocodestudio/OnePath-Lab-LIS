@@ -2,11 +2,17 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Link from "next/link";
-import {
-  Search, RefreshCw, CheckCircle2, AlertCircle, Printer, FileText,
-  User, Phone, ShieldCheck, Check, Copy, TestTube2, X, ExternalLink,
-  Clock, ArrowRight, Loader2, Filter
-} from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { FullscreenPrintReportModal } from "@/components/fullscreen-print-report-modal";
 import { Button } from "@/components/ui/button";
@@ -231,14 +237,14 @@ export default function TrackSamplesPage() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
-      {/* ── Top Header Deck (Consistent with Dashboard & Patients Registry) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5 pb-12">
+      {/* ── Top Header Deck ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             Track Samples
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Real-time specimen lifecycle tracking, phlebotomy status &amp; report verification.
           </p>
         </div>
@@ -258,7 +264,7 @@ export default function TrackSamplesPage() {
         </div>
       </div>
 
-      {/* ── Search Bar with Dropdown (Full Width, Zero Conflicting Results) ── */}
+      {/* ── Search Bar with Dropdown ── */}
       <form onSubmit={handleManualSearch} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
         {/* Dropdown for Search Criteria */}
         <div className="w-full sm:w-56 shrink-0">
@@ -271,7 +277,7 @@ export default function TrackSamplesPage() {
               }
             }}
           >
-            <SelectTrigger className="h-11 bg-card border-border text-xs font-semibold shadow-xs rounded-xl w-full">
+            <SelectTrigger className="h-11 bg-card border-border text-xs font-semibold rounded-md w-full">
               <SelectValue placeholder="Search by..." />
             </SelectTrigger>
             <SelectContent>
@@ -292,13 +298,14 @@ export default function TrackSamplesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={activePlaceholder}
-            className="w-full pl-10 pr-10 h-11 text-sm bg-card border-border shadow-xs rounded-xl"
+            className="w-full pl-10 pr-10 h-11 text-base md:text-sm bg-card border-border rounded-md"
             autoFocus
           />
           {search && (
             <button
               type="button"
               onClick={handleClearSearch}
+              aria-label="Clear search"
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 transition-colors cursor-pointer"
               title="Clear search"
             >
@@ -311,7 +318,7 @@ export default function TrackSamplesPage() {
         <Button
           type="submit"
           disabled={isSearching || !search.trim()}
-          className="w-full sm:w-auto h-11 px-6 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-xs hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+          className="w-full sm:w-auto h-11 px-6 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
         >
           {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           <span>Search</span>
@@ -434,11 +441,7 @@ export default function TrackSamplesPage() {
                       type="button"
                       size="sm"
                       onClick={() => setFullscreenReport(rep)}
-                      className={`w-full sm:w-auto h-10 sm:h-9 text-xs font-bold gap-2 justify-center cursor-pointer shadow-xs ${
-                        isApproved
-                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          : "gradient-primary text-primary-foreground"
-                      }`}
+                      className="w-full sm:w-auto h-10 sm:h-9 text-xs font-semibold gap-2 justify-center cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground"
                     >
                       <Printer className="h-4 w-4 shrink-0" />
                       <span>{isApproved ? "Print Approved Report" : "Print / Preview Report"}</span>
@@ -492,8 +495,8 @@ export default function TrackSamplesPage() {
                             >
                               {currentStep > 1 ? <Check className="h-4 w-4 stroke-[2.5]" /> : "1"}
                             </div>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-foreground">Registered</span>
-                            <span className="text-[9px] sm:text-[10px] text-muted-foreground hidden sm:block">Front Desk</span>
+                            <span className="text-[11px] font-semibold text-foreground">Registered</span>
+                            <span className="text-[11px] text-muted-foreground hidden sm:block">Front Desk</span>
                           </div>
 
                           {/* Step 2 */}
@@ -501,14 +504,14 @@ export default function TrackSamplesPage() {
                             <div
                               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                                 currentStep >= 2
-                                  ? "bg-primary text-primary-foreground shadow-xs ring-2 ring-primary/20"
+                                  ? "bg-primary text-primary-foreground"
                                   : "bg-muted text-muted-foreground border border-border"
                               }`}
                             >
-                              {currentStep > 2 ? <Check className="h-4 w-4 stroke-[2.5]" /> : "2"}
+                              {currentStep > 2 ? <Check className="h-4 w-4" /> : "2"}
                             </div>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-foreground">Collected</span>
-                            <span className="text-[9px] sm:text-[10px] text-muted-foreground hidden sm:block">Phlebotomy</span>
+                            <span className="text-[11px] font-semibold text-foreground">Collected</span>
+                            <span className="text-[11px] text-muted-foreground hidden sm:block">Phlebotomy</span>
                           </div>
 
                           {/* Step 3 */}
@@ -516,14 +519,14 @@ export default function TrackSamplesPage() {
                             <div
                               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                                 currentStep >= 3
-                                  ? "bg-primary text-primary-foreground shadow-xs ring-2 ring-primary/20"
+                                  ? "bg-primary text-primary-foreground"
                                   : "bg-muted text-muted-foreground border border-border"
                               }`}
                             >
-                              {currentStep > 3 ? <Check className="h-4 w-4 stroke-[2.5]" /> : "3"}
+                              {currentStep > 3 ? <Check className="h-4 w-4" /> : "3"}
                             </div>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-foreground">Testing</span>
-                            <span className="text-[9px] sm:text-[10px] text-muted-foreground hidden sm:block">Lab Processing</span>
+                            <span className="text-[11px] font-semibold text-foreground">Testing</span>
+                            <span className="text-[11px] text-muted-foreground hidden sm:block">Lab Processing</span>
                           </div>
 
                           {/* Step 4 */}
@@ -531,14 +534,14 @@ export default function TrackSamplesPage() {
                             <div
                               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                                 currentStep >= 4
-                                  ? "bg-emerald-600 text-white shadow-xs ring-2 ring-emerald-500/20"
+                                  ? "bg-primary text-primary-foreground"
                                   : "bg-muted text-muted-foreground border border-border"
                               }`}
                             >
                               {currentStep >= 4 ? <CheckCircle2 className="h-4 w-4" /> : "4"}
                             </div>
-                            <span className="text-[10px] sm:text-[11px] font-bold text-foreground">Approved</span>
-                            <span className="text-[9px] sm:text-[10px] text-muted-foreground hidden sm:block">Verified</span>
+                            <span className="text-[11px] font-semibold text-foreground">Approved</span>
+                            <span className="text-[11px] text-muted-foreground hidden sm:block">Verified</span>
                           </div>
                         </div>
                       </div>
@@ -547,18 +550,18 @@ export default function TrackSamplesPage() {
                 </div>
 
                 {/* 3. Patient Details & Specimen Tubes Info Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/70">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
                   {/* Left: Demographics & Medical Info */}
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/70 space-y-3">
-                    <span className="text-xs font-bold text-foreground block border-b border-border/50 pb-1.5">
+                  <div className="p-3.5 sm:p-4 rounded-md bg-muted/30 border border-border space-y-3">
+                    <span className="text-xs font-semibold text-foreground block border-b border-border pb-1.5">
                       Demographics &amp; Contact Info
                     </span>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div>
-                        <span className="text-[10px] text-muted-foreground block">Phone</span>
+                        <span className="text-[11px] text-muted-foreground block">Phone</span>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="font-semibold text-foreground font-mono">{p.phone || "—"}</span>
+                          <span className="font-semibold text-foreground font-mono tabular-nums">{p.phone || "—"}</span>
                           {p.phone && (
                             <button
                               type="button"
@@ -566,38 +569,38 @@ export default function TrackSamplesPage() {
                               className="text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                               title="Copy Phone"
                             >
-                              {copiedCode === p.phone ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                              {copiedCode === p.phone ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
                             </button>
                           )}
                         </div>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-muted-foreground block">Referred By</span>
+                        <span className="text-[11px] text-muted-foreground block">Referred By</span>
                         <span className="font-semibold text-foreground mt-0.5 block truncate">
                           Dr. {p.ref_doctor || p.refDoctor || "Self"}
                         </span>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-muted-foreground block">Collection Centre</span>
+                        <span className="text-[11px] text-muted-foreground block">Collection Centre</span>
                         <span className="font-semibold text-foreground mt-0.5 block truncate">
                           {p.collected_at || p.collectedAt || "Main Lab"}
                         </span>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-muted-foreground block">Report ID</span>
-                        <span className="font-mono font-semibold text-primary mt-0.5 block truncate">
+                        <span className="text-[11px] text-muted-foreground block">Report ID</span>
+                        <span className="font-mono font-semibold text-primary mt-0.5 block truncate tabular-nums">
                           {rep.custom_id || rep.customId || "REP-—"}
                         </span>
                       </div>
 
                       {(abhaNumber || abhaAddress) && (
-                        <div className="col-span-1 sm:col-span-2 p-2 rounded-lg bg-primary/5 border border-primary/15 flex items-center justify-between text-xs">
+                        <div className="col-span-1 sm:col-span-2 p-2 rounded-md bg-primary/5 border border-primary/20 flex items-center justify-between text-xs">
                           <div>
-                            <span className="text-[9px] font-bold uppercase text-primary block">ABHA ID</span>
-                            <span className="font-mono font-semibold text-foreground">{abhaNumber || abhaAddress}</span>
+                            <span className="text-[11px] font-semibold uppercase text-primary block">ABHA ID</span>
+                            <span className="font-mono font-semibold text-foreground tabular-nums">{abhaNumber || abhaAddress}</span>
                           </div>
                           <ShieldCheck className="h-4 w-4 text-primary" />
                         </div>
@@ -606,21 +609,21 @@ export default function TrackSamplesPage() {
                   </div>
 
                   {/* Right: Tests Ordered & Specimen Tubes */}
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/70 space-y-3">
-                    <span className="text-xs font-bold text-foreground block border-b border-border/50 pb-1.5">
+                  <div className="p-3.5 sm:p-4 rounded-md bg-muted/30 border border-border space-y-3">
+                    <span className="text-xs font-semibold text-foreground block border-b border-border pb-1.5">
                       Diagnostic Tests &amp; Specimen Tubes
                     </span>
 
                     <div className="space-y-2.5">
                       <div>
-                        <span className="text-[10px] text-muted-foreground block">Tests Ordered</span>
+                        <span className="text-[11px] text-muted-foreground block">Tests Ordered</span>
                         <p className="text-xs font-semibold text-foreground mt-0.5 line-clamp-2">
                           {rep.results?.map((r: any) => r.test?.name).filter(Boolean).join(", ") || rep.package_name || "Diagnostic Panel"}
                         </p>
                       </div>
 
                       <div>
-                        <span className="text-[10px] text-muted-foreground block mb-1">
+                        <span className="text-[11px] text-muted-foreground block mb-1">
                           Specimen Tubes &amp; Barcodes
                         </span>
 
@@ -629,21 +632,21 @@ export default function TrackSamplesPage() {
                             {tubes.map((tube) => (
                               <div
                                 key={tube.code + tube.tubeType}
-                                className="px-2.5 py-1 rounded-lg bg-card border border-border flex items-center gap-1.5 text-xs shadow-2xs"
+                                className="px-2.5 py-1 rounded-md bg-card border border-border flex items-center gap-1.5 text-xs"
                               >
                                 <span
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
                                   style={{ backgroundColor: tube.capColor }}
                                 />
-                                <span className="font-bold text-[10px] text-foreground">{tube.tubeType}:</span>
-                                <span className="font-mono text-[10px] text-muted-foreground font-semibold">{tube.code}</span>
+                                <span className="font-semibold text-[11px] text-foreground">{tube.tubeType}:</span>
+                                <span className="font-mono text-[11px] text-muted-foreground font-semibold tabular-nums">{tube.code}</span>
                                 <button
                                   type="button"
                                   onClick={() => copyText(tube.code)}
                                   className="text-muted-foreground hover:text-primary transition-colors cursor-pointer ml-0.5"
                                   title="Copy Tube Barcode"
                                 >
-                                  {copiedCode === tube.code ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                                  {copiedCode === tube.code ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
                                 </button>
                               </div>
                             ))}

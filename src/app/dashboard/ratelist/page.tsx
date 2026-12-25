@@ -1,13 +1,33 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import {
-  Search, RefreshCw, IndianRupee, ChevronLeft, ChevronRight,
-  Edit3, ArrowUpDown, Layers, X, CheckCircle2, Percent, Sparkles,
-  Briefcase, Building2, Plus, Copy, Trash2, Check,
-  Filter, AlertCircle, TrendingUp, Settings2,
-  SlidersHorizontal, ShieldCheck, Tag, FlaskConical, Boxes
-} from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Edit3 from "@icons-d2/react/icons/pen-2-linear";
+import ArrowUpDown from "@icons-d2/react/vadivam/icons/arrow-down-up";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Briefcase from "@icons-d2/react/icons/case-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Settings2 from "@icons-d2/react/icons/settings-minimalistic-linear";
+import SlidersHorizontal from "@icons-d2/react/icons/tuning-2-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -709,11 +729,11 @@ export default function RateListPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs">
+              <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                 <Tag className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                   B2B Wholesale Rate List
                 </h1>
               </div>
@@ -738,13 +758,13 @@ export default function RateListPage() {
         </div>
 
         {/* ── Assigned Rate List Banner ── */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-2 border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="p-4 sm:p-5 rounded-lg bg-primary/5 border border-primary/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
+            <div className="h-11 w-11 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary bg-primary/15 px-2 py-0.5 rounded-full border border-primary/30">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-primary bg-primary/15 px-2 py-0.5 rounded-full border border-primary/30">
                 Your Assigned Agreement
               </span>
               <h2 className="font-bold text-lg text-foreground mt-0.5">
@@ -850,7 +870,7 @@ export default function RateListPage() {
             <div className="table-responsive-container">
               <table className="w-full min-w-[700px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                     <th className="py-3 px-4 w-12">#</th>
                     <th className="py-3 px-4">Test Investigation</th>
                     <th className="py-3 px-4">Department</th>
@@ -976,7 +996,7 @@ export default function RateListPage() {
             <div className="table-responsive-container">
               <table className="w-full min-w-[700px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                     <th className="py-3 px-4 w-12">#</th>
                     <th className="py-3 px-4">Health Package</th>
                     <th className="py-3 px-4">Category</th>
@@ -1121,11 +1141,11 @@ export default function RateListPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <SlidersHorizontal className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Rate List Master
               </h1>
             </div>
@@ -1139,7 +1159,7 @@ export default function RateListPage() {
           <Button
             size="sm"
             onClick={() => setIsCreateModalOpen(true)}
-            className="gap-1.5 text-xs font-bold gradient-primary text-primary-foreground shadow-xs cursor-pointer flex-1 sm:flex-none justify-center"
+            className="gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer flex-1 sm:flex-none justify-center"
           >
             <Plus className="h-4 w-4" />
             <span className="truncate">+ Create Rate List</span>
@@ -1190,7 +1210,7 @@ export default function RateListPage() {
             Test Rates Editor {selectedRateList ? `(${selectedRateList.name})` : ""}
           </span>
           {pendingEditsCount > 0 && (
-            <span className="h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center">
+            <span className="h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center tabular-nums">
               {pendingEditsCount} unsaved
             </span>
           )}
@@ -1228,15 +1248,15 @@ export default function RateListPage() {
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="p-5 rounded-2xl border border-border/70 bg-card shimmer-card-pulse space-y-3 h-[180px]">
-                  <div className="flex justify-between"><div className="h-5 w-32 rounded shimmer-gradient" /><div className="h-4 w-16 rounded-full shimmer-gradient" /></div>
-                  <div className="h-3 w-48 rounded shimmer-gradient mt-4" />
-                  <div className="pt-4 border-t border-border/50 flex justify-between"><div className="h-7 w-20 rounded shimmer-gradient" /><div className="h-7 w-20 rounded shimmer-gradient" /></div>
+                <div key={i} className="p-5 rounded-lg border border-border/70 bg-card space-y-3 h-[180px]">
+                  <div className="flex justify-between"><div className="h-5 w-32 rounded bg-muted" /><div className="h-4 w-16 rounded-full bg-muted" /></div>
+                  <div className="h-3 w-48 rounded bg-muted mt-4" />
+                  <div className="pt-4 border-t border-border/50 flex justify-between"><div className="h-7 w-20 rounded bg-muted" /><div className="h-7 w-20 rounded bg-muted" /></div>
                 </div>
               ))}
             </div>
           ) : rateLists.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl border-2 border-dashed border-border/80 bg-card/60 space-y-3">
+            <div className="p-12 text-center rounded-lg border border-dashed border-border/80 bg-card/60 space-y-3">
               <SlidersHorizontal className="h-10 w-10 mx-auto text-muted-foreground/50" />
               <h4 className="font-bold text-base text-foreground">No Custom Rate Lists Created Yet</h4>
               <p className="text-xs text-muted-foreground max-w-md mx-auto">
@@ -1245,7 +1265,7 @@ export default function RateListPage() {
               <Button
                 size="sm"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="gap-1.5 text-xs font-bold gradient-primary text-primary-foreground shadow-xs cursor-pointer mt-2"
+                className="gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer mt-2"
               >
                 <Plus className="h-4 w-4" />
                 <span>Create Your First Rate List</span>
@@ -1267,10 +1287,10 @@ export default function RateListPage() {
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                           {rl.items_count || 0} Custom Rates
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-foreground border border-border flex items-center gap-1">
                           <Building2 className="h-3 w-3" />
                           <span>{rl.partners_count || 0} Partners</span>
                         </span>
@@ -1288,11 +1308,7 @@ export default function RateListPage() {
                       <Button
                         size="sm"
                         onClick={() => handleSelectRateList(rl.id)}
-                        className={`text-xs font-bold h-8 px-3 gap-1 cursor-pointer ${
-                          isSelected
-                            ? "bg-primary text-primary-foreground shadow-xs"
-                            : "gradient-primary text-primary-foreground shadow-2xs hover:opacity-90"
-                        }`}
+                        className="text-xs font-bold h-8 px-3 gap-1 cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground"
                       >
                         <Edit3 className="h-3 w-3" />
                         <span>Set / Edit Rates</span>
@@ -1396,10 +1412,10 @@ export default function RateListPage() {
                 size="sm"
                 onClick={handleSaveAllModifiedRates}
                 disabled={isSavingRates || pendingEditsCount === 0}
-                className={`text-xs h-9 px-4 font-bold gap-1.5 cursor-pointer shadow-sm w-full sm:w-auto justify-center ${
+                className={`text-xs h-9 px-4 font-bold gap-1.5 cursor-pointer w-full sm:w-auto justify-center ${
                   pendingEditsCount > 0
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse"
-                    : "gradient-primary text-primary-foreground"
+                    ? "bg-emerald-700 hover:bg-emerald-800 text-white"
+                    : "bg-primary hover:bg-primary/90 text-primary-foreground"
                 }`}
               >
                 {isSavingRates ? (
@@ -1548,7 +1564,7 @@ export default function RateListPage() {
               <div className="table-responsive-container">
                 <table className="w-full min-w-[760px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                    <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                       <th className="py-3 px-3.5 w-12">#</th>
                       <th className="py-3 px-4">Health Package Details</th>
                       <th className="py-3 px-3">Category</th>
@@ -1563,14 +1579,14 @@ export default function RateListPage() {
                   <tbody className="divide-y divide-border/60">
                     {loading ? (
                       Array.from({ length: 4 }).map((_, idx) => (
-                        <tr key={idx} className="animate-fade-in">
-                          <td className="py-3 px-3.5"><div className="h-4 w-6 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-4"><div className="h-4 w-48 rounded shimmer-gradient mb-1" /><div className="h-3 w-28 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-3"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-4 text-right"><div className="h-7 w-24 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-3.5 text-center"><div className="h-5 w-16 rounded-full shimmer-gradient mx-auto" /></td>
+                        <tr key={idx}>
+                          <td className="py-3 px-3.5"><div className="h-4 w-6 rounded bg-muted" /></td>
+                          <td className="py-3 px-4"><div className="h-4 w-48 rounded bg-muted mb-1" /><div className="h-3 w-28 rounded bg-muted" /></td>
+                          <td className="py-3 px-3"><div className="h-4 w-20 rounded bg-muted" /></td>
+                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-4 text-right"><div className="h-7 w-24 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-3.5 text-center"><div className="h-5 w-16 rounded-full bg-muted mx-auto" /></td>
                         </tr>
                       ))
                     ) : filteredPackages.length === 0 ? (
@@ -1611,31 +1627,31 @@ export default function RateListPage() {
                               <div className="font-bold text-foreground text-xs flex items-center gap-2">
                                 <span>{pkg.name}</span>
                                 {pkg.tests_count && (
-                                  <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.2 rounded border border-primary/20">
+                                  <span className="text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
                                     {pkg.tests_count} Tests Bundled
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-2 mt-0.5">
-                                <span className="font-mono text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border/70">
+                                <span className="font-mono text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border/70">
                                   {pkg.test_code || "PKG-CODE"}
                                 </span>
                                 {pkg.description && (
-                                  <span className="text-[10px] text-muted-foreground truncate max-w-sm">
+                                  <span className="text-[11px] text-muted-foreground truncate max-w-sm">
                                     {pkg.description}
                                   </span>
                                 )}
                               </div>
                             </td>
                             <td className="py-3.5 px-3">
-                              <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
+                              <span className="text-[11px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
                                 {pkg.category || "Health Package"}
                               </span>
                             </td>
-                            <td className="py-3.5 px-3.5 text-right font-mono text-muted-foreground">
+                            <td className="py-3.5 px-3.5 text-right font-mono text-muted-foreground tabular-nums">
                               ₹{mrp.toLocaleString("en-IN")}
                             </td>
-                            <td className="py-3.5 px-3.5 text-right font-mono text-muted-foreground text-[11px]">
+                            <td className="py-3.5 px-3.5 text-right font-mono text-muted-foreground text-[11px] tabular-nums">
                               ₹{pkg.b2b_price_default.toLocaleString("en-IN")}
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -1649,7 +1665,7 @@ export default function RateListPage() {
                                     placeholder={String(pkg.b2b_price_default)}
                                     value={currentVal}
                                     onChange={(e) => handleRateInputChange(pkg.id, e.target.value)}
-                                    className={`h-8 pl-6 pr-2 text-right font-mono text-xs font-bold rounded-lg ${
+                                    className={`h-8 pl-6 pr-2 text-right font-mono text-xs font-bold rounded-lg tabular-nums ${
                                       hasPendingEdit
                                         ? "border-primary ring-1 ring-primary bg-primary/10"
                                         : pkg.is_overridden
@@ -1662,7 +1678,7 @@ export default function RateListPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleRateInputChange(pkg.id, "")}
-                                    className="text-[10px] text-muted-foreground hover:text-rose-600 p-1 rounded hover:bg-muted"
+                                    className="text-[11px] text-muted-foreground hover:text-rose-600 p-1 rounded hover:bg-muted"
                                     title="Reset to default rate"
                                   >
                                     <X className="h-3.5 w-3.5" />
@@ -1671,7 +1687,7 @@ export default function RateListPage() {
                               </div>
                             </td>
                             <td className="py-3.5 px-3.5 text-center">
-                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 font-mono">
+                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 font-mono tabular-nums">
                                 {marginPct}% off MRP
                               </span>
                             </td>
@@ -1688,7 +1704,7 @@ export default function RateListPage() {
               <div className="table-responsive-container">
                 <table className="w-full min-w-[760px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                    <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                       <th className="py-3 px-3.5 w-12">#</th>
                       <th className="py-3 px-4">Test Details</th>
                       <th className="py-3 px-3">Department</th>
@@ -1703,14 +1719,14 @@ export default function RateListPage() {
                   <tbody className="divide-y divide-border/60">
                     {loading ? (
                       Array.from({ length: 8 }).map((_, idx) => (
-                        <tr key={idx} className="animate-fade-in">
-                          <td className="py-3 px-3.5"><div className="h-4 w-6 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-4"><div className="h-4 w-36 rounded shimmer-gradient mb-1" /><div className="h-3 w-20 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-3"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
-                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-4 text-right"><div className="h-7 w-24 rounded shimmer-gradient ml-auto" /></td>
-                          <td className="py-3 px-3.5 text-center"><div className="h-5 w-16 rounded-full shimmer-gradient mx-auto" /></td>
+                        <tr key={idx}>
+                          <td className="py-3 px-3.5"><div className="h-4 w-6 rounded bg-muted" /></td>
+                          <td className="py-3 px-4"><div className="h-4 w-36 rounded bg-muted mb-1" /><div className="h-3 w-20 rounded bg-muted" /></td>
+                          <td className="py-3 px-3"><div className="h-4 w-20 rounded bg-muted" /></td>
+                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-3.5 text-right"><div className="h-4 w-14 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-4 text-right"><div className="h-7 w-24 rounded bg-muted ml-auto" /></td>
+                          <td className="py-3 px-3.5 text-center"><div className="h-5 w-16 rounded-full bg-muted mx-auto" /></td>
                         </tr>
                       ))
                     ) : paginatedRows.length === 0 ? (
@@ -1750,19 +1766,19 @@ export default function RateListPage() {
                             <td className="py-3 px-3.5 font-mono text-[11px] text-muted-foreground">{rowNum}</td>
                             <td className="py-3 px-4">
                               <div className="font-bold text-foreground text-xs">{t.name}</div>
-                              <span className="font-mono text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border/70">
+                              <span className="font-mono text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border/70">
                                 {t.test_code || "TEST-CODE"}
                               </span>
                             </td>
                             <td className="py-3 px-3">
-                              <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
+                              <span className="text-[11px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
                                 {t.category || "General"}
                               </span>
                             </td>
-                            <td className="py-3 px-3.5 text-right font-mono text-muted-foreground">
+                            <td className="py-3 px-3.5 text-right font-mono text-muted-foreground tabular-nums">
                               ₹{mrp.toLocaleString("en-IN")}
                             </td>
-                            <td className="py-3 px-3.5 text-right font-mono text-muted-foreground text-[11px]">
+                            <td className="py-3 px-3.5 text-right font-mono text-muted-foreground text-[11px] tabular-nums">
                               ₹{t.b2b_price_default.toLocaleString("en-IN")}
                             </td>
                             <td className="py-3 px-4 text-right">
@@ -1776,7 +1792,7 @@ export default function RateListPage() {
                                     placeholder={String(t.b2b_price_default)}
                                     value={currentVal}
                                     onChange={(e) => handleRateInputChange(t.id, e.target.value)}
-                                    className={`h-8 pl-6 pr-2 text-right font-mono text-xs font-bold rounded-lg ${
+                                    className={`h-8 pl-6 pr-2 text-right font-mono text-xs font-bold rounded-lg tabular-nums ${
                                       hasPendingEdit
                                         ? "border-primary ring-1 ring-primary bg-primary/10"
                                         : t.is_overridden
@@ -1789,7 +1805,7 @@ export default function RateListPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleRateInputChange(t.id, "")}
-                                    className="text-[10px] text-muted-foreground hover:text-rose-600 p-1 rounded hover:bg-muted"
+                                    className="text-[11px] text-muted-foreground hover:text-rose-600 p-1 rounded hover:bg-muted"
                                     title="Reset to default rate"
                                   >
                                     <X className="h-3.5 w-3.5" />
@@ -1798,7 +1814,7 @@ export default function RateListPage() {
                               </div>
                             </td>
                             <td className="py-3 px-3.5 text-center">
-                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 font-mono">
+                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 font-mono tabular-nums">
                                 {marginPct}% off MRP
                               </span>
                             </td>
@@ -1869,7 +1885,7 @@ export default function RateListPage() {
             <div className="table-responsive-container">
               <table className="w-full min-w-[720px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                  <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                     <th className="py-3 px-4">Partner Details</th>
                     <th className="py-3 px-4">Contact</th>
                     <th className="py-3 px-4">Legacy Tier</th>
@@ -1898,10 +1914,10 @@ export default function RateListPage() {
                           </td>
                           <td className="py-3.5 px-4 text-muted-foreground">
                             <div>{p.phone || "—"}</div>
-                            <div className="text-[10px] truncate max-w-[150px]">{p.email}</div>
+                            <div className="text-[11px] truncate max-w-[160px]">{p.email}</div>
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-muted text-foreground border border-border/70">
+                            <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-foreground border border-border/70">
                               Tier {p.rate_tier || "HIGH"}
                             </span>
                           </td>
@@ -1933,11 +1949,11 @@ export default function RateListPage() {
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             {(p.rate_list_id || p.rateListId) ? (
-                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                                 Custom List Active
                               </span>
                             ) : (
-                              <span className="text-[10px] font-medium text-muted-foreground">
+                              <span className="text-[11px] font-medium text-muted-foreground">
                                 Default Tier
                               </span>
                             )}
@@ -2036,7 +2052,7 @@ export default function RateListPage() {
                 type="submit"
                 size="sm"
                 disabled={isCreatingList || !newListName.trim()}
-                className="text-xs font-bold gradient-primary text-primary-foreground gap-1.5 shadow-sm w-full sm:w-auto h-10 sm:h-9"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 w-full sm:w-auto h-10 sm:h-9"
               >
                 {isCreatingList ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>Create Rate List</span>
@@ -2091,7 +2107,7 @@ export default function RateListPage() {
                 type="submit"
                 size="sm"
                 disabled={isSubmittingClone || !cloneName.trim()}
-                className="text-xs font-bold gradient-primary text-primary-foreground gap-1.5 shadow-sm w-full sm:w-auto h-10 sm:h-9"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 w-full sm:w-auto h-10 sm:h-9"
               >
                 {isSubmittingClone ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>Clone Now</span>
@@ -2143,7 +2159,7 @@ export default function RateListPage() {
                 type="submit"
                 size="sm"
                 disabled={isSubmittingRename || !renameValue.trim()}
-                className="text-xs font-bold gradient-primary text-primary-foreground gap-1.5 shadow-sm w-full sm:w-auto h-10 sm:h-9"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 w-full sm:w-auto h-10 sm:h-9"
               >
                 {isSubmittingRename ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>Save Name</span>
@@ -2261,7 +2277,7 @@ export default function RateListPage() {
               type="button"
               size="sm"
               onClick={handleApplyBulkDiscount}
-              className="text-xs font-bold gradient-primary text-primary-foreground gap-1.5 w-full sm:w-auto h-10 sm:h-9"
+              className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 w-full sm:w-auto h-10 sm:h-9"
             >
               <Check className="h-3.5 w-3.5" />
               <span>

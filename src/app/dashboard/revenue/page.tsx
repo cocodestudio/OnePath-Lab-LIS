@@ -2,13 +2,33 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  TrendingUp, Calendar, DollarSign, IndianRupee, ArrowDownRight,
-  ArrowUpRight, Download, RefreshCw, FileText, CheckCircle2,
-  Clock, AlertCircle, Filter, ChevronDown, Layers, Building2,
-  Percent, ArrowLeft, Search, Eye, Sparkles, X, ShieldCheck,
-  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight
-} from "lucide-react";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import DollarSign from "@icons-d2/react/icons/dollar-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import ArrowDownRight from "@icons-d2/react/icons/arrow-right-down-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronsLeft from "@icons-d2/react/icons/double-alt-arrow-left-linear";
+import ChevronsRight from "@icons-d2/react/icons/double-alt-arrow-right-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { getCachedPickerTestsSync, fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { getTodayStr, getRecordLocalDate, shiftDate } from "@/lib/date-utils";
@@ -504,13 +524,9 @@ export default function B2BRevenuePage() {
   return (
     <div className="w-full max-w-full overflow-x-hidden space-y-6 sm:space-y-7 animate-fade-in pb-16">
       {/* ── Top Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800 mb-2 whitespace-nowrap">
-            <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse shrink-0" />
-            <span className="whitespace-nowrap">B2B Commercial Ledger & Settlements</span>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
             Revenue & Financial Analytics
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -667,15 +683,15 @@ export default function B2BRevenuePage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs space-y-3 animate-pulse">
+            <div key={i} className="bg-card border border-border/70 rounded-lg p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="h-4 w-24 bg-muted/80 rounded" />
-                <div className="w-10 h-10 rounded-xl bg-muted/60" />
+                <div className="h-4 w-24 bg-muted rounded" />
+                <div className="w-10 h-10 rounded-lg bg-muted" />
               </div>
-              <div className="h-8 w-36 bg-muted/80 rounded mt-2" />
+              <div className="h-8 w-36 bg-muted rounded mt-2" />
               <div className="flex items-center justify-between pt-2 border-t border-border/50">
-                <div className="h-3 w-20 bg-muted/60 rounded" />
-                <div className="h-3 w-16 bg-muted/60 rounded" />
+                <div className="h-3 w-20 bg-muted rounded" />
+                <div className="h-3 w-16 bg-muted rounded" />
               </div>
             </div>
           ))}
@@ -683,53 +699,53 @@ export default function B2BRevenuePage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Card 1: Total MRP */}
-          <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs">
+          <div className="bg-card border border-border/80 rounded-lg p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total MRP</span>
-              <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 border border-purple-200/60 dark:border-purple-800/40 flex items-center justify-center">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total MRP</span>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
                 <IndianRupee className="h-5 w-5" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">
+            <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">
               ₹{grossB2BVolume.toLocaleString("en-IN")}
             </p>
             <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
               <span>Requisitions:</span>
-              <span className="font-bold text-foreground">{filteredReports.length} orders</span>
+              <span className="font-bold text-foreground tabular-nums">{filteredReports.length} orders</span>
             </div>
           </div>
 
           {/* Card 2: Lab Margin */}
-          <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs">
+          <div className="bg-card border border-border/80 rounded-lg p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Lab Margin</span>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 border border-blue-200/60 dark:border-blue-800/40 flex items-center justify-center">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lab Margin</span>
+              <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
                 <Building2 className="h-5 w-5" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">
+            <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">
               ₹{totalLabMargin.toLocaleString("en-IN")}
             </p>
             <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
               <span>Payable to Central Lab</span>
-              <span className="font-bold text-blue-600">Wholesale Tariff</span>
+              <span className="font-bold text-blue-600 dark:text-blue-400">Wholesale Tariff</span>
             </div>
           </div>
 
           {/* Card 3: B2B Centre Margin */}
-          <div className="bg-gradient-to-br from-purple-500/10 via-card to-card border border-purple-200 dark:border-purple-900/50 rounded-2xl p-5 shadow-2xs">
+          <div className="bg-primary/[0.04] border border-primary/30 rounded-lg p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">B2B Centre Margin</span>
-              <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-xs">
+              <span className="text-xs font-semibold uppercase tracking-wider text-primary">B2B Centre Margin</span>
+              <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                 <TrendingUp className="h-5 w-5" />
               </div>
             </div>
-            <p className="text-3xl font-extrabold text-purple-700 dark:text-purple-300 mt-3 tracking-tight">
+            <p className="text-3xl font-bold text-primary mt-3 tracking-tight tabular-nums">
               ₹{totalB2BCentreMargin.toLocaleString("en-IN")}
             </p>
             <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
               <span>Centre Earnings</span>
-              <span className="font-bold text-purple-600">Retained Margin</span>
+              <span className="font-bold text-primary">Retained Margin</span>
             </div>
           </div>
         </div>
@@ -744,7 +760,7 @@ export default function B2BRevenuePage() {
             placeholder="Search by Requisition ID or Patient..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full h-9 pl-9 pr-4 rounded-xl border border-border bg-background text-xs font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-purple-600"
+            className="w-full h-10 pl-9 pr-4 rounded-lg border border-border bg-background text-base md:text-xs font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
           />
         </div>
 
@@ -771,39 +787,39 @@ export default function B2BRevenuePage() {
             <h3 className="text-sm font-bold text-foreground">B2B Requisition Financial Ledger</h3>
             <p className="text-xs text-muted-foreground">Showing {filteredReports.length} records for {periodLabel}</p>
           </div>
-          <span className="text-xs font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/40 px-3 py-1 rounded-full whitespace-nowrap inline-flex items-center shrink-0">
+          <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full whitespace-nowrap inline-flex items-center shrink-0">
             Ledger Active
           </span>
         </div>
 
         <div className="table-responsive-container">
           {loading ? (
-            <div className="p-6 space-y-3 animate-fade-in">
-              <div className="h-9 w-full shimmer-gradient rounded-lg mb-2" />
+            <div className="p-6 space-y-3">
+              <div className="h-9 w-full bg-muted rounded-lg mb-2" />
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div key={i} className="flex items-center justify-between py-3.5 border-b border-border/30 last:border-0 gap-4">
-                  <div className="h-4 w-24 shimmer-gradient rounded" />
-                  <div className="h-4 w-20 shimmer-gradient rounded" />
+                  <div className="h-4 w-24 bg-muted rounded" />
+                  <div className="h-4 w-20 bg-muted rounded" />
                   <div className="space-y-1 flex-1 max-w-[180px]">
-                    <div className="h-4 w-32 shimmer-gradient rounded" />
-                    <div className="h-3 w-20 shimmer-gradient rounded" />
+                    <div className="h-4 w-32 bg-muted rounded" />
+                    <div className="h-3 w-20 bg-muted rounded" />
                   </div>
-                  <div className="h-5 w-16 shimmer-gradient rounded-md" />
-                  <div className="h-4 w-16 shimmer-gradient rounded ml-auto" />
-                  <div className="h-4 w-16 shimmer-gradient rounded" />
-                  <div className="h-4 w-16 shimmer-gradient rounded" />
-                  <div className="h-5 w-14 shimmer-gradient rounded-full" />
-                  <div className="h-5 w-20 shimmer-gradient rounded-full" />
+                  <div className="h-5 w-16 bg-muted rounded-md" />
+                  <div className="h-4 w-16 bg-muted rounded ml-auto" />
+                  <div className="h-4 w-16 bg-muted rounded" />
+                  <div className="h-4 w-16 bg-muted rounded" />
+                  <div className="h-5 w-14 bg-muted rounded-full" />
+                  <div className="h-5 w-20 bg-muted rounded-full" />
                 </div>
               ))}
             </div>
           ) : filteredReports.length === 0 ? (
             <div className="py-16 text-center text-muted-foreground space-y-2">
-              <FileText className="h-10 w-10 mx-auto opacity-30 text-purple-500" />
+              <FileText className="h-10 w-10 mx-auto opacity-35 text-primary" />
               <p className="text-xs font-semibold">No requisitions match the selected criteria.</p>
               <button
                 onClick={() => { setDateFilter("YEARLY"); setSearchTerm(""); setStatusFilter("ALL"); }}
-                className="text-xs font-bold text-purple-600 underline"
+                className="text-xs font-bold text-primary underline"
               >
                 Reset Filters
               </button>
@@ -812,15 +828,15 @@ export default function B2BRevenuePage() {
             <table className="w-full min-w-[840px] text-left text-xs">
               <thead>
                 <tr className="bg-muted/30 border-b border-border/60 text-muted-foreground">
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Requisition ID</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Date</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Patient</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Tests</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px] text-right">Total MRP</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px] text-right">Lab Margin</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px] text-right">B2B Centre Margin</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Payment</th>
-                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[10px]">Report Status</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Requisition ID</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Date</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Patient</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Tests</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px] text-right">Total MRP</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px] text-right">Lab Margin</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px] text-right">B2B Centre Margin</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Payment</th>
+                  <th className="px-6 py-3.5 font-semibold uppercase tracking-wider text-[11px]">Report Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -848,21 +864,21 @@ export default function B2BRevenuePage() {
                         </div>
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-muted text-[10px] font-semibold text-foreground whitespace-nowrap border border-border/60">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-muted text-[11px] font-semibold text-foreground whitespace-nowrap border border-border/60">
                           {Array.isArray(r.results) ? `${r.results.length} tests` : "Standard Panel"}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5 text-right font-mono font-bold text-foreground whitespace-nowrap">
+                      <td className="px-6 py-3.5 text-right font-mono font-bold text-foreground whitespace-nowrap tabular-nums">
                         ₹{fin.totalMrp.toLocaleString("en-IN")}
                       </td>
-                      <td className="px-6 py-3.5 text-right font-mono text-muted-foreground whitespace-nowrap">
+                      <td className="px-6 py-3.5 text-right font-mono text-muted-foreground whitespace-nowrap tabular-nums">
                         ₹{fin.labMargin.toLocaleString("en-IN")}
                       </td>
-                      <td className="px-6 py-3.5 text-right font-mono font-bold text-purple-600 whitespace-nowrap">
+                      <td className="px-6 py-3.5 text-right font-mono font-bold text-primary whitespace-nowrap tabular-nums">
                         ₹{fin.b2bMargin.toLocaleString("en-IN")}
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase whitespace-nowrap ${
                           isPaid
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60"
                             : fin.paid > 0
@@ -873,7 +889,7 @@ export default function B2BRevenuePage() {
                         </span>
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase whitespace-nowrap ${
                           isFinal
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60"
                             : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60"

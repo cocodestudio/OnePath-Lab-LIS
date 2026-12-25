@@ -1,20 +1,18 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import {
-  Boxes,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  FlaskConical,
-  Loader2,
-  Percent,
-  RotateCcw,
-  Save,
-  Search,
-  Upload,
-  X,
-} from "lucide-react";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import X from "@icons-d2/react/icons/close-linear";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -229,7 +227,7 @@ export function PatientRateListRatesTable({
             size="sm"
             disabled={isReadOnly || editedCount === 0 || isSaving}
             onClick={onSaveRates}
-            className="h-8 gap-1.5 text-xs font-bold gradient-primary text-primary-foreground"
+            className="h-8 gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             <span>Save Changes {editedCount > 0 ? `(${editedCount})` : ""}</span>
@@ -331,7 +329,7 @@ export function PatientRateListRatesTable({
                         <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                           {item.test_code && (
                             <span
-                              className={`font-mono text-[10px] px-1.5 py-0.5 rounded border inline-block ${
+                              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border inline-block ${
                                 item.is_code_overridden
                                   ? "text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/30 font-semibold"
                                   : "text-muted-foreground bg-muted border-border/60"
@@ -341,14 +339,14 @@ export function PatientRateListRatesTable({
                             </span>
                           )}
                           {item.is_code_overridden && item.default_test_code && item.default_test_code !== item.test_code && (
-                            <span className="text-[10px] text-muted-foreground font-mono">
+                            <span className="text-[11px] text-muted-foreground font-mono">
                               (Default: {item.default_test_code})
                             </span>
                           )}
                         </div>
                       </td>
                       <td className="py-2.5 px-4">
-                        <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-full">
                           {item.category || "General"}
                         </span>
                       </td>
@@ -395,15 +393,15 @@ export function PatientRateListRatesTable({
                       </td>
                       <td className="py-2.5 px-4 text-center">
                         {hasPendingEdit ? (
-                          <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">
+                          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">
                             Unsaved
                           </span>
                         ) : item.is_overridden ? (
-                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
                             {diffPct === 0 ? "Custom" : diffPct > 0 ? `+${diffPct}%` : `${diffPct}%`}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-muted-foreground">Base MRP</span>
+                          <span className="text-[11px] text-muted-foreground">Base MRP</span>
                         )}
                       </td>
                     </tr>

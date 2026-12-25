@@ -72,11 +72,23 @@ import { Highlight } from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import Image from "@tiptap/extension-image";
 import { Extension } from "@tiptap/core";
-import {
-  Bold, Italic, Undo, Redo, AlignLeft, AlignCenter, AlignRight,
-  Type, Highlighter, LayoutGrid, Image as ImageIcon,
-  MoreHorizontal, Minus, Plus, ChevronDown, PaintBucket, Trash2
-} from "lucide-react";
+import Bold from "@icons-d2/react/icons/text-bold-linear";
+import Italic from "@icons-d2/react/vadivam/icons/italic";
+import Undo from "@icons-d2/react/vadivam/icons/undo";
+import Redo from "@icons-d2/react/vadivam/icons/redo";
+import AlignLeft from "@icons-d2/react/icons/align-left-linear";
+import AlignCenter from "@icons-d2/react/icons/align-horizontal-center-linear";
+import AlignRight from "@icons-d2/react/icons/align-right-linear";
+import Type from "@icons-d2/react/vadivam/icons/type";
+import Highlighter from "@icons-d2/react/vadivam/icons/highlighter";
+import LayoutGrid from "@icons-d2/react/icons/widget-2-linear";
+import ImageIcon from "@icons-d2/react/icons/gallery-linear";
+import MoreHorizontal from "@icons-d2/react/icons/menu-dots-linear";
+import Minus from "@icons-d2/react/vadivam/icons/minus";
+import Plus from "@icons-d2/react/vadivam/icons/plus";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import PaintBucket from "@icons-d2/react/vadivam/icons/paint-bucket";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -338,7 +350,7 @@ export function TipTapEditor({
   };
 
   return (
-    <div className="flex flex-col w-full h-full bg-white dark:bg-zinc-900 rounded-xl border border-border shadow-md" style={{ minHeight: '400px', maxHeight: '100%' }}>
+    <div className="flex flex-col w-full h-full bg-card rounded-lg border border-border overflow-hidden" style={{ minHeight: '400px', maxHeight: '100%' }}>
       
       {/* Table Properties Dialog */}
       <Dialog open={tablePropsOpen} onOpenChange={setTablePropsOpen}>
@@ -383,8 +395,8 @@ export function TipTapEditor({
         </>
       )}
       
-      {/* Custom Fixed Toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 bg-muted/20">
+      {/* Custom Fixed Toolbar (Wraps on desktop, horizontally scrollable on tight screens without hiding tools) */}
+      <div className="flex flex-wrap items-center gap-1.5 px-3 sm:px-4 py-2 bg-muted/30 border-b border-border overflow-x-auto">
         
         {/* 1. History Controls */}
         <div className="flex items-center gap-1 border-r border-border/50 pr-2 mr-1">
@@ -533,7 +545,7 @@ export function TipTapEditor({
       <div className="flex-1 overflow-y-auto bg-muted/5 relative min-h-[350px] max-h-[70vh] p-2">
         {/* Floating Table Quick Actions Bar */}
         {isTableActive && (
-          <div className="sticky top-2 z-20 mx-auto w-fit flex items-center gap-2 px-3 py-1.5 bg-background/95 border border-border/90 shadow-md backdrop-blur-xs rounded-full text-xs font-semibold animate-in fade-in slide-in-from-top-1">
+          <div className="sticky top-2 z-20 mx-auto w-fit max-w-full overflow-x-auto flex items-center gap-2 px-3 py-1.5 bg-card border border-border shadow-overlay rounded-full text-xs font-semibold">
             <span className="flex items-center gap-1 text-muted-foreground text-[11px] font-bold uppercase tracking-wider pr-1 border-r border-border">
               <LayoutGrid className="w-3.5 h-3.5 text-primary" />
               Table

@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Upload, Loader2, FileSpreadsheet, AlertTriangle, X, CheckCircle2 } from "lucide-react";
+import Download from "@icons-d2/react/icons/download-linear";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {

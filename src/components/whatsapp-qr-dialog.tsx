@@ -5,7 +5,11 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Loader2, CheckCircle2, Smartphone, QrCode } from "lucide-react";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 

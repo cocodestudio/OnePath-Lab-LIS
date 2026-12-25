@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { RefreshCw, ArrowLeft, AlertTriangle } from "lucide-react";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
 import { isChunkLoadError, tryRecoverFromChunkError } from "@/lib/chunk-recovery";
 
 export default function DashboardError({
@@ -37,7 +39,7 @@ export default function DashboardError({
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-xs hover:brightness-105 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Reload Page</span>

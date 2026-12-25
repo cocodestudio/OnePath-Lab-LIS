@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import {
-  Calendar,
-  IndianRupee,
-  Eye,
-  Download,
-  Printer,
-  RefreshCw,
-  FileSpreadsheet,
-  AlertCircle,
-  Building2
-} from "lucide-react";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { printInvoiceElement } from "@/lib/print-invoice";
@@ -63,8 +60,8 @@ export function MonthlyExpensesRegister({
   const [hasFetched, setHasFetched] = useState(false);
   const requestIdRef = useRef(0);
 
-  // User & Role detection
-  const [currentUser, setCurrentUser] = useState<any>(() => getStoredUser());
+  // User & Role detection (Hydrated safely after mount)
+  const [currentUser, setCurrentUser] = useState<any>(null);
   useEffect(() => {
     const u = getStoredUser();
     if (u) setCurrentUser(u);
@@ -344,15 +341,19 @@ export function MonthlyExpensesRegister({
               <div className="flex items-center gap-1.5 w-full sm:w-[220px]">
                 <Select value={selectedScope} onValueChange={handleScopeChange}>
                   <SelectTrigger
-                    className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer shadow-2xs select-none w-full ${
+                    className={`h-9 px-3 rounded-md text-xs font-semibold border transition-colors cursor-pointer select-none w-full ${
                       selectedScope === "main_lab"
-                        ? "bg-indigo-500/10 hover:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200 border-indigo-400/50 dark:border-indigo-600/50"
-                        : "bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 border-emerald-400/50 dark:border-emerald-600/50"
+                        ? "bg-primary/10 hover:bg-primary/15 text-primary border-primary/30"
+                        : "bg-primary/10 hover:bg-primary/15 text-primary border-primary/30"
                     }`}
                     aria-label="Select Scope: Main Lab or Collection Centre"
                   >
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className="text-sm shrink-0">{selectedScope === "main_lab" ? "🔬" : "📍"}</span>
+                      {selectedScope === "main_lab" ? (
+                        <FlaskConical className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      )}
                       <span className="truncate">
                         {selectedScope === "main_lab"
                           ? "Main Lab (In-House)"
@@ -362,22 +363,22 @@ export function MonthlyExpensesRegister({
                       </span>
                     </div>
                   </SelectTrigger>
-                  <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-xl border-border shadow-xl">
-                    <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
+                  <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-lg border-border shadow-overlay">
+                    <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-md">
                       <div className="flex items-center gap-2">
-                        <span>🔬</span>
+                        <FlaskConical className="h-3.5 w-3.5 text-primary shrink-0" />
                         <span className="font-semibold">Main Lab (In-House)</span>
                       </div>
                     </SelectItem>
                     {collectionCenters.length > 0 && (
                       <>
                         <div className="my-1.5 border-t border-border/70 px-2 pt-2 pb-1">
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
                         </div>
                         {collectionCenters.map((cc) => (
-                          <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-lg">
+                          <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-md">
                             <div className="flex items-center gap-2 truncate">
-                              <span className="text-xs shrink-0">📍</span>
+                              <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                               <span className="truncate">{cc.name || cc.lab_name || "Collection Centre"}</span>
                             </div>
                           </SelectItem>

@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import { FileText, ArrowLeft, CheckCircle2 } from "lucide-react";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
 
 export const metadata = {
   title: "Terms of Service | OnePath Lab LIS",

@@ -2,13 +2,36 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Briefcase, FlaskConical, Users, CheckCircle2, Clock, IndianRupee,
-  RefreshCw, PlusCircle, ArrowRight, Printer, Search, ShieldCheck,
-  Tag, Copy, Check, FileText, ChevronRight, Activity, Sparkles,
-  TrendingUp, Layers, AlertCircle, ArrowUpRight, BarChart3, Receipt,
-  Building2, Percent, Wallet, CreditCard, ArrowDownLeft
-} from "lucide-react";
+import Briefcase from "@icons-d2/react/icons/case-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import BarChart3 from "@icons-d2/react/icons/chart-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import ArrowDownLeft from "@icons-d2/react/icons/arrow-left-down-linear";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell,
   PieChart, Pie
@@ -298,10 +321,9 @@ export function B2BOverview({ user }: Props) {
   return (
     <div className="space-y-7 animate-fade-in pb-10">
       {/* ── Top Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div>
-          <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-[0.2em] mb-1.5">B2B Partner Overview</p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Welcome, {user?.name || "Partner Lab"}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -313,14 +335,14 @@ export function B2BOverview({ user }: Props) {
             type="button"
             onClick={() => loadData(false)}
             disabled={refreshing}
-            className="flex items-center gap-2 h-10 px-4 rounded-xl border border-border bg-card text-foreground text-xs font-semibold hover:bg-accent transition-all cursor-pointer shadow-xs"
+            className="flex items-center gap-2 h-10 px-4 rounded-lg border border-border bg-card text-foreground text-xs font-semibold hover:bg-accent transition-colors cursor-pointer"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-purple-600" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-primary" : ""}`} />
             <span>{refreshing ? "Syncing..." : "Refresh"}</span>
           </button>
           <Link
             href="/dashboard/patients/register"
-            className="flex items-center gap-2 h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md hover:-translate-y-px active:scale-[0.98] transition-all"
+            className="flex items-center gap-2 h-10 px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors"
           >
             <PlusCircle className="h-4 w-4" />
             <span>New Requisition</span>
@@ -331,62 +353,62 @@ export function B2BOverview({ user }: Props) {
       {/* ── KPI Stat Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Requisitions */}
-        <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-shadow">
+        <div className="bg-card border border-border/80 rounded-lg p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Requisitions</span>
-            <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 border border-purple-200/60 dark:border-purple-800/40 flex items-center justify-center">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Requisitions</span>
+            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
               <FlaskConical className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">{totalRequisitions}</p>
+          <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">{totalRequisitions}</p>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
             <span>Patients Registered:</span>
-            <span className="font-bold text-foreground">{patients.length}</span>
+            <span className="font-bold text-foreground tabular-nums">{patients.length}</span>
           </div>
         </div>
 
         {/* Card 2: In Lab Testing */}
-        <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-shadow">
+        <div className="bg-card border border-border/80 rounded-lg p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">In Lab Testing</span>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 border border-blue-200/60 dark:border-blue-800/40 flex items-center justify-center">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">In Lab Testing</span>
+            <div className="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
               <Clock className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">{inProcessing + pendingIntake}</p>
+          <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">{inProcessing + pendingIntake}</p>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
             <span>Specimens In Transit:</span>
-            <span className="font-bold text-blue-600">{inProcessing}</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400 tabular-nums">{inProcessing}</span>
           </div>
         </div>
 
         {/* Card 3: Reports Finalized */}
-        <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-shadow">
+        <div className="bg-card border border-border/80 rounded-lg p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Reports Finalized</span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reports Finalized</span>
+            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">{finalizedReports}</p>
+          <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">{finalizedReports}</p>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
             <span>Ready for Download:</span>
-            <span className="font-bold text-emerald-600">{finalizedReports}</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{finalizedReports}</span>
           </div>
         </div>
 
         {/* Card 4: Prepaid Wallet Balance */}
-        <Link href="/dashboard/wallet" className="bg-gradient-to-br from-purple-500/15 via-card to-card border border-purple-300/80 dark:border-purple-800 rounded-2xl p-5 shadow-2xs hover:shadow-md transition-all group">
+        <Link href="/dashboard/wallet" className="bg-primary/[0.04] border border-primary/30 rounded-lg p-5 hover:border-primary/60 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">Wallet Balance</span>
-            <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Wallet Balance</span>
+            <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <Wallet className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-foreground mt-3 tracking-tight">₹{walletBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+          <p className="text-3xl font-bold text-foreground mt-3 tracking-tight tabular-nums">₹{walletBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
             <span>Recharge / Passbook:</span>
-            <span className="font-bold text-purple-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5">Top-up &rarr;</span>
+            <span className="font-bold text-primary flex items-center gap-0.5">Top-up &rarr;</span>
           </div>
         </Link>
       </div>
@@ -395,57 +417,57 @@ export function B2BOverview({ user }: Props) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Link
           href="/dashboard/today-samples"
-          className="flex items-center gap-3.5 p-4 rounded-xl bg-card border border-border/80 hover:border-purple-300 hover:shadow-xs transition-all group"
+          className="flex items-center gap-3.5 p-4 rounded-lg bg-card border border-border/80 hover:border-primary/40 transition-colors group"
         >
-          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-purple-600 group-hover:bg-purple-50">
+          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-primary">
             <Clock className="h-5 w-5" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-bold text-foreground">Today's Specimen Batch</p>
             <p className="text-[11px] text-muted-foreground truncate">Track tubes & logistics to central lab</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
         </Link>
 
         <Link
           href="/dashboard/reports"
-          className="flex items-center gap-3.5 p-4 rounded-xl bg-card border border-border/80 hover:border-purple-300 hover:shadow-xs transition-all group"
+          className="flex items-center gap-3.5 p-4 rounded-lg bg-card border border-border/80 hover:border-primary/40 transition-colors group"
         >
-          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-blue-600 group-hover:bg-blue-50">
+          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-blue-600 dark:text-blue-400">
             <FileText className="h-5 w-5" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-bold text-foreground">Diagnostic Reports Viewer</p>
             <p className="text-[11px] text-muted-foreground truncate">View & print finalized patient reports</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
         </Link>
 
         <Link
           href="/dashboard/wallet"
-          className="flex items-center gap-3.5 p-4 rounded-xl bg-card border border-border/80 hover:border-purple-300 hover:shadow-xs transition-all group"
+          className="flex items-center gap-3.5 p-4 rounded-lg bg-card border border-border/80 hover:border-primary/40 transition-colors group"
         >
-          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-emerald-600 group-hover:bg-emerald-50">
+          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center text-emerald-700 dark:text-emerald-400">
             <CreditCard className="h-5 w-5" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-bold text-foreground">Wallet Recharge & Ledger</p>
             <p className="text-[11px] text-muted-foreground truncate">PayU, Dynamic UPI QR & passbook</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
         </Link>
       </div>
 
       {/* ── Visual Telemetry Row (Requisitions, Credit Ledger Donut, and Specimen Stages) ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* Card 1: 7-Day Intake Trend */}
-        <div className="bg-card border border-border/70 rounded-2xl p-5 shadow-2xs flex flex-col justify-between">
+        <div className="bg-card border border-border/80 rounded-lg p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <div>
               <h3 className="text-sm font-bold text-foreground">7-Day Volume</h3>
               <p className="text-xs text-muted-foreground">Specimens referred to reference hub</p>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
               Weekly
             </span>
           </div>
@@ -526,10 +548,10 @@ export function B2BOverview({ user }: Props) {
               </ResponsiveContainer>
             )}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-lg font-black text-foreground">
+              <span className="text-lg font-bold text-foreground tabular-nums">
                 ₹{walletBalance.toLocaleString("en-IN")}
               </span>
-              <span className="text-[9px] uppercase font-bold text-muted-foreground tracking-wider">Balance</span>
+              <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider">Balance</span>
             </div>
           </div>
 
@@ -588,8 +610,8 @@ export function B2BOverview({ user }: Props) {
               </ResponsiveContainer>
             )}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-2xl font-extrabold text-foreground">{totalRequisitions}</span>
-              <span className="text-[9px] uppercase font-bold text-muted-foreground">Total</span>
+              <span className="text-2xl font-bold text-foreground tabular-nums">{totalRequisitions}</span>
+              <span className="text-[11px] uppercase font-bold text-muted-foreground">Total</span>
             </div>
           </div>
 

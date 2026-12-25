@@ -4,10 +4,18 @@ import React, { useState, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, ArrowRight,
-  ShieldCheck, Check, Mail, KeyRound, Sparkles
-} from "lucide-react";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import KeyRound from "@icons-d2/react/vadivam/icons/key-round";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
 import { getAuthBaseUrl } from "@/lib/api-client";
 
 function ResetPasswordForm() {
@@ -114,31 +122,28 @@ function ResetPasswordForm() {
           />
         </div>
         <div className="leading-tight">
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             OnePath Lab
           </h1>
-          <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">
             Laboratory Information System
           </p>
         </div>
       </div>
 
-      {/* Main Glass Card */}
-      <div className="rounded-3xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.08)] p-6 sm:p-9 md:p-10 space-y-6 relative overflow-hidden backdrop-blur-sm">
-        {/* Top Accent Gradient Bar */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-500" />
+      {/* Main Card */}
+      <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-9 md:p-10 space-y-6 relative overflow-hidden">
+        {/* Top Accent Bar */}
+        <div className="h-1 bg-primary -mx-6 sm:-mx-9 md:-mx-10 -mt-6 sm:-mt-9 md:-mt-10 mb-6" />
 
         {success ? (
           /* Success State */
           <div className="space-y-6 text-center py-6 animate-fade-in">
-            <div className="relative mx-auto w-16 h-16 flex items-center justify-center">
-              <div className="absolute inset-0 rounded-2xl bg-emerald-500/20 animate-ping opacity-60" />
-              <div className="relative w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-xs">
-                <CheckCircle2 className="h-8 w-8" />
-              </div>
+            <div className="mx-auto w-16 h-16 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-xs">
+              <CheckCircle2 className="h-8 w-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                 Password Updated!
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-sm mx-auto">
@@ -151,7 +156,7 @@ function ResetPasswordForm() {
             <div className="pt-2">
               <Link
                 href="/login"
-                className="w-full h-12 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-bold text-sm tracking-wide uppercase flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.99] cursor-pointer"
+                className="w-full h-12 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-bold text-sm tracking-wide uppercase flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
               >
                 <span>Go to Login Now</span>
                 <ArrowRight className="h-4.5 w-4.5" />
@@ -162,7 +167,7 @@ function ResetPasswordForm() {
           /* Form State */
           <div className="space-y-6">
             <div className="space-y-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                 Set New Password
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -381,7 +386,7 @@ export default function ResetPasswordPage() {
       </div>
 
       {/* Responsive Fixed Bottom Footer */}
-      <footer className="shrink-0 w-full py-3.5 px-6 sm:px-10 lg:px-16 border-t border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xs flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 z-20">
+      <footer className="shrink-0 w-full py-3.5 px-6 sm:px-10 lg:px-16 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 z-20">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-slate-700 dark:text-slate-300">OnePath LIS</span>
           <span>·</span>

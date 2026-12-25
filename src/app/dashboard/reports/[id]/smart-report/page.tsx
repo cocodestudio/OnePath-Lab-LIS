@@ -2,27 +2,19 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Sparkles,
-  Download,
-  Phone,
-  Send,
-  Loader2,
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  Activity,
-  HeartPulse,
-  Apple,
-  ShieldAlert,
-  Stethoscope,
-  QrCode,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  Printer,
-} from "lucide-react";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";

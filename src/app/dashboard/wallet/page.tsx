@@ -2,14 +2,39 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import {
-  Wallet, CreditCard, QrCode, ArrowUpRight, ArrowDownLeft,
-  RefreshCw, CheckCircle2, AlertCircle, Loader2, Sparkles,
-  Search, ShieldCheck, IndianRupee, Clock, ChevronRight, ChevronLeft,
-  Receipt, ArrowRight, Smartphone, Copy, Check, Filter, Calendar,
-  TrendingUp, Shield, AlertTriangle, CheckCheck, X, FileText,
-  ChevronsLeft, ChevronsRight, HelpCircle, Lock
-} from "lucide-react";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import ArrowDownLeft from "@icons-d2/react/icons/arrow-left-down-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import CheckCheck from "@icons-d2/react/icons/check-read-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronsLeft from "@icons-d2/react/icons/double-alt-arrow-left-linear";
+import ChevronsRight from "@icons-d2/react/icons/double-alt-arrow-right-linear";
+import HelpCircle from "@icons-d2/react/icons/question-circle-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { getTodayStr, shiftDate, getRecordLocalDate } from "@/lib/date-utils";
 import { useToast } from "@/components/ui/toast";
@@ -327,15 +352,14 @@ export default function WalletPage() {
       )}
 
       {/* ── Main Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-semibold text-purple-600 uppercase tracking-[0.2em] whitespace-nowrap">B2B Franchisee Console</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60 whitespace-nowrap inline-flex items-center">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap inline-flex items-center">
               PayU Automated Ledger
             </span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
             Wallet & Payment Settlement
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -347,9 +371,9 @@ export default function WalletPage() {
           type="button"
           onClick={() => loadWalletData(false)}
           disabled={refreshing}
-          className="flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-border bg-card text-foreground text-xs font-semibold hover:bg-accent transition-all cursor-pointer shadow-xs shrink-0 w-full sm:w-auto"
+          className="flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-border bg-card text-foreground text-xs font-semibold hover:bg-accent transition-colors cursor-pointer shrink-0 w-full sm:w-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-purple-600" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-primary" : ""}`} />
           <span className="whitespace-nowrap">{refreshing ? "Syncing..." : "Refresh Balance"}</span>
         </button>
       </div>
@@ -359,15 +383,15 @@ export default function WalletPage() {
         <button
           type="button"
           onClick={() => setActiveTab("recharge")}
-          className={`flex items-center gap-2 px-3.5 sm:px-5 py-3 rounded-t-xl text-xs font-bold transition-all cursor-pointer border-b-2 -mb-px shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-2 px-3.5 sm:px-5 py-3 rounded-t-lg text-xs font-bold transition-colors cursor-pointer border-b-2 -mb-px shrink-0 whitespace-nowrap ${
             activeTab === "recharge"
-              ? "border-purple-600 text-purple-600 bg-purple-50/50 dark:bg-purple-950/30"
+              ? "border-primary text-primary bg-primary/5"
               : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40"
           }`}
         >
           <Wallet className="h-4 w-4 shrink-0" />
           <span className="whitespace-nowrap">Wallet & Add Funds</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-foreground whitespace-nowrap inline-flex items-center">
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground whitespace-nowrap inline-flex items-center tabular-nums">
             ₹{walletBalance.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
           </span>
         </button>
@@ -375,16 +399,16 @@ export default function WalletPage() {
         <button
           type="button"
           onClick={() => setActiveTab("history")}
-          className={`flex items-center gap-2 px-3.5 sm:px-5 py-3 rounded-t-xl text-xs font-bold transition-all cursor-pointer border-b-2 -mb-px shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-2 px-3.5 sm:px-5 py-3 rounded-t-lg text-xs font-bold transition-colors cursor-pointer border-b-2 -mb-px shrink-0 whitespace-nowrap ${
             activeTab === "history"
-              ? "border-purple-600 text-purple-600 bg-purple-50/50 dark:bg-purple-950/30"
+              ? "border-primary text-primary bg-primary/5"
               : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40"
           }`}
         >
           <Receipt className="h-4 w-4 shrink-0" />
           <span className="whitespace-nowrap">Wallet History & Passbook</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap inline-flex items-center ${
-            activeTab === "history" ? "bg-purple-600 text-white" : "bg-muted text-foreground"
+          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap inline-flex items-center tabular-nums ${
+            activeTab === "history" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
           }`}>
             {transactions.length} Txns
           </span>
@@ -412,25 +436,25 @@ export default function WalletPage() {
           {/* ── KPI Stat Cards ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Card 1: Current Balance */}
-            <div className={`border rounded-2xl p-5 shadow-2xs transition-all ${
+            <div className={`border rounded-lg p-5 transition-colors ${
               isBalanceNegative
                 ? "bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900/50"
-                : "bg-gradient-to-br from-purple-500/10 via-card to-card border-purple-200/80 dark:border-purple-900/50"
+                : "bg-primary/[0.04] border-primary/30"
             }`}>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
                   Current Balance
                 </span>
-                <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                   <Wallet className="h-5 w-5" />
                 </div>
               </div>
-              <p className={`text-3xl font-black mt-3 tracking-tight ${isBalanceNegative ? "text-red-600" : "text-foreground"}`}>
+              <p className={`text-3xl font-bold mt-3 tracking-tight tabular-nums ${isBalanceNegative ? "text-red-600" : "text-foreground"}`}>
                 ₹{walletBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
               </p>
               <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t border-border/50">
                 <span className="whitespace-nowrap">Status:</span>
-                <span className={`font-bold whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] inline-flex items-center ${
+                <span className={`font-bold whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] inline-flex items-center ${
                   isBalanceHealthy
                     ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60"
                     : isBalanceNegative
@@ -601,7 +625,7 @@ export default function WalletPage() {
                       <div>
                         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                           <p className="text-sm font-bold text-foreground whitespace-nowrap">PayU Instant</p>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap inline-flex items-center ${
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap inline-flex items-center ${
                             !isRechargeAllowed
                               ? "bg-muted text-muted-foreground border-border"
                               : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300/60"
@@ -615,7 +639,7 @@ export default function WalletPage() {
                       </div>
                     </div>
                     <div className={`w-5 h-5 rounded-full text-white flex items-center justify-center shrink-0 ${
-                      !isRechargeAllowed ? "bg-muted-foreground/50" : "bg-purple-600"
+                      !isRechargeAllowed ? "bg-muted-foreground/50" : "bg-primary"
                     }`}>
                       <Check className="h-3 w-3" />
                     </div>
@@ -623,7 +647,7 @@ export default function WalletPage() {
                 </div>
 
                 {/* Settlement Banner */}
-                <div className="p-3 rounded-xl bg-muted/50 border border-border/70 flex items-center gap-2.5 text-xs text-muted-foreground">
+                <div className="p-3 rounded-lg bg-muted/50 border border-border/70 flex items-center gap-2.5 text-xs text-muted-foreground">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>
                     100% automated verification! PayU verifies payments instantly and credits your wallet in real-time.
@@ -633,10 +657,10 @@ export default function WalletPage() {
                 <button
                   type="submit"
                   disabled={!isRechargeAllowed || isSubmittingRecharge}
-                  className={`w-full h-12 px-4 rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 ${
+                  className={`w-full h-12 px-4 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
                     !isRechargeAllowed
-                      ? "bg-muted text-muted-foreground border border-border cursor-not-allowed shadow-none"
-                      : "bg-purple-600 hover:bg-purple-700 text-white hover:-translate-y-px active:scale-[0.98] cursor-pointer"
+                      ? "bg-muted text-muted-foreground border border-border cursor-not-allowed"
+                      : "bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
                   }`}
                 >
                   {!isRechargeAllowed ? (
@@ -678,24 +702,24 @@ export default function WalletPage() {
                 </div>
 
                 <div className="space-y-2.5 pt-1">
-                  <div className="p-3 rounded-xl bg-muted/40 border border-border/60 flex items-start gap-3">
-                    <span className="w-5 h-5 rounded-full bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                  <div className="p-3 rounded-lg bg-muted/40 border border-border/60 flex items-start gap-3">
+                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
                     <div>
                       <p className="text-xs font-bold text-foreground">Select Amount & Proceed</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">Choose amount and click Proceed to launch PayU secure window.</p>
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-muted/40 border border-border/60 flex items-start gap-3">
-                    <span className="w-5 h-5 rounded-full bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                  <div className="p-3 rounded-lg bg-muted/40 border border-border/60 flex items-start gap-3">
+                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
                     <div>
                       <p className="text-xs font-bold text-foreground">Scan Dynamic QR or Pay with Cards</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">Scan on PhonePe/GPay/Paytm or enter card/netbanking details.</p>
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-muted/40 border border-border/60 flex items-start gap-3">
-                    <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                  <div className="p-3 rounded-lg bg-muted/40 border border-border/60 flex items-start gap-3">
+                    <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
                     <div>
                       <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Instant Automated Credit</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">PayU confirms instantly, credits wallet balance, and unlocks report downloads immediately.</p>
@@ -703,11 +727,11 @@ export default function WalletPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200">
-                  <p className="font-bold flex items-center gap-1.5">
+                <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-foreground">
+                  <p className="font-bold flex items-center gap-1.5 text-primary">
                     <Sparkles className="h-3.5 w-3.5" /> Direct Parent Lab Settlement
                   </p>
-                  <p className="text-[11px] mt-0.5 opacity-90">
+                  <p className="text-[11px] mt-0.5 text-muted-foreground">
                     Recharges settle directly into your parent central lab's official merchant account.
                   </p>
                 </div>
@@ -739,7 +763,7 @@ export default function WalletPage() {
                           <p className="font-bold text-foreground truncate">
                             {t.description || (isCredit ? "Wallet Recharge" : "Report Deduction")}
                           </p>
-                          <p className="text-[10px] text-muted-foreground font-mono">
+                          <p className="text-[11px] text-muted-foreground font-mono">
                             {t.transactionId || t.transaction_id}
                           </p>
                         </div>
@@ -817,7 +841,7 @@ export default function WalletPage() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-foreground whitespace-nowrap">Transaction Audit Passbook</h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-muted text-foreground border border-border/60 whitespace-nowrap inline-flex items-center">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground border border-border/60 whitespace-nowrap inline-flex items-center tabular-nums">
                       {filteredTransactions.length} of {transactions.length} records
                     </span>
                   </div>
@@ -988,14 +1012,14 @@ export default function WalletPage() {
                 <tbody className="divide-y divide-border/50">
                   {loading ? (
                     Array.from({ length: 6 }).map((_, idx) => (
-                      <tr key={idx} className="animate-fade-in">
-                        <td className="py-3.5 px-4"><div className="h-4 w-28 rounded shimmer-gradient" /></td>
-                        <td className="py-3.5 px-4"><div className="h-4 w-32 rounded shimmer-gradient" /></td>
-                        <td className="py-3.5 px-4"><div className="h-4 w-44 rounded shimmer-gradient" /></td>
-                        <td className="py-3.5 px-4"><div className="h-5 w-16 rounded-full shimmer-gradient" /></td>
-                        <td className="py-3.5 px-4 text-right"><div className="h-4 w-16 rounded shimmer-gradient ml-auto" /></td>
-                        <td className="py-3.5 px-4 text-right"><div className="h-4 w-16 rounded shimmer-gradient ml-auto" /></td>
-                        <td className="py-3.5 px-4 text-center"><div className="h-5 w-16 rounded-full shimmer-gradient mx-auto" /></td>
+                      <tr key={idx}>
+                        <td className="py-3.5 px-4"><div className="h-4 w-28 rounded bg-muted" /></td>
+                        <td className="py-3.5 px-4"><div className="h-4 w-32 rounded bg-muted" /></td>
+                        <td className="py-3.5 px-4"><div className="h-4 w-44 rounded bg-muted" /></td>
+                        <td className="py-3.5 px-4"><div className="h-5 w-16 rounded-full bg-muted" /></td>
+                        <td className="py-3.5 px-4 text-right"><div className="h-4 w-16 rounded bg-muted ml-auto" /></td>
+                        <td className="py-3.5 px-4 text-right"><div className="h-4 w-16 rounded bg-muted ml-auto" /></td>
+                        <td className="py-3.5 px-4 text-center"><div className="h-5 w-16 rounded-full bg-muted mx-auto" /></td>
                       </tr>
                     ))
                   ) : paginatedTransactions.length === 0 ? (
@@ -1045,7 +1069,7 @@ export default function WalletPage() {
                                 year: "numeric",
                               })}
                             </div>
-                            <div className="text-[10px] text-muted-foreground/70">
+                            <div className="text-[11px] text-muted-foreground/70">
                               {new Date(dateStr).toLocaleTimeString("en-IN", {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -1071,7 +1095,7 @@ export default function WalletPage() {
                               </button>
                             </div>
                             {ref && (
-                              <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                              <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
                                 Ref: {ref}
                               </div>
                             )}
@@ -1095,7 +1119,7 @@ export default function WalletPage() {
                               )}
                               <div>
                                 <p className="font-bold text-foreground leading-tight">{desc}</p>
-                                <span className={`text-[10px] font-semibold uppercase tracking-wider ${
+                                <span className={`text-[11px] font-semibold uppercase tracking-wider ${
                                   isReportDeduction ? "text-blue-600" : isCredit ? "text-emerald-600" : "text-muted-foreground"
                                 }`}>
                                   {isReportDeduction ? "Report Unlocked" : isCredit ? "Top-up Credited" : "Wallet Transaction"}
@@ -1106,27 +1130,27 @@ export default function WalletPage() {
 
                           {/* Payment Channel */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-muted text-foreground border border-border/70 whitespace-nowrap inline-flex items-center">
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground border border-border/70 whitespace-nowrap inline-flex items-center">
                               {method === "PAYU_UPI" ? "UPI Dynamic QR" : method === "WALLET" ? "Prepaid Wallet" : method}
                             </span>
                           </td>
 
                           {/* Amount */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap font-black text-sm">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap font-bold text-sm tabular-nums">
                             <span className={isCredit ? "text-emerald-600" : "text-red-600"}>
                               {isCredit ? "+" : "-"}₹{Number(t.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                             </span>
                           </td>
 
                           {/* Balance After */}
-                          <td className="py-3.5 px-4 text-right font-bold text-foreground whitespace-nowrap text-xs">
+                          <td className="py-3.5 px-4 text-right font-bold text-foreground whitespace-nowrap text-xs tabular-nums">
                             ₹{bal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                           </td>
 
                           {/* Status */}
                           <td className="py-3.5 px-4 text-center whitespace-nowrap">
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap inline-flex items-center ${
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap inline-flex items-center ${
                                 t.status === "SUCCESS"
                                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60"
                                   : t.status === "PENDING"

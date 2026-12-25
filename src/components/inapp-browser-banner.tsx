@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ExternalLink, Copy, Check, X, Globe, Smartphone, AlertCircle } from "lucide-react";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Globe from "@icons-d2/react/icons/global-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
 import { Button } from "@/components/ui/button";
 import { detectInAppBrowser, openInExternalBrowser, triggerAutoBreakout } from "@/lib/inapp-browser";
 
@@ -53,20 +59,20 @@ export function InAppBrowserBanner({
   };
 
   return (
-    <div className="w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-md border-b border-emerald-500/40 relative z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+    <div className="w-full bg-primary text-primary-foreground border-b border-primary-foreground/15 relative z-50">
       <div className="max-w-6xl mx-auto px-3 py-2.5 sm:px-6 sm:py-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-4">
           {/* Info Section */}
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center shrink-0 mt-0.5">
               <Globe className="w-4 h-4 text-white" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-xs sm:text-sm tracking-tight text-white drop-shadow-xs">
+                <span className="font-bold text-xs sm:text-sm tracking-tight text-white">
                   {title}
                 </span>
-                <span className="text-[10px] font-semibold bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/25">
+                <span className="text-[11px] font-semibold bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/25">
                   {inAppInfo.isWhatsApp ? "WhatsApp Detected" : inAppInfo.browserName}
                 </span>
               </div>
@@ -81,9 +87,9 @@ export function InAppBrowserBanner({
             <Button
               size="sm"
               onClick={() => openInExternalBrowser()}
-              className="flex-1 sm:flex-initial h-8 px-3.5 text-xs font-bold bg-white text-emerald-800 hover:bg-white/90 rounded-lg shadow-xs cursor-pointer gap-1.5 transition-all active:scale-95"
+              className="flex-1 sm:flex-initial h-8 px-3.5 text-xs font-bold bg-white text-primary hover:bg-white/90 rounded-lg cursor-pointer gap-1.5"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-emerald-700" />
+              <ExternalLink className="w-3.5 h-3.5 text-primary" />
               <span>{inAppInfo.isAndroid ? "Open in Chrome" : "Open in Browser"}</span>
             </Button>
 
@@ -91,7 +97,7 @@ export function InAppBrowserBanner({
               size="sm"
               variant="outline"
               onClick={handleCopy}
-              className="h-8 px-2.5 text-xs font-semibold bg-emerald-700/60 hover:bg-emerald-700 text-white border-white/30 rounded-lg cursor-pointer gap-1 transition-all"
+              className="h-8 px-2.5 text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border-white/30 rounded-lg cursor-pointer gap-1"
               title="Copy page URL"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -109,10 +115,11 @@ export function InAppBrowserBanner({
           </div>
         </div>
 
-        {/* Pro Tip on WhatsApp ⋮ menu */}
-        <div className="mt-1.5 pt-1.5 border-t border-white/15 flex items-center justify-between text-[10px] text-white/85">
+        {/* Pro Tip on WhatsApp menu */}
+        <div className="mt-1.5 pt-1.5 border-t border-white/15 flex items-center gap-1.5 text-[11px] text-white/90">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
-            💡 <strong>Quick Fix:</strong> Tap the <strong>⋮ (three dots)</strong> in top-right corner of WhatsApp and select <strong>&quot;Open in Chrome&quot;</strong>.
+            <strong>Quick Fix:</strong> Tap the <strong>⋮ (three dots)</strong> in top-right corner of WhatsApp and select <strong>&quot;Open in Chrome&quot;</strong>.
           </span>
         </div>
       </div>

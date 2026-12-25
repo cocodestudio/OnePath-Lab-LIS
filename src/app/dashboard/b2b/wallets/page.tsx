@@ -1,12 +1,30 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import {
-  Wallet, Building, Users, AlertCircle, CheckCircle2, TrendingUp,
-  Search, RefreshCw, PlusCircle, History, ArrowUpRight, ArrowDownLeft,
-  DollarSign, ShieldCheck, Phone, Mail, FileText, ChevronRight,
-  X, Check, Sparkles, Filter, CreditCard, ArrowRight
-} from "lucide-react";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import Building from "@icons-d2/react/icons/buildings-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import History from "@icons-d2/react/icons/history-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import ArrowDownLeft from "@icons-d2/react/icons/arrow-left-down-linear";
+import DollarSign from "@icons-d2/react/icons/dollar-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -303,10 +321,10 @@ export default function B2bWalletsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs">
+            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <Wallet className="h-5 w-5" />
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               B2B Partner Wallets
             </h1>
           </div>
@@ -338,9 +356,9 @@ export default function B2bWalletsPage() {
               Total B2B Wallet Pool
             </span>
             {isLoading ? (
-              <div className="h-8 w-28 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-28 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground font-mono">
+              <div className="text-2xl font-bold text-foreground font-mono tabular-nums">
                 {formatCurrency(totalBalance)}
               </div>
             )}
@@ -361,9 +379,9 @@ export default function B2bWalletsPage() {
               Registered B2B Clients
             </span>
             {isLoading ? (
-              <div className="h-8 w-16 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-16 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground">
+              <div className="text-2xl font-bold text-foreground tabular-nums">
                 {clients.length}
               </div>
             )}
@@ -383,9 +401,9 @@ export default function B2bWalletsPage() {
               Zero / Low Balances
             </span>
             {isLoading ? (
-              <div className="h-8 w-12 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-12 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className={`font-display text-2xl font-bold ${lowBalanceCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
+              <div className={`text-2xl font-bold tabular-nums ${lowBalanceCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
                 {lowBalanceCount}
               </div>
             )}
@@ -409,9 +427,9 @@ export default function B2bWalletsPage() {
               Total Credit Allowed
             </span>
             {isLoading ? (
-              <div className="h-8 w-24 rounded-lg shimmer-gradient mt-1 mb-0.5" />
+              <div className="h-8 w-24 rounded-lg bg-muted mt-1 mb-0.5" />
             ) : (
-              <div className="font-display text-2xl font-bold text-foreground font-mono">
+              <div className="text-2xl font-bold text-foreground font-mono tabular-nums">
                 {formatCurrency(totalCreditLimit)}
               </div>
             )}
@@ -619,14 +637,14 @@ export default function B2bWalletsPage() {
 
                           {/* Tier / Custom Rate List */}
                           <td className="py-3 px-3">
-                            <span className={`inline-block text-[9.5px] font-extrabold uppercase px-1.5 py-0.5 rounded-full truncate max-w-[110px] ${
+                            <span className={`inline-block text-[11px] font-bold uppercase px-2 py-0.5 rounded-full truncate max-w-[120px] ${
                               c.rate_list_name
-                                ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20"
+                                ? "bg-primary/10 text-primary border border-primary/20"
                                 : c.rate_tier === "LOW"
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                                 : c.rate_tier === "MEDIUM"
                                 ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                                : "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
                             }`} title={c.rate_list_name || `Tier: ${c.rate_tier || "HIGH"}`}>
                               {c.rate_list_name ? c.rate_list_name : (c.rate_tier || "HIGH")}
                             </span>
@@ -667,8 +685,8 @@ export default function B2bWalletsPage() {
                                 onClick={() => handleOpenTopUp(c)}
                                 className={`h-7 px-2 text-[11px] font-bold gap-1 cursor-pointer ${
                                   isRowActive && activePanel === "TOPUP"
-                                    ? "bg-primary text-primary-foreground shadow-sm"
-                                    : "gradient-primary text-primary-foreground shadow-2xs hover:opacity-90"
+                                    ? "bg-primary text-primary-foreground shadow-xs"
+                                    : "bg-primary hover:bg-primary/90 text-primary-foreground"
                                 }`}
                               >
                                 <PlusCircle className="h-3 w-3" />
@@ -1012,21 +1030,21 @@ export default function B2bWalletsPage() {
                       {Array.from({ length: 4 }).map((_, idx) => (
                         <div
                           key={idx}
-                          className="p-3 rounded-xl border border-border/70 bg-card/60 shimmer-card-pulse space-y-2"
+                          className="p-3 rounded-lg border border-border/70 bg-card/60 space-y-2"
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-lg shimmer-gradient shrink-0" />
+                              <div className="w-7 h-7 rounded-lg bg-muted shrink-0" />
                               <div className="space-y-1">
-                                <div className="h-3.5 w-24 rounded shimmer-gradient" />
-                                <div className="h-2.5 w-16 rounded shimmer-gradient" />
+                                <div className="h-3.5 w-24 rounded bg-muted" />
+                                <div className="h-2.5 w-16 rounded bg-muted" />
                               </div>
                             </div>
-                            <div className="h-5 w-16 rounded shimmer-gradient" />
+                            <div className="h-5 w-16 rounded bg-muted" />
                           </div>
                           <div className="pt-1.5 border-t border-border/40 flex items-center justify-between">
-                            <div className="h-2.5 w-20 rounded shimmer-gradient" />
-                            <div className="h-2.5 w-24 rounded shimmer-gradient" />
+                            <div className="h-2.5 w-20 rounded bg-muted" />
+                            <div className="h-2.5 w-24 rounded bg-muted" />
                           </div>
                         </div>
                       ))}
@@ -1035,7 +1053,7 @@ export default function B2bWalletsPage() {
                     <div className="py-12 text-center text-muted-foreground">
                       <AlertCircle className="h-5 w-5 text-muted-foreground/60 mx-auto mb-1.5" />
                       <p className="font-semibold text-xs text-foreground">No transactions recorded</p>
-                      <p className="text-[10.5px] mt-0.5">
+                      <p className="text-[11px] mt-0.5">
                         Top-ups and deductions for this partner will appear here.
                       </p>
                     </div>
@@ -1051,11 +1069,11 @@ export default function B2bWalletsPage() {
                         return (
                           <div
                             key={t.id}
-                            className="p-3 rounded-xl border border-border/70 bg-card hover:bg-muted/30 transition-colors space-y-1.5"
+                            className="p-3 rounded-lg border border-border/70 bg-card hover:bg-muted/30 transition-colors space-y-1.5"
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-1.5">
-                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold ${
                                   isCredit
                                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                     : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
@@ -1063,12 +1081,12 @@ export default function B2bWalletsPage() {
                                   {isCredit ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownLeft className="h-3 w-3" />}
                                   <span>{t.type}</span>
                                 </span>
-                                <span className="font-mono text-[10.5px] text-muted-foreground">
+                                <span className="font-mono text-[11px] text-muted-foreground">
                                   {txnId}
                                 </span>
                               </div>
 
-                              <div className={`font-mono text-xs font-extrabold ${
+                              <div className={`font-mono text-xs font-bold tabular-nums ${
                                 isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                               }`}>
                                 {isCredit ? "+" : "-"}{formatCurrency(t.amount)}
@@ -1079,9 +1097,9 @@ export default function B2bWalletsPage() {
                               {t.description || "Wallet Adjustment"}
                             </p>
 
-                            <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-muted-foreground pt-1 border-t border-border/50">
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground pt-1 border-t border-border/50">
                               <span className="truncate">{formatDate(date)} · {method}</span>
-                              <span className="font-mono shrink-0">Bal: {balAfter !== undefined ? formatCurrency(balAfter) : "—"}</span>
+                              <span className="font-mono shrink-0 tabular-nums">Bal: {balAfter !== undefined ? formatCurrency(balAfter) : "—"}</span>
                             </div>
                           </div>
                         );

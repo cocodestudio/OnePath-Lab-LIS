@@ -11,11 +11,24 @@ import { ReportSheet, type ReportSheetData, type PrintSettings } from "@/compone
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Search, Printer, ChevronLeft, ChevronRight, Edit3, AlertTriangle, AlertCircle,
-  Filter, X, Eye, Plus, Loader2, Clock, Wallet, CheckCircle2, Sparkles, IndianRupee, RefreshCw, Ban, Shield,
-  MessageCircle
-} from "lucide-react";
+import MagnifierLinear from "@icons-d2/react/icons/magnifier-linear";
+import PrinterLinear from "@icons-d2/react/icons/printer-linear";
+import AltArrowLeftLinear from "@icons-d2/react/icons/alt-arrow-left-linear";
+import AltArrowRightLinear from "@icons-d2/react/icons/alt-arrow-right-linear";
+import PenNewSquareLinear from "@icons-d2/react/icons/pen-new-square-linear";
+import DangerTriangleLinear from "@icons-d2/react/icons/danger-triangle-linear";
+import DangerCircleLinear from "@icons-d2/react/icons/danger-circle-linear";
+import FilterLinear from "@icons-d2/react/icons/filter-linear";
+import CloseLinear from "@icons-d2/react/icons/close-linear";
+import ClockCircleLinear from "@icons-d2/react/icons/clock-circle-linear";
+import WalletLinear from "@icons-d2/react/icons/wallet-linear";
+import CheckCircleLinear from "@icons-d2/react/icons/check-circle-linear";
+import RefreshLinear from "@icons-d2/react/icons/refresh-linear";
+import RestartLinear from "@icons-d2/react/icons/restart-linear";
+import ForbiddenCircleLinear from "@icons-d2/react/icons/forbidden-circle-linear";
+import ShieldCheckLinear from "@icons-d2/react/icons/shield-check-linear";
+import ChatRoundLineLinear from "@icons-d2/react/icons/chat-round-line-linear";
+import Tuning2Linear from "@icons-d2/react/icons/tuning-2-linear";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FullscreenPrintReportModal, resolvePatientPhone } from "@/components/fullscreen-print-report-modal";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -183,6 +196,7 @@ export default function ReportsListPage() {
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<any[] | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [showMobileFilters, setShowMobileFilters] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [sourceFilter, setSourceFilter] = useState<"ALL" | "MAIN_LAB" | "B2B" | "COLLECTION_CENTER">("ALL");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -1162,23 +1176,238 @@ export default function ReportsListPage() {
     }
   };
   const hasFilters = search || statusFilter !== "ALL" || sourceFilter !== "ALL" || (dateMode === "range" ? Boolean(startDate || endDate) : Boolean(filterDate)) || sortOrder !== "oldest";
+  const activeFilterCount =
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (sourceFilter !== "ALL" ? 1 : 0) +
+    ((dateMode === "range" ? Boolean(startDate || endDate) : Boolean(filterDate)) ? 1 : 0) +
+    (sortOrder !== "recent" ? 1 : 0);
 
-  const selectClass = "w-full h-10 bg-background border border-border rounded-lg px-3 text-sm focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none transition-all";
+  const renderStatusBadges = (rep: any, rawResults: any[]) => {
+    const abnormalCount = rawResults.filter((r: any) => r.isAbnormal || r.is_abnormal).length;
+    const isRejected = rep.status === "REJECTED" || rep.meta?.sample_status === "REJECTED" || rep.patient?.meta?.sample_status === "REJECTED";
+    const rejectionReason = rep.meta?.rejection_reason || rep.patient?.meta?.rejection_reason || "Sample Rejected";
+
+    if (isRejected) {
+      return (
+        <div className="space-y-1">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/30">
+            <ForbiddenCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>Sample Rejected</span>
+          </span>
+          <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 leading-tight">
+            {rejectionReason}
+          </p>
+          {isB2B && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/25">
+              Fresh sample required
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    const isApproved = rep.status === "APPROVED" || rep.status === "COMPLETED";
+    const isFinal = rep.status === "FINAL";
+    const isInProgress = rep.status === "IN_PROGRESS";
+
+    return (
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {isApproved ? (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+            <CheckCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>APPROVED</span>
+          </span>
+        ) : isFinal ? (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-blue-500/25">
+            <CheckCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>FINAL</span>
+          </span>
+        ) : isInProgress ? (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+            <ClockCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>IN PROGRESS</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25">
+            <span>NEW</span>
+          </span>
+        )}
+        {(isApproved || isFinal) && abnormalCount > 0 && (
+          <span className="inline-flex items-center gap-1 rounded bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive border border-destructive/25 whitespace-nowrap tabular-nums">
+            <DangerTriangleLinear className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>{abnormalCount} abnormal</span>
+          </span>
+        )}
+        {(rep.abdm_status === "LINKED" || rep.abdmStatus === "LINKED") && (
+          <span
+            className="inline-flex items-center gap-1 rounded bg-teal-500/10 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300 border border-teal-500/25 whitespace-nowrap"
+            title="ABDM M2 Care Context Linked & FHIR Record Pushed"
+          >
+            <ShieldCheckLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>ABDM M2</span>
+          </span>
+        )}
+        {isB2B && (isApproved || isFinal) && (
+          rep.is_b2b_paid || rep.isB2bPaid ? (
+            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+              <CheckCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>Paid & Unlocked</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground border border-border whitespace-nowrap tabular-nums">
+              Rate: ₹{Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+            </span>
+          )
+        )}
+      </div>
+    );
+  };
+
+  const renderPaymentBadge = (rep: any) => {
+    const isB2BReport = rep.is_b2b_paid || rep.isB2bPaid;
+    const bill = rep.bill;
+    let isPaid = false;
+    let isPartial = false;
+    let billTotal = 0;
+    let billPaid = 0;
+
+    if (isB2BReport) {
+      isPaid = true;
+    } else if (bill) {
+      billTotal = Number(bill.total || 0);
+      billPaid = Number(bill.paid_amount ?? bill.paidAmount ?? 0);
+      const bStatus = String(bill.status || "").toUpperCase();
+      if (bStatus === "PAID") isPaid = true;
+      else if (bStatus === "PARTIAL") isPartial = true;
+      else if (billTotal > 0 && billPaid >= billTotal) isPaid = true;
+      else if (billPaid > 0) isPartial = true;
+    } else if (rep.patient?.meta?.payment_status === "PAID" || rep.meta?.payment_status === "PAID") {
+      isPaid = true;
+    }
+
+    if (isPaid) {
+      return (
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 select-none"
+          title="Payment received in full"
+        >
+          <CheckCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span>PAID</span>
+        </span>
+      );
+    }
+    if (isPartial) {
+      return (
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 select-none"
+          title="Partial payment received"
+        >
+          <ClockCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span>PARTIAL</span>
+        </span>
+      );
+    }
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/30 select-none"
+        title="Payment pending"
+      >
+        <DangerCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <span>UNPAID</span>
+      </span>
+    );
+  };
+
+  const renderRowActions = (rep: any, isMobileCard = false) => {
+    const isRejected = rep.status === "REJECTED" || rep.meta?.sample_status === "REJECTED" || rep.patient?.meta?.sample_status === "REJECTED";
+    if (isRejected) {
+      return (
+        <div className={`flex items-center ${isMobileCard ? "justify-start" : "justify-end"}`}>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 px-2.5 py-1 rounded-md border border-rose-500/25 whitespace-nowrap">
+            <ForbiddenCircleLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>Sample Rejected</span>
+          </span>
+        </div>
+      );
+    }
+
+    const btnHeight = isMobileCard ? "min-h-[44px] flex-1" : "h-8 px-2";
+
+    return (
+      <div className={isMobileCard ? "flex items-center justify-between gap-2 w-full" : "flex items-center justify-end gap-1.5 whitespace-nowrap"}>
+        {canEnterOrApproveReports && (
+          <Link href={`/dashboard/reports/${rep.id}/edit`} className={isMobileCard ? "flex-1" : ""}>
+            <Button
+              size="sm"
+              className={`${btnHeight} ${isMobileCard ? "w-full" : ""} gap-1.5 font-semibold text-xs cursor-pointer rounded-md`}
+              title="Enter Results"
+            >
+              <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span className={isMobileCard ? "" : "hidden md:inline"}>Results</span>
+            </Button>
+          </Link>
+        )}
+        {canPrintReports && (
+          <Button
+            type="button"
+            variant={isPartnerOrCC || isReadOnly ? "default" : "outline"}
+            size="sm"
+            onClick={() => triggerPrint(rep)}
+            disabled={printingId === rep.id}
+            className={`${btnHeight} gap-1.5 font-semibold text-xs rounded-md cursor-pointer ${isPartnerOrCC || isReadOnly ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted text-foreground"}`}
+            title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
+          >
+            {printingId === rep.id ? (
+              <RestartLinear className="h-3.5 w-3.5 animate-spin shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span className={isMobileCard ? "tabular-nums" : "hidden lg:inline tabular-nums"}>
+              {isB2B
+                ? rep.is_b2b_paid || rep.isB2bPaid
+                  ? "Print"
+                  : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                    ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
+                    : "Awaiting"
+                : isCollectionCenter
+                  ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                    ? "Print"
+                    : "Awaiting"
+                  : isReadOnly
+                    ? "View PDF"
+                    : "Print"}
+            </span>
+          </Button>
+        )}
+        {!isReadOnly && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => triggerWhatsApp(rep)}
+            disabled={sendingWhatsAppId === rep.id}
+            className={`${btnHeight} gap-1.5 font-semibold text-xs rounded-md cursor-pointer border-emerald-600/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15 transition-colors disabled:opacity-60 disabled:cursor-not-allowed`}
+            title="Send report directly to patient's WhatsApp"
+          >
+            <ChatRoundLineLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span className={isMobileCard ? "" : "hidden xl:inline"}>WhatsApp</span>
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden space-y-6 animate-fade-in" suppressHydrationWarning>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold text-primary uppercase tracking-[0.2em] mb-1.5">
-            {isCollectionCenter ? "Diagnostic Archives" : isReceptionist ? "Patient Reports" : "Diagnostics"}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Reports</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            {isCollectionCenter || isReceptionist
-              ? "View authorized clinical reports and print diagnostic sheets for your patients."
-              : "Enter test results, review findings, and issue diagnostic patient reports."}
-          </p>
+    <div className="w-full max-w-full overflow-x-hidden space-y-4" suppressHydrationWarning>
+      {/* Calm Workbench Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+            {isCollectionCenter ? "Diagnostic Archives" : isReceptionist ? "Patient Reports" : "Reports"}
+          </h1>
+          <span className="inline-flex items-center px-2 py-0.5 rounded bg-muted text-xs font-medium text-muted-foreground tabular-nums">
+            {totalRows} {totalRows === 1 ? "report" : "reports"}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -1186,24 +1415,24 @@ export default function ReportsListPage() {
             size="sm"
             onClick={() => fetchReports(true)}
             disabled={isFetching}
-            className="h-9 px-3 gap-2 rounded-xl text-xs font-semibold cursor-pointer shadow-xs"
+            className="min-h-[44px] md:min-h-0 md:h-9 px-3 gap-2 rounded-md text-xs font-semibold cursor-pointer border-border"
             title="Refresh latest reports from server"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-primary" : ""}`} />
+            <RefreshLinear className={`h-4 w-4 ${isFetching ? "animate-spin text-primary" : ""}`} strokeWidth={1.5} aria-hidden="true" />
             <span>Refresh</span>
           </Button>
         </div>
       </div>
 
       {outstandingLock?.isLocked && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 px-4 py-3 flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-200">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/8 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-600">
-              <AlertTriangle className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-md bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-700 dark:text-amber-400">
+              <DangerTriangleLinear className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-amber-700 dark:text-amber-400">Outstanding Balance Pending</p>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Outstanding Balance Pending</p>
+              <p className="text-xs text-muted-foreground leading-snug tabular-nums">
                 ₹{outstandingLock.outstandingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })} due — reports are visible but printing requires wallet recharge.
               </p>
             </div>
@@ -1211,9 +1440,9 @@ export default function ReportsListPage() {
           <Link href="/dashboard/wallet">
             <Button
               size="sm"
-              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-8 px-3 rounded-lg shrink-0 gap-1.5 cursor-pointer shadow-xs"
+              className="bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs min-h-[44px] md:min-h-0 md:h-8 px-3 rounded-md shrink-0 gap-1.5 cursor-pointer"
             >
-              <Wallet className="w-3.5 h-3.5" />
+              <WalletLinear className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               Recharge Wallet
             </Button>
           </Link>
@@ -1221,37 +1450,52 @@ export default function ReportsListPage() {
       )}
 
       <>
-        {/* Filters */}
-        <div className="bg-card border border-border/70 rounded-xl p-5 shadow-card">
-          <div className="flex flex-col sm:flex-row flex-wrap items-start gap-4">
-            <div className="space-y-1.5 flex-1 min-w-[200px]">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Search</label>
-              <div className="relative">
-                {isSearching ? (
-                  <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary animate-spin" />
-                ) : (
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
-                )}
-                <Input
-                  placeholder="Search report ID, patient name, phone, PID, barcode, invoice ID…"
-                  className={`pl-9 ${search ? "pr-9" : "pr-3"} h-9 text-xs`}
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => { setSearch(""); setSearchResults(null); setCurrentPage(1); }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
-                    title="Clear search"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
+        {/* Compact Search & Responsive Filters */}
+        <div className="bg-card border border-border rounded-lg p-3 sm:p-4 space-y-3">
+          {/* Row 1: Search + Mobile Filters Toggle */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              {isSearching ? (
+                <RestartLinear className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary animate-spin" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <MagnifierLinear className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+              )}
+              <Input
+                placeholder="Search report ID, patient name, phone, PID, barcode, invoice ID…"
+                aria-label="Search reports"
+                className={`pl-9 ${search ? "pr-10" : "pr-3"} h-11 md:h-9 text-base md:text-xs rounded-md`}
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setSearchResults(null); setCurrentPage(1); }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded cursor-pointer"
+                  aria-label="Clear search"
+                  title="Clear search"
+                >
+                  <CloseLinear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
+            <Button
+              type="button"
+              variant={showMobileFilters || activeFilterCount > 0 ? "default" : "outline"}
+              onClick={() => setShowMobileFilters((prev) => !prev)}
+              aria-expanded={showMobileFilters}
+              className="md:hidden min-h-[44px] px-3 rounded-md text-xs font-semibold gap-1.5 shrink-0"
+            >
+              <Tuning2Linear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+            </Button>
+          </div>
+
+          {/* Row 2: Date, Status, Source, Sort (always visible on md+, collapsible on phones) */}
+          <div className={`${showMobileFilters ? "flex" : "hidden md:flex"} flex-col md:flex-row flex-wrap items-stretch md:items-end gap-3 pt-1 md:pt-0`}>
             <DateFilterRibbon
+              className="min-w-0 max-w-full overflow-x-auto pb-0.5"
               dateMode={dateMode}
               onDateModeChange={(m) => { setDateMode(m); setCurrentPage(1); }}
               singleDate={filterDate}
@@ -1282,161 +1526,98 @@ export default function ReportsListPage() {
             />
 
             {/* Status Dropdown */}
-            <div className="space-y-1.5 w-full sm:w-[170px]">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary/70" />
+            <div className="space-y-1 w-full md:w-[165px]">
+              <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
                 Status
               </label>
               <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val)}>
-                <SelectTrigger className="h-10 w-full rounded-xl bg-background border border-border/80 font-medium text-xs hover:border-primary/50 transition-all shadow-xs focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <SelectTrigger className="h-11 md:h-9 w-full rounded-md bg-background border border-border font-medium text-sm md:text-xs cursor-pointer">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border border-border/70 shadow-lg bg-popover/95 backdrop-blur-md p-1">
-                  <SelectItem value="ALL" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-slate-400" />
-                      All Statuses
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="NEW" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-sky-600 dark:text-sky-400">
-                      <span className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
-                      New
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="IN_PROGRESS" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      In Progress
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="FINAL" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                      <span className="w-2 h-2 rounded-full bg-blue-500" />
-                      Final
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="APPROVED" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      Approved
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="REJECTED" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-                      <span className="w-2 h-2 rounded-full bg-rose-500" />
-                      Sample Rejected
-                    </span>
-                  </SelectItem>
+                <SelectContent className="rounded-md border border-border bg-popover p-1">
+                  <SelectItem value="ALL" className="rounded text-xs font-medium py-2 cursor-pointer">All Statuses</SelectItem>
+                  <SelectItem value="NEW" className="rounded text-xs font-medium py-2 cursor-pointer text-sky-700 dark:text-sky-300">New</SelectItem>
+                  <SelectItem value="IN_PROGRESS" className="rounded text-xs font-medium py-2 cursor-pointer text-amber-800 dark:text-amber-300">In Progress</SelectItem>
+                  <SelectItem value="FINAL" className="rounded text-xs font-medium py-2 cursor-pointer text-blue-700 dark:text-blue-300">Final</SelectItem>
+                  <SelectItem value="APPROVED" className="rounded text-xs font-medium py-2 cursor-pointer text-emerald-700 dark:text-emerald-400">Approved</SelectItem>
+                  <SelectItem value="REJECTED" className="rounded text-xs font-medium py-2 cursor-pointer text-rose-700 dark:text-rose-400">Sample Rejected</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Lab / Source Dropdown */}
-            <div className="space-y-1.5 w-full sm:w-[210px]">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary/70" />
+            <div className="space-y-1 w-full md:w-[195px]">
+              <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
                 Lab / Source
               </label>
               <Select value={sourceFilter} onValueChange={(val: any) => setSourceFilter(val)}>
-                <SelectTrigger className="h-10 w-full rounded-xl bg-background border border-border/80 font-medium text-xs hover:border-primary/50 transition-all shadow-xs focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <SelectTrigger className="h-11 md:h-9 w-full rounded-md bg-background border border-border font-medium text-sm md:text-xs cursor-pointer">
                   <SelectValue placeholder="All Labs / Sources" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border border-border/70 shadow-lg bg-popover/95 backdrop-blur-md p-1">
-                  <SelectItem value="ALL" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-slate-400" />
-                      All Labs (All Reports)
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="MAIN_LAB" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                      <span className="w-2 h-2 rounded-full bg-blue-500" />
-                      Main Lab (In-House)
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="B2B" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
-                      <span className="w-2 h-2 rounded-full bg-purple-500" />
-                      All B2B (Partners)
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="COLLECTION_CENTER" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    <span className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
-                      <span className="w-2 h-2 rounded-full bg-teal-500" />
-                      All CC (Collection Centres)
-                    </span>
-                  </SelectItem>
+                <SelectContent className="rounded-md border border-border bg-popover p-1">
+                  <SelectItem value="ALL" className="rounded text-xs font-medium py-2 cursor-pointer">All Labs (All Reports)</SelectItem>
+                  <SelectItem value="MAIN_LAB" className="rounded text-xs font-medium py-2 cursor-pointer text-blue-700 dark:text-blue-300">Main Lab (In-House)</SelectItem>
+                  <SelectItem value="B2B" className="rounded text-xs font-medium py-2 cursor-pointer">All B2B (Partners)</SelectItem>
+                  <SelectItem value="COLLECTION_CENTER" className="rounded text-xs font-medium py-2 cursor-pointer text-teal-700 dark:text-teal-300">All CC (Collection Centres)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Sort By Dropdown */}
-            <div className="space-y-1.5 w-full sm:w-[160px]">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary/70" />
+            <div className="space-y-1 w-full md:w-[145px]">
+              <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
                 Sort By
               </label>
               <Select value={sortOrder} onValueChange={(val) => setSortOrder(val as "oldest" | "recent")}>
-                <SelectTrigger className="h-10 w-full rounded-xl bg-background border border-border/80 font-medium text-xs hover:border-primary/50 transition-all shadow-xs focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <SelectTrigger className="h-11 md:h-9 w-full rounded-md bg-background border border-border font-medium text-sm md:text-xs cursor-pointer">
                   <SelectValue placeholder="Sort order" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border border-border/70 shadow-lg bg-popover/95 backdrop-blur-md p-1">
-                  <SelectItem value="recent" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    Recent First
-                  </SelectItem>
-                  <SelectItem value="oldest" className="rounded-lg text-xs font-semibold py-2 cursor-pointer">
-                    Oldest First
-                  </SelectItem>
+                <SelectContent className="rounded-md border border-border bg-popover p-1">
+                  <SelectItem value="recent" className="rounded text-xs font-medium py-2 cursor-pointer">Recent First</SelectItem>
+                  <SelectItem value="oldest" className="rounded text-xs font-medium py-2 cursor-pointer">Oldest First</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {hasFilters && (
-              <div className="space-y-1.5 w-full sm:w-auto">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-transparent select-none hidden sm:flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-transparent" />
-                  Reset
-                </label>
-                <Button
-                  type="button"
-                  onClick={clearFilters}
-                  variant="outline"
-                  className="h-10 px-4 rounded-xl text-xs font-semibold gap-1.5 border border-border/80 hover:border-destructive/40 hover:text-destructive hover:bg-destructive/5 dark:hover:bg-destructive/10 transition-all shadow-xs cursor-pointer w-full sm:w-auto flex items-center justify-center"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Clear Filters</span>
-                </Button>
-              </div>
+              <Button
+                type="button"
+                onClick={clearFilters}
+                variant="outline"
+                className="min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-md text-xs font-semibold gap-1.5 border border-border hover:border-destructive/40 hover:text-destructive hover:bg-destructive/5 cursor-pointer w-full md:w-auto flex items-center justify-center"
+              >
+                <CloseLinear className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Clear Filters</span>
+              </Button>
             )}
           </div>
         </div>
 
         {/* Bulk Selection Action Bar */}
         {selectedIds.length > 0 && (
-          <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-3 animate-fade-in shadow-xs">
+          <div className="bg-primary/8 border border-primary/25 rounded-lg p-3 sm:px-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shadow-xs">
+              <div className="h-8 w-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-semibold text-xs tabular-nums">
                 {selectedIds.length}
               </div>
               <div>
-                <p className="text-xs font-bold text-foreground">
+                <p className="text-xs font-semibold text-foreground tabular-nums">
                   {selectedIds.length} {selectedIds.length === 1 ? "Report" : "Reports"} Selected
                 </p>
-                <p className="text-[11px] text-muted-foreground hidden sm:block">
-                  Print all selected patient reports together in one continuous printer queue
+                <p className="text-xs text-muted-foreground hidden sm:block">
+                  Print selected patient reports together in one printer queue
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {sortedReports.length > currentRows.length && selectedIds.length < sortedReports.length && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedIds(sortedReports.map((r: any) => r.id))}
-                  className="h-9 text-xs text-primary hover:text-primary font-semibold cursor-pointer"
+                  className="min-h-[44px] md:min-h-0 md:h-9 text-xs text-primary hover:text-primary font-semibold cursor-pointer tabular-nums"
                 >
                   Select all {sortedReports.length} reports
                 </Button>
@@ -1446,431 +1627,285 @@ export default function ReportsListPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedIds([])}
-                className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
+                className="min-h-[44px] md:min-h-0 md:h-9 text-xs text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" /> Clear
+                <CloseLinear className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> Clear
               </Button>
               <Button
                 type="button"
                 size="sm"
                 onClick={handleOpenBatchPrint}
-                className="h-9 px-4 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md gap-2 cursor-pointer hover:opacity-95"
+                className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 cursor-pointer tabular-nums"
               >
-                <Printer className="h-4 w-4" />
-                <span>Print Selected Reports ({selectedIds.length})</span>
+                <PrinterLinear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                <span>Print Selected ({selectedIds.length})</span>
               </Button>
             </div>
           </div>
         )}
 
-        {/* Table */}
-        <div className="w-full max-w-full bg-card border border-border/70 rounded-xl shadow-card overflow-hidden relative">
-          {/* Top Micro-Progress Bar for Date Switch / Revalidation Feedback */}
+        {/* Worklist Container */}
+        <div className="w-full max-w-full bg-card border border-border rounded-lg overflow-hidden relative">
           {isFetching && (
             <div className="w-full h-1 bg-muted/60 overflow-hidden relative shrink-0">
-              <div className="h-full bg-primary animate-pulse w-full origin-left" />
+              <div className="h-full bg-primary w-2/3 transition-transform duration-300" />
             </div>
           )}
           {isFetching && safeReports.length > 0 && (
-            <div className="absolute top-3 right-4 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-background/95 border border-primary/30 shadow-md backdrop-blur-md text-[11px] font-semibold text-primary animate-pulse pointer-events-none">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              <span>Fetching {dateMode === "range" ? `${startDate} to ${endDate}` : (filterDate ? filterDate : "all records")}…</span>
+            <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-background border border-primary/30 text-[11px] font-semibold text-primary pointer-events-none">
+              <RestartLinear className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+              <span className="tabular-nums">Refreshing {dateMode === "range" ? `${startDate} to ${endDate}` : (filterDate || "all records")}…</span>
             </div>
           )}
 
-          <div className={`w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
-            {loading && safeReports.length === 0 ? (
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-muted/30 border-b border-border/60">
-                    <th className="w-10 px-2 py-2.5 sm:py-3 text-center">
-                      <div className="h-4 w-4 rounded bg-muted/60 mx-auto" />
-                    </th>
-                    {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
-                      <th key={h + i} className={`px-3.5 py-2.5 sm:py-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden lg:table-cell" : h === "Received" ? "hidden xl:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/30">
-                  {Array.from({ length: 8 }).map((_, idx) => (
-                    <tr key={idx} className="animate-fade-in">
-                      <td className="w-10 px-2 py-2.5 sm:py-3 text-center"><div className="h-4 w-4 rounded shimmer-gradient mx-auto" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3"><div className="h-4 w-28 rounded shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3 hidden lg:table-cell"><div className="h-4 w-24 rounded shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3"><div className="h-5 w-18 rounded-full shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3"><div className="h-5 w-16 rounded-full shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3 hidden xl:table-cell"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
-                      <td className="px-3.5 py-2.5 sm:py-3 text-right"><div className="h-7 w-24 rounded-lg shimmer-gradient ml-auto" /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : sortedReports.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-2 px-4 text-center">
-                <Filter className="h-10 w-10 opacity-25 mb-1" />
-                {filterDate ? (
-                  <>
-                    <p className="text-sm font-semibold text-foreground">
-                      No reports found for {filterDate === getTodayStr() ? "Today" : filterDate}.
-                    </p>
-                    <p className="text-xs text-muted-foreground max-w-sm">
-                      No diagnostic investigations were booked on this date. Click below to view all reports across all dates.
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setFilterDate("")}
-                      className="mt-2 text-xs font-semibold"
-                    >
-                      View All Reports
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm font-medium">No reports match your criteria.</p>
-                    <p className="text-xs text-muted-foreground/70">Try clearing filters or starting a new registration.</p>
-                    {hasFilters && (
-                      <Button variant="outline" size="sm" onClick={clearFilters} className="mt-2 text-xs">
-                        Clear All Filters
-                      </Button>
-                    )}
-                  </>
-                )}
+          {loading && safeReports.length === 0 ? (
+            <>
+              {/* Mobile Skeleton Cards */}
+              <div className="md:hidden divide-y divide-border">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div key={idx} className="p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-4 w-24 rounded shimmer-gradient" />
+                      <div className="h-5 w-20 rounded shimmer-gradient" />
+                    </div>
+                    <div className="h-4 w-40 rounded shimmer-gradient" />
+                    <div className="h-9 w-full rounded shimmer-gradient" />
+                  </div>
+                ))}
               </div>
-            ) : (
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-muted/30 border-b border-border/60">
-                    <th className="w-10 px-2 py-2.5 sm:py-3 text-center">
-                      <Checkbox
-                        checked={isAllCurrentPageSelected}
-                        onCheckedChange={toggleSelectAllCurrentPage}
-                        aria-label="Select all reports on this page"
-                      />
-                    </th>
-                    {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
-                      <th key={h + i} className={`px-3.5 py-2.5 sm:py-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden lg:table-cell" : h === "Received" ? "hidden xl:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentRows.map((rep: any) => {
-                    const isSelected = selectedIds.includes(rep.id);
-                    const distinctTests = getDistinctReportTests(rep);
-                    const resultsList = distinctTests;
-                    const rawResults = Array.isArray(rep.results) ? rep.results : [];
-                    const abnormalCount = rawResults.filter((r: any) => r.isAbnormal || r.is_abnormal).length;
-                    const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
-                    const repId = rep.custom_id || rep.customId || "REP";
-                    const repDate = rep.created_at || rep.createdAt;
-
-                    return (
-                      <tr
-                        key={rep.id}
-                        className={`border-b border-border/30 last:border-0 hover:bg-muted/25 transition-colors ${isSelected ? "bg-primary/5 dark:bg-primary/10" : ""
-                          }`}
-                      >
-                        <td className="w-10 px-2 py-2.5 sm:py-3 text-center">
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleSelectReport(rep.id)}
-                            aria-label={`Select report ${repId}`}
-                          />
-                        </td>
-                        <td className="px-3.5 py-2.5 sm:py-3 font-mono text-xs font-bold text-primary whitespace-nowrap">
-                          {repId}
-                        </td>
-                        <td className="px-3 py-2.5 sm:py-3">
-                          <p className="font-semibold text-foreground text-xs sm:text-sm tracking-tight truncate max-w-[140px] lg:max-w-[170px] xl:max-w-[200px]" title={patName}>
-                            {patName}
-                          </p>
-                        </td>
-                        <td className="px-3.5 py-2.5 sm:py-3 hidden lg:table-cell whitespace-nowrap">
-                          {resultsList.length === 0 ? (
-                            <span className="text-[11px] text-muted-foreground/70 italic">No tests</span>
-                          ) : (
-                            <div
-                              className="flex items-center gap-1.5 cursor-pointer"
-                              onMouseEnter={(e) => handleOpenPopover(e, repId, resultsList)}
-                              onMouseLeave={handleScheduleClosePopover}
-                            >
-                              <span
-                                className="notranslate inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted/70 text-foreground border border-border/50 max-w-[130px] truncate hover:border-primary/50 transition-colors"
-                                title={resultsList[0].name}
-                                translate="no"
-                              >
-                                {resultsList[0].name}
-                              </span>
-                              {resultsList.length > 1 && (
-                                <span
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors cursor-pointer select-none"
-                                >
-                                  +{resultsList.length - 1} more
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 sm:py-3 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {(() => {
-                              const isRejected = rep.status === "REJECTED" || rep.meta?.sample_status === "REJECTED" || rep.patient?.meta?.sample_status === "REJECTED";
-                              const rejectionReason = rep.meta?.rejection_reason || rep.patient?.meta?.rejection_reason || "Sample Rejected";
-
-                              if (isRejected) {
-                                return (
-                                  <div className="space-y-1">
-                                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/15 text-rose-600 border border-rose-500/30">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
-                                      Sample Rejected
-                                    </span>
-                                    <p className="text-[10px] font-medium text-rose-600 leading-tight">
-                                      {rejectionReason}
-                                    </p>
-                                    {isB2B && (
-                                      <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
-                                        Fresh sample required
-                                      </span>
-                                    )}
-                                  </div>
-                                );
-                              }
-
-                              if (rep.status === "APPROVED" || rep.status === "COMPLETED") {
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                    APPROVED
-                                  </span>
-                                );
-                              }
-
-                              if (rep.status === "FINAL") {
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                                    FINAL
-                                  </span>
-                                );
-                              }
-
-                              if (rep.status === "IN_PROGRESS") {
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                    IN PROGRESS
-                                  </span>
-                                );
-                              }
-
-                              return (
-                                <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                                  NEW
-                                </span>
-                              );
-                            })()}
-                            {rep.status !== "REJECTED" && !rep.meta?.sample_status && (rep.status === "APPROVED" || rep.status === "COMPLETED" || rep.status === "FINAL") && abnormalCount > 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-[9px] font-bold text-destructive uppercase tracking-wide whitespace-nowrap">
-                                <AlertTriangle className="h-3 w-3" /> {abnormalCount} abnormal
-                              </span>
-                            )}
-                            {(rep.abdm_status === "LINKED" || rep.abdmStatus === "LINKED") && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-teal-500/10 px-2 py-0.5 text-[9px] font-extrabold text-teal-700 dark:text-teal-400 uppercase tracking-wide border border-teal-500/25 whitespace-nowrap" title="ABDM M2 Care Context Linked & FHIR Record Pushed">
-                                <Shield className="h-3 w-3 text-teal-600 dark:text-teal-400" /> ABDM M2 Synced
-                              </span>
-                            )}
-                            {isB2B && rep.status !== "REJECTED" && (rep.status === "APPROVED" || rep.status === "COMPLETED" || rep.status === "FINAL") && (
-                              rep.is_b2b_paid || rep.isB2bPaid ? (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[9px] font-extrabold text-emerald-600 uppercase tracking-wide border border-emerald-500/20 whitespace-nowrap">
-                                  <CheckCircle2 className="h-3 w-3" /> Paid & Unlocked
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-purple-500/10 px-2 py-0.5 text-[9px] font-bold text-purple-600 border border-purple-500/20 whitespace-nowrap">
-                                  Rate: ₹{Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                                </span>
-                              )
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Payment Status Column */}
-                        <td className="px-3 py-2.5 sm:py-3 whitespace-nowrap">
-                          {(() => {
-                            const isB2BReport = rep.is_b2b_paid || rep.isB2bPaid;
-                            const bill = rep.bill;
-                            const isUpdating = updatingReportBillId === rep.id;
-
-                            let isPaid = false;
-                            let isPartial = false;
-                            let billTotal = 0;
-                            let billPaid = 0;
-
-                            if (isB2BReport) {
-                              isPaid = true;
-                            } else if (bill) {
-                              billTotal = Number(bill.total || 0);
-                              billPaid = Number(bill.paid_amount ?? bill.paidAmount ?? 0);
-                              const bStatus = String(bill.status || "").toUpperCase();
-                              if (bStatus === "PAID") {
-                                isPaid = true;
-                              } else if (bStatus === "PARTIAL") {
-                                isPartial = true;
-                              } else if (billTotal > 0 && billPaid >= billTotal) {
-                                isPaid = true;
-                              } else if (billPaid > 0) {
-                                isPartial = true;
-                              }
-                            } else if (rep.patient?.meta?.payment_status === "PAID" || rep.meta?.payment_status === "PAID") {
-                              isPaid = true;
-                            }
-
-                            const canToggle = Boolean(bill?.id || rep.bill_id) && !isB2B;
-
-                            if (isPaid) {
-                              return (
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 cursor-default select-none shadow-xs"
-                                    title="Payment received in full"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-                                    <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                                    <span>PAID</span>
-                                  </span>
-                                </div>
-                              );
-                            }
-
-                            if (isPartial) {
-                              return (
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 cursor-default select-none shadow-xs"
-                                    title="Partial payment received"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                                    <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                                    <span>PARTIAL</span>
-                                  </span>
-                                </div>
-                              );
-                            }
-
-                            return (
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 cursor-default select-none shadow-xs"
-                                  title="Payment pending"
-                                >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-                                  <AlertCircle className="h-3 w-3 text-rose-600 dark:text-rose-400" />
-                                  <span>UNPAID</span>
-                                </span>
-                              </div>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Received Date Column */}
-                        <td className="px-3.5 py-2.5 sm:py-3 text-muted-foreground text-xs hidden xl:table-cell whitespace-nowrap">
-                          {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
-                        </td>
-
-                        <td className="px-3 py-2.5 sm:py-3 text-right">
-                          {(() => {
-                            const isRejected = rep.status === "REJECTED" || rep.meta?.sample_status === "REJECTED" || rep.patient?.meta?.sample_status === "REJECTED";
-                            if (isRejected) {
-                              return (
-                                <div className="flex items-center justify-end">
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-500/10 px-2.5 py-1 rounded-lg border border-rose-500/20 whitespace-nowrap">
-                                    <Ban className="h-3.5 w-3.5" /> Sample Rejected
-                                  </span>
-                                </div>
-                              );
-                            }
-
-                            return (
-                              <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                {canEnterOrApproveReports && (
-                                  <Link href={`/dashboard/reports/${rep.id}/edit`}>
-                                    <Button size="sm" className="h-8 px-2 xl:px-2.5 gap-1 sm:gap-1.5 font-bold text-xs cursor-pointer shadow-xs rounded-xl" title="Enter Results">
-                                      <Edit3 className="h-3.5 w-3.5" />
-                                      <span className="hidden xl:inline">Results</span>
-                                    </Button>
-                                  </Link>
-                                )}
-                                {canPrintReports && (
-                                  <Button
-                                    type="button"
-                                    variant={isPartnerOrCC || isReadOnly ? "default" : "outline"}
-                                    size="sm"
-                                    onClick={() => triggerPrint(rep)}
-                                    disabled={printingId === rep.id}
-                                    className={`h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer shadow-xs ${isPartnerOrCC || isReadOnly ? "gradient-primary text-primary-foreground ring-inset-top" : "border border-border/80 hover:bg-muted text-foreground"
-                                      }`}
-                                    title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
-                                  >
-                                    {printingId === rep.id ? (
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                      <Printer className="h-3.5 w-3.5" />
-                                    )}
-                                    <span className="hidden xl:inline">
-                                      {isB2B
-                                        ? rep.is_b2b_paid || rep.isB2bPaid
-                                          ? "Print"
-                                          : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
-                                            ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
-                                            : "Awaiting"
-                                        : isCollectionCenter
-                                          ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
-                                            ? "Print"
-                                            : "Awaiting"
-                                          : isReadOnly
-                                            ? "View PDF"
-                                            : "Print"}
-                                    </span>
-                                  </Button>
-                                )}
-
-                                {!isReadOnly && (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => triggerWhatsApp(rep)}
-                                    disabled={sendingWhatsAppId === rep.id}
-                                    className="h-8 px-2 xl:px-2.5 gap-1 font-bold text-xs rounded-xl cursor-pointer border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-                                    title="Send report directly to patient's WhatsApp"
-                                  >
-                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                    <span className="hidden xl:inline">WhatsApp</span>
-                                  </Button>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </td>
+              {/* Desktop Skeleton Table */}
+              <div className="hidden md:block w-full max-w-full overflow-x-auto table-responsive-container">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-muted/40 border-b border-border">
+                      <th className="w-10 px-2 py-2.5 text-center">
+                        <div className="h-4 w-4 rounded bg-muted/60 mx-auto" />
+                      </th>
+                      {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
+                        <th key={h + i} className={`px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden md:table-cell" : h === "Received" ? "hidden lg:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {Array.from({ length: 8 }).map((_, idx) => (
+                      <tr key={idx}>
+                        <td className="w-10 px-2 py-2.5 text-center"><div className="h-4 w-4 rounded shimmer-gradient mx-auto" /></td>
+                        <td className="px-3.5 py-2.5"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5"><div className="h-4 w-28 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5 hidden md:table-cell"><div className="h-4 w-24 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5"><div className="h-5 w-20 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5"><div className="h-5 w-16 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5 hidden lg:table-cell"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
+                        <td className="px-3.5 py-2.5 text-right"><div className="h-7 w-24 rounded shimmer-gradient ml-auto" /></td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : sortedReports.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2 px-4 text-center">
+              <FilterLinear className="h-9 w-9 opacity-30 mb-1" strokeWidth={1.5} aria-hidden="true" />
+              {filterDate ? (
+                <>
+                  <p className="text-sm font-semibold text-foreground">
+                    No reports found for {filterDate === getTodayStr() ? "Today" : filterDate}.
+                  </p>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    No diagnostic investigations were booked on this date. Switch to all dates to inspect earlier reports.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFilterDate("")}
+                    className="mt-2 min-h-[44px] md:min-h-0 md:h-9 text-xs font-semibold rounded-md"
+                  >
+                    View All Reports
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-foreground">No reports match your criteria.</p>
+                  <p className="text-xs text-muted-foreground">Try clearing filters or searching by patient name, PID, or phone.</p>
+                  {hasFilters && (
+                    <Button variant="outline" size="sm" onClick={clearFilters} className="mt-2 min-h-[44px] md:min-h-0 md:h-9 text-xs rounded-md">
+                      Clear All Filters
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Phone Card Worklist (<768px) — zero horizontal clipping */}
+              <div className={`md:hidden divide-y divide-border ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+                {currentRows.map((rep: any) => {
+                  const isSelected = selectedIds.includes(rep.id);
+                  const resultsList = getDistinctReportTests(rep);
+                  const rawResults = Array.isArray(rep.results) ? rep.results : [];
+                  const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
+                  const repId = rep.custom_id || rep.customId || "REP";
+                  const repDate = rep.created_at || rep.createdAt;
+
+                  return (
+                    <article
+                      key={rep.id}
+                      className={`p-3.5 space-y-2.5 ${isSelected ? "bg-primary/5" : ""}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="min-w-[36px] min-h-[36px] flex items-center justify-center -ml-1">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => toggleSelectReport(rep.id)}
+                              aria-label={`Select report ${repId}`}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-mono text-xs font-bold text-primary tabular-nums block">{repId}</span>
+                            <p className="font-semibold text-sm text-foreground truncate" title={patName}>{patName}</p>
+                          </div>
+                        </div>
+                        <div className="shrink-0">{renderPaymentBadge(rep)}</div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        {renderStatusBadges(rep, rawResults)}
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                        </span>
+                      </div>
+
+                      {resultsList.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[200px] truncate"
+                            translate="no"
+                          >
+                            {resultsList[0].name}
+                          </span>
+                          {resultsList.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleOpenPopover(e, repId, resultsList)}
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary border border-primary/25 cursor-pointer tabular-nums"
+                            >
+                              +{resultsList.length - 1} more
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {renderRowActions(rep, true)}
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Tablet & Desktop Table (>=768px) */}
+              <div className={`hidden md:block w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-muted/40 border-b border-border">
+                      <th className="w-9 px-2 py-2.5 text-center">
+                        <Checkbox
+                          checked={isAllCurrentPageSelected}
+                          onCheckedChange={toggleSelectAllCurrentPage}
+                          aria-label="Select all reports on this page"
+                        />
+                      </th>
+                      {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
+                        <th key={h + i} className={`px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden md:table-cell" : h === "Received" ? "hidden lg:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentRows.map((rep: any) => {
+                      const isSelected = selectedIds.includes(rep.id);
+                      const distinctTests = getDistinctReportTests(rep);
+                      const resultsList = distinctTests;
+                      const rawResults = Array.isArray(rep.results) ? rep.results : [];
+                      const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
+                      const repId = rep.custom_id || rep.customId || "REP";
+                      const repDate = rep.created_at || rep.createdAt;
+
+                      return (
+                        <tr
+                          key={rep.id}
+                          className={`border-b border-border/60 last:border-0 hover:bg-muted/30 transition-colors ${isSelected ? "bg-primary/5 dark:bg-primary/10" : ""}`}
+                        >
+                          <td className="w-9 px-2 py-2.5 text-center">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => toggleSelectReport(rep.id)}
+                              aria-label={`Select report ${repId}`}
+                            />
+                          </td>
+                          <td className="px-3.5 py-2.5 sm:py-3 font-mono text-xs font-bold text-primary whitespace-nowrap tabular-nums">
+                            {repId}
+                          </td>
+                          <td className="px-2.5 py-2.5">
+                            <p className="font-semibold text-foreground text-xs sm:text-sm tracking-tight truncate max-w-[130px] xl:max-w-[180px]" title={patName}>
+                              {patName}
+                            </p>
+                          </td>
+                          <td className="px-2.5 py-2.5 hidden md:table-cell whitespace-nowrap">
+                            {resultsList.length === 0 ? (
+                              <span className="text-xs text-muted-foreground italic">No tests</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="flex items-center gap-1.5 cursor-pointer text-left"
+                                onClick={(e) => handleOpenPopover(e, repId, resultsList)}
+                                onMouseEnter={(e) => handleOpenPopover(e, repId, resultsList)}
+                                onMouseLeave={handleScheduleClosePopover}
+                              >
+                                <span
+                                  className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[130px] truncate hover:border-primary/50 transition-colors"
+                                  title={resultsList[0].name}
+                                  translate="no"
+                                >
+                                  {resultsList[0].name}
+                                </span>
+                                {resultsList.length > 1 && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25 hover:bg-primary/20 transition-colors select-none tabular-nums">
+                                    +{resultsList.length - 1} more
+                                  </span>
+                                )}
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2.5 whitespace-nowrap">
+                            {renderStatusBadges(rep, rawResults)}
+                          </td>
+                          <td className="px-2.5 py-2.5 whitespace-nowrap">
+                            {renderPaymentBadge(rep)}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-muted-foreground text-xs hidden lg:table-cell whitespace-nowrap tabular-nums">
+                            {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right">
+                            {renderRowActions(rep, false)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
 
           {totalRows > 0 && (
-            <div className="bg-muted/20 px-6 py-3.5 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-muted-foreground">
+            <div className="bg-muted/25 px-4 py-3 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-xs text-muted-foreground tabular-nums">
                 Showing <span className="font-semibold text-foreground">{indexOfFirstRow + 1}</span>–<span className="font-semibold text-foreground">{Math.min(indexOfLastRow, totalRows)}</span> of <span className="font-semibold text-foreground">{totalRows}</span> reports
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">Rows per page:</span>
                   <Select value={String(rowsPerPage)} onValueChange={(val) => { setRowsPerPage(Number(val)); setCurrentPage(1); }}>
-                    <SelectTrigger className="h-8 w-16 text-xs bg-background">
+                    <SelectTrigger className="h-9 md:h-8 w-16 text-xs bg-background rounded-md">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1881,9 +1916,27 @@ export default function ReportsListPage() {
                   </Select>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} variant="outline" size="icon" className="h-8 w-8"><ChevronLeft className="h-4 w-4" /></Button>
-                  <span className="text-xs font-semibold text-foreground px-2">{currentPage} / {totalPages}</span>
-                  <Button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} variant="outline" size="icon" className="h-8 w-8"><ChevronRight className="h-4 w-4" /></Button>
+                  <Button
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    variant="outline"
+                    size="icon"
+                    aria-label="Previous page"
+                    className="h-10 w-10 md:h-8 md:w-8 rounded-md"
+                  >
+                    <AltArrowLeftLinear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
+                  <span className="text-xs font-semibold text-foreground px-2 tabular-nums">{currentPage} / {totalPages}</span>
+                  <Button
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    variant="outline"
+                    size="icon"
+                    aria-label="Next page"
+                    className="h-10 w-10 md:h-8 md:w-8 rounded-md"
+                  >
+                    <AltArrowRightLinear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
                 </div>
               </div>
             </div>
@@ -1921,14 +1974,14 @@ export default function ReportsListPage() {
 
       {/* Insufficient Wallet Balance Modal */}
       {insufficientBalanceModal?.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-card border border-destructive/30 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-scale-in">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 overscroll-contain">
+          <div className="bg-card border border-border rounded-t-lg sm:rounded-lg p-5 max-w-md w-full max-h-[92dvh] overflow-y-auto space-y-4">
             <div className="flex items-center gap-3 text-destructive">
-              <div className="w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center shrink-0">
-                <AlertTriangle className="h-6 w-6" />
+              <div className="w-10 h-10 rounded-md bg-destructive/10 flex items-center justify-center shrink-0">
+                <DangerTriangleLinear className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-foreground">
+                <h3 className="text-base font-semibold text-foreground">
                   {insufficientBalanceModal.repCode === "Clear Outstanding" ? "Outstanding Balance Pending" : "Insufficient Wallet Balance"}
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -1937,26 +1990,26 @@ export default function ReportsListPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-muted/50 border border-border/80 space-y-2 text-xs">
+            <div className="p-3.5 rounded-md bg-muted/50 border border-border space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Report ID:</span>
-                <span className="font-mono font-bold text-foreground">{insufficientBalanceModal.repCode}</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">{insufficientBalanceModal.repCode}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Report Fee:</span>
-                <span className="font-bold text-foreground">
+                <span className="font-semibold text-foreground tabular-nums">
                   ₹{Number(insufficientBalanceModal.cost || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Current Balance:</span>
-                <span className="font-bold text-destructive">
+                <span className="font-semibold text-destructive tabular-nums">
                   ₹{Number(insufficientBalanceModal.balance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="pt-2 border-t border-border flex items-center justify-between">
-                <span className="font-bold text-foreground">Minimum Recharge Needed:</span>
-                <span className="font-black text-purple-600 text-sm">
+                <span className="font-semibold text-foreground">Minimum Recharge Needed:</span>
+                <span className="font-bold text-primary text-sm tabular-nums">
                   ₹{Number(insufficientBalanceModal.deficit || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
@@ -1966,21 +2019,21 @@ export default function ReportsListPage() {
               As per laboratory policy, report printing is debited directly from your B2B wallet balance. Please add funds to unlock this report.
             </p>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-1 sticky bottom-0 bg-card">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setInsufficientBalanceModal(null)}
-                className="h-10 px-4 rounded-xl text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-md text-xs font-semibold cursor-pointer"
               >
                 Close
               </Button>
               <Link href="/dashboard/wallet">
                 <Button
                   size="sm"
-                  className="h-10 px-5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-md gap-2 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 cursor-pointer"
                 >
-                  <Wallet className="h-4 w-4" />
+                  <WalletLinear className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   <span>Recharge Wallet</span>
                 </Button>
               </Link>
@@ -1989,7 +2042,7 @@ export default function ReportsListPage() {
         </div>
       )}
 
-      {/* Interactive Horizontal Hover Popover for Report Tests (Portaled to document.body to prevent parent CSS transform distortion) */}
+      {/* Interactive Tests Popover */}
       {mounted && hoveredTestsPopover && typeof document !== "undefined" && createPortal(
         <div
           style={{
@@ -2000,42 +2053,51 @@ export default function ReportsListPage() {
           }}
           onMouseEnter={handleCancelClosePopover}
           onMouseLeave={handleScheduleClosePopover}
-          className="w-auto max-w-[580px] min-w-[320px] rounded-2xl bg-popover/98 border border-border shadow-2xl backdrop-blur-xl p-3.5 animate-in fade-in zoom-in-95 text-popover-foreground transition-all duration-150 pointer-events-auto"
+          className="w-auto max-w-[min(92vw,540px)] min-w-[280px] rounded-lg bg-popover border border-border shadow-lg p-3 text-popover-foreground pointer-events-auto"
         >
-          <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-2.5 gap-2">
+          <div className="flex items-center justify-between border-b border-border pb-2 mb-2.5 gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-foreground">
                 Tests ({hoveredTestsPopover.tests.length})
               </span>
             </div>
-            <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md">
-              {hoveredTestsPopover.repCode}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-xs font-semibold text-primary bg-primary/10 border border-primary/25 px-2 py-0.5 rounded tabular-nums">
+                {hoveredTestsPopover.repCode}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHoveredTestsPopover(null)}
+                aria-label="Close tests list"
+                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <CloseLinear className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto">
+          <div className="flex flex-wrap gap-1.5 max-h-64 overflow-y-auto overscroll-contain">
             {hoveredTestsPopover.tests.map((t: any, idx: number) => {
               const name = t.name || getReportTestName(t);
               const isAbn = t.hasAbnormal || t.isAbnormal || t.is_abnormal;
               return (
                 <div
                   key={t.id || idx}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isAbn
-                      ? "bg-destructive/10 border-destructive/30 text-destructive font-bold"
-                      : "bg-muted/60 border-border/60 text-foreground hover:bg-muted"
-                    }`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border ${
+                    isAbn
+                      ? "bg-destructive/10 border-destructive/30 text-destructive font-semibold"
+                      : "bg-muted/60 border-border text-foreground"
+                  }`}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isAbn ? "bg-destructive animate-pulse" : "bg-emerald-500"}`} />
-                  <span className="notranslate truncate max-w-[240px]" title={name} translate="no">
+                  <span className="notranslate truncate max-w-[220px]" title={name} translate="no">
                     {name}
                   </span>
                   {t.category && (
-                    <span className="text-[9px] font-medium text-muted-foreground/80 px-1 py-0.2 rounded bg-background/60 border border-border/40 shrink-0">
+                    <span className="text-[11px] font-medium text-muted-foreground px-1 rounded bg-background border border-border/60 shrink-0">
                       {t.category}
                     </span>
                   )}
                   {isAbn && (
-                    <span className="text-[9px] font-extrabold uppercase px-1 py-0.2 rounded bg-destructive/20 text-destructive shrink-0">
+                    <span className="text-[11px] font-semibold uppercase px-1 rounded bg-destructive/15 text-destructive shrink-0">
                       Abnormal
                     </span>
                   )}

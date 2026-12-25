@@ -1,15 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  Phone,
-  Mail,
-  MessageCircle,
-  RefreshCw,
-  LogOut,
-  ArrowUpRight,
-  Loader2,
-} from "lucide-react";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import MessageCircle from "@icons-d2/react/icons/chat-round-line-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import LogOut from "@icons-d2/react/icons/logout-2-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
 import {
   fetchFromLaravel,
   getStoredUser,

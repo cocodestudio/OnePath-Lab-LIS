@@ -2,10 +2,20 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useReactToPrint } from "react-to-print";
-import {
-  Printer, X, Loader2, CheckCircle2, AlertTriangle, FileText, ChevronRight,
-  ZoomIn, ZoomOut, Check, SlidersHorizontal, Sparkles, User, Calendar
-} from "lucide-react";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import SlidersHorizontal from "@icons-d2/react/vadivam/icons/sliders-horizontal";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
@@ -289,17 +299,17 @@ export function BatchPrintReportModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
-      <div className="bg-card border border-border w-full h-full sm:h-[94vh] sm:max-w-7xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 animate-fade-in p-0 sm:p-4">
+      <div className="bg-card border border-border w-full h-full sm:h-[94vh] sm:max-w-7xl sm:rounded-lg shadow-2xl flex flex-col overflow-hidden">
         {/* Modal Top Header Bar */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-border bg-card/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-border bg-card flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center font-bold shadow-xs">
+            <div className="h-10 w-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold shadow-xs">
               <Printer className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-base sm:text-lg font-bold text-foreground">
+                <h2 className="text-base sm:text-lg font-bold text-foreground">
                   Batch Print Queue
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-primary/10 text-primary border border-primary/20">
@@ -351,7 +361,7 @@ export function BatchPrintReportModal({
               type="button"
               onClick={() => handlePrint()}
               disabled={loading || preparedReports.length === 0}
-              className="gradient-primary text-primary-foreground font-bold h-10 px-4 sm:px-5 gap-2 text-xs shadow-md cursor-pointer hover:opacity-95 rounded-xl"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold h-10 px-4 sm:px-5 gap-2 text-xs shadow-xs cursor-pointer rounded-lg"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -414,7 +424,7 @@ export function BatchPrintReportModal({
                           #{idx + 1} · {rep.customId}
                         </span>
                         <span
-                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase ${
+                          className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md uppercase ${
                             rep.status === "APPROVED" || rep.status === "COMPLETED"
                               ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/30"
                               : "bg-blue-500/15 text-blue-600 border border-blue-500/30"
@@ -433,7 +443,7 @@ export function BatchPrintReportModal({
                         </span>
                       </div>
 
-                      <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
                         <span>{rep.results?.length || 0} Investigations</span>
                         <span>{new Date(rep.reportDate || rep.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
                       </div>

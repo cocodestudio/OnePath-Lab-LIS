@@ -4,15 +4,50 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, use
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Stethoscope, MapPin, Phone, User, Hash, FlaskConical, CheckCircle2,
-  Loader2, Printer, FileText, AlertCircle, ArrowRight, Search, BookOpen, Settings,
-  ChevronDown, ChevronRight, ChevronLeft, PlusCircle, Edit2, Trash2, UserCheck, Building, Sparkles,
-  Percent, DollarSign, Receipt, RefreshCw, X, Check, ExternalLink,
-  Mail, Shield, CreditCard, Building2, Calendar, CheckSquare, RotateCcw,
-  ClipboardList, Asterisk, Activity, Scale, Ruler, HeartPulse, ShieldCheck, Tag, Clock,
-  Banknote, QrCode, Globe, Wallet, Boxes, Lock, TestTube2, Barcode, MessageSquare, Download
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Settings from "@icons-d2/react/icons/settings-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Edit2 from "@icons-d2/react/icons/pen-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import UserCheck from "@icons-d2/react/icons/user-check-rounded-linear";
+import Building from "@icons-d2/react/icons/buildings-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import ExternalLink from "@icons-d2/react/icons/square-top-up-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import ClipboardList from "@icons-d2/react/icons/clipboard-list-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Banknote from "@icons-d2/react/icons/banknote-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import Boxes from "@icons-d2/react/icons/box-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import TestTube2 from "@icons-d2/react/vadivam/icons/test-tube";
+import Barcode from "@icons-d2/react/icons/barcode-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import Download from "@icons-d2/react/icons/download-linear";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -4023,24 +4058,20 @@ function RegisterPatientPage() {
   }
 
   return (
-    <div className="w-full space-y-7 pb-12 animate-fade-in text-foreground">
+    <div className="w-full space-y-6 pb-12 text-foreground">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${isEditMode ? "bg-amber-500 animate-pulse" : "bg-primary animate-pulse"}`} />
-            <p className={`text-[11px] font-bold uppercase tracking-[0.2em] ${isEditMode ? "text-amber-500" : "text-primary"}`}>
-              {isEditMode ? "Patient Profile & Order Edit Mode" : "Diagnostic Intake Flow"}
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+              {isEditMode ? "Edit Patient & Clinical Investigations" : "Register Patient & Clinical Investigations"}
+            </h1>
             {isEditMode && newPatient && (
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold text-[11px]">
+              <span className="px-2.5 py-0.5 rounded-sm bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-400 font-mono font-semibold text-[11px] tabular-nums">
                 PID: {newPatient.customId || (newPatient as any).custom_id || editPatientId}
               </span>
             )}
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-            {isEditMode ? "Edit Patient & Clinical Investigations" : "Register Patient & Clinical Investigations"}
-          </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             {isEditMode
               ? "Update patient demographics, referral doctor, assigned test catalog items, and billing details."
@@ -4048,11 +4079,11 @@ function RegisterPatientPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {isFromOutsource && (
             <Link
               href={backHref}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border/90 bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all shadow-xs"
+              className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-md border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-colors"
             >
               <ChevronLeft className="h-4 w-4 text-primary" />
               <span>{backLabel}</span>
@@ -4064,7 +4095,7 @@ function RegisterPatientPage() {
               setTempIntakeFields(intakeFields.map(f => ({ ...f })));
               setIsSettingsOpen(true);
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border/90 bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-md border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-colors cursor-pointer"
           >
             <Settings className="h-4 w-4 text-primary" />
             <span>Intake Field Rules</span>
@@ -4076,12 +4107,12 @@ function RegisterPatientPage() {
         <div className="space-y-6">
           {/* Background Data Sync Notice when preloaded preview is displayed */}
           {isEditMode && isEditLoading && hasPreloadedPreview && (
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs text-primary font-medium shadow-xs animate-pulse">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-md bg-primary/10 border border-primary/20 text-xs text-primary font-medium">
               <div className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
                 <span>Patient demographics loaded instantly. Syncing clinical investigations, billing breakdown & doctor history from server...</span>
               </div>
-              <span className="text-[10px] font-mono font-bold bg-primary/20 px-2 py-0.5 rounded uppercase tracking-wider shrink-0">Fast Sync</span>
+              <span className="text-[11px] font-mono font-semibold bg-primary/15 px-2 py-0.5 rounded-sm uppercase tracking-wider shrink-0">Fast Sync</span>
             </div>
           )}
           {/* Stepper */}
@@ -4089,45 +4120,45 @@ function RegisterPatientPage() {
             {steps.map((s, i) => (
               <React.Fragment key={s.n}>
                 <div className="flex flex-col items-center gap-1 shrink-0">
-                  <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${s.done ? "gradient-primary text-primary-foreground shadow-md ring-2 ring-primary/20" : "bg-muted text-muted-foreground border border-border/90"
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-xs transition-colors tabular-nums ${s.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
                     }`}>
                     {s.done && s.n !== (newPatient && !bookingSuccess ? 2 : s.n) ? <CheckCircle2 className="h-4 w-4" /> : s.n}
                   </div>
-                  <span className={`text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${s.done ? "text-primary" : "text-muted-foreground"}`}>{s.label}</span>
+                  <span className={`text-[11px] font-semibold whitespace-nowrap ${s.done ? "text-primary" : "text-muted-foreground"}`}>{s.label}</span>
                 </div>
                 {i < steps.length - 1 && (
-                  <div className={`flex-1 min-w-[24px] sm:min-w-[40px] h-[2px] mx-2 sm:mx-3 mb-4 rounded transition-colors ${steps[i + 1].done ? "bg-primary" : "bg-border/90"}`} />
+                  <div className={`flex-1 min-w-[24px] sm:min-w-[40px] h-[2px] mx-2 sm:mx-3 mb-4 rounded transition-colors ${steps[i + 1].done ? "bg-primary" : "bg-border"}`} />
                 )}
               </React.Fragment>
             ))}
           </div>
 
           {/* Main Full-Width Intake Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             {/* Left 8 Cols: High-Contrast Seamless Form */}
-            <div className="lg:col-span-8 space-y-6">
+            <div className="lg:col-span-8 space-y-5">
 
 
               {registerError && (
-                <div className="flex items-center gap-3 rounded-xl bg-destructive/10 border border-destructive/30 p-4 text-sm text-destructive font-medium shadow-sm animate-fade-in">
+                <div className="flex items-center gap-3 rounded-md bg-destructive/10 border border-destructive/30 p-3.5 text-sm text-destructive font-medium">
                   <AlertCircle className="h-5 w-5 shrink-0" />
                   <p>{registerError}</p>
                 </div>
               )}
 
               {newPatient && (
-                <div className="flex items-center justify-between p-4 rounded-xl bg-primary/10 border border-primary/30 text-foreground animate-fade-in shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs">
+                <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-primary/10 border border-primary/25 text-foreground">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-9 w-9 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-semibold text-xs shrink-0">
                       <CheckCircle2 className="h-5 w-5" />
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-primary uppercase tracking-wider">Patient Active in Intake Buffer</p>
-                      <p className="text-sm font-bold text-foreground">{newPatient.name} <span className="font-mono text-xs text-muted-foreground font-semibold">({newPatient.customId})</span></p>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-primary uppercase tracking-wider">Patient Active in Intake Buffer</p>
+                      <p className="text-sm font-semibold text-foreground truncate">{newPatient.name} <span className="font-mono text-xs text-muted-foreground font-medium tabular-nums">({newPatient.customId})</span></p>
                     </div>
                   </div>
-                  <button onClick={handleResetFlow} className="text-xs font-bold text-primary hover:underline">
+                  <button onClick={handleResetFlow} className="text-xs font-semibold text-primary hover:underline shrink-0 cursor-pointer">
                     Reset / Register Fresh
                   </button>
                 </div>
@@ -4135,7 +4166,7 @@ function RegisterPatientPage() {
 
               {/* Flabs-Style Patient Search removed - top global navbar search is active */}
 
-              <form onSubmit={handleRegisterPatient} autoComplete="off" className="space-y-6 bg-card/80 p-6 sm:p-7 rounded-2xl border border-border/90 shadow-sm">
+              <form onSubmit={handleRegisterPatient} autoComplete="off" className="space-y-6 bg-card p-4 sm:p-6 rounded-lg border border-border">
 
                 {/* Section 1: Demographics */}
                 <div className="space-y-4">
@@ -4663,18 +4694,18 @@ function RegisterPatientPage() {
                   )}
 
                   {/* Government Digital Health Account (ABDM M1) Vault Module */}
-                  <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/[0.07] via-teal-500/[0.04] to-card border border-emerald-500/30 shadow-xs space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-500/20 pb-3">
+                  <div className="mt-5 p-4 rounded-lg bg-primary/5 border border-primary/25 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/20 pb-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black shadow-xs shrink-0">
+                        <div className="h-9 w-9 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                           <ShieldCheck className="h-5 w-5" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                            <span className="text-xs font-bold uppercase tracking-wider text-primary">
                               Ayushman Bharat Digital Health Account
                             </span>
-                            <span className="text-[9.5px] font-black px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30">
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-sm bg-primary/15 text-primary border border-primary/25">
                               Govt ABDM M1
                             </span>
                           </div>
@@ -4686,7 +4717,7 @@ function RegisterPatientPage() {
 
                       <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
                         {isAbhaVerified ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-xl">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 border border-primary/25 px-3 py-1 rounded-md">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>Verified &amp; Linked</span>
                           </span>
@@ -4695,7 +4726,7 @@ function RegisterPatientPage() {
                             type="button"
                             onClick={() => setIsAbhaModalOpen(true)}
                             disabled={registering || (!!newPatient && !isEditMode)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs hover:shadow-md transition-all cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Sparkles className="h-3.5 w-3.5" />
                             <span>Instant OTP KYC</span>
@@ -4711,7 +4742,7 @@ function RegisterPatientPage() {
                           <label className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider flex items-center gap-1.5">
                             <span>14-Digit ABHA ID</span>
                             {isAbhaVerified && (
-                              <span className="text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                              <span className="text-[11px] font-semibold text-primary">
                                 (Govt Verified)
                               </span>
                             )}
@@ -4722,7 +4753,7 @@ function RegisterPatientPage() {
                               onClick={() => {
                                 navigator.clipboard.writeText(abhaNumber);
                               }}
-                              className="text-[10px] text-primary hover:underline font-semibold cursor-pointer"
+                              className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
                               title="Copy ABHA Number"
                             >
                               Copy ID
@@ -4733,7 +4764,7 @@ function RegisterPatientPage() {
                           <input
                             type="text"
                             maxLength={17}
-                            className="w-full pl-4 pr-10 h-11 bg-background border border-emerald-500/40 dark:border-emerald-500/30 focus:border-emerald-600 rounded-xl text-sm font-mono font-bold text-foreground placeholder:text-muted-foreground/50 outline-none transition-all shadow-2xs"
+                            className="w-full pl-3.5 pr-10 h-11 bg-background border border-primary/35 focus:border-primary rounded-md text-base md:text-sm font-mono font-bold text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors"
                             placeholder="e.g. 91-1234-5678-9012"
                             value={abhaNumber}
                             onChange={(e) => {
@@ -4743,7 +4774,7 @@ function RegisterPatientPage() {
                             disabled={registering || (!!newPatient && !isEditMode)}
                           />
                           {isAbhaVerified && (
-                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400 pointer-events-none">
+                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-primary pointer-events-none">
                               <CheckCircle2 className="h-4 w-4" />
                             </span>
                           )}
@@ -4756,14 +4787,14 @@ function RegisterPatientPage() {
                           <label className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider">
                             ABHA PHR Address
                           </label>
-                          <span className="text-[10px] text-muted-foreground font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono">
                             Auto-syncs lab reports
                           </span>
                         </div>
                         <div className="relative flex items-center">
                           <input
                             type="text"
-                            className="w-full pl-4 pr-16 h-11 bg-background border border-emerald-500/40 dark:border-emerald-500/30 focus:border-emerald-600 rounded-xl text-sm font-mono font-medium text-foreground placeholder:text-muted-foreground/50 outline-none transition-all shadow-2xs"
+                            className="w-full pl-3.5 pr-16 h-11 bg-background border border-primary/35 focus:border-primary rounded-md text-base md:text-sm font-mono font-medium text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors"
                             placeholder="username"
                             value={abhaAddress ? abhaAddress.replace(/@abdm$/, "") : ""}
                             onChange={(e) => {
@@ -4772,7 +4803,7 @@ function RegisterPatientPage() {
                             }}
                             disabled={registering || (!!newPatient && !isEditMode)}
                           />
-                          <span className="absolute right-3 px-2 py-1 rounded bg-muted/80 border border-border/60 text-[10px] font-mono font-bold text-muted-foreground pointer-events-none">
+                          <span className="absolute right-3 px-2 py-1 rounded-sm bg-muted border border-border text-[11px] font-mono font-semibold text-muted-foreground pointer-events-none">
                             @abdm
                           </span>
                         </div>
@@ -5299,7 +5330,7 @@ function RegisterPatientPage() {
                             type="button"
                             onClick={(e) => handleRegisterPatient(e, false)}
                             disabled={registering}
-                            className="gradient-primary text-primary-foreground font-bold px-7 py-3 rounded-xl ring-inset-top transition-all hover:-translate-y-px hover:shadow-lg active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-60 text-xs sm:text-sm shadow-md cursor-pointer"
+                            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-3 min-h-[44px] rounded-md transition-colors flex items-center justify-center gap-2 disabled:opacity-60 text-xs sm:text-sm cursor-pointer"
                           >
                             {registering ? (
                               <>
@@ -5320,7 +5351,7 @@ function RegisterPatientPage() {
                         <button
                           type="submit"
                           disabled={registering}
-                          className="gradient-primary text-primary-foreground font-bold px-4 sm:px-8 py-3 sm:py-3.5 rounded-xl ring-inset-top transition-all hover:-translate-y-px hover:shadow-lg active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-60 text-xs sm:text-sm shadow-md cursor-pointer whitespace-nowrap w-full sm:w-auto"
+                          className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-4 sm:px-7 py-3 min-h-[44px] rounded-md transition-colors flex items-center justify-center gap-2 disabled:opacity-60 text-xs sm:text-sm cursor-pointer whitespace-nowrap w-full sm:w-auto"
                         >
                           {registering ? (
                             <>
@@ -5347,18 +5378,18 @@ function RegisterPatientPage() {
                   setTestSearch("");
                   setIsModalOpen(true);
                 }}
-                className={`p-4 sm:p-6 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${newPatient
-                  ? "bg-accent/60 border-primary cursor-pointer shadow-md hover:bg-accent/80"
-                  : "bg-muted/30 border-dashed border-border/80 opacity-70 cursor-not-allowed"
+                className={`p-4 sm:p-5 rounded-lg border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${newPatient
+                  ? "bg-accent/50 border-primary cursor-pointer hover:bg-accent/80"
+                  : "bg-muted/30 border-dashed border-border opacity-75 cursor-not-allowed"
                   }`}
               >
-                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 text-left w-full sm:w-auto">
-                  <div className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center shrink-0 p-3 shadow-sm ${newPatient ? "gradient-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
+                <div className="flex items-start sm:items-center gap-3.5 text-left w-full sm:w-auto">
+                  <div className={`w-11 h-11 rounded-md flex items-center justify-center shrink-0 ${newPatient ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"
                     }`}>
-                    <FlaskConical className="h-5 w-5 sm:h-6 sm:w-6" />
+                    <FlaskConical className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h4 className="font-bold text-sm sm:text-base text-foreground leading-snug">Diagnostic Investigation Catalog</h4>
+                    <h4 className="font-semibold text-sm sm:text-base text-foreground leading-snug">Diagnostic Investigation Catalog</h4>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {newPatient
                         ? `${selectedTestObjects.length + selectedOutsourceTests.length} investigations linked (${selectedTestObjects.length} in-house${selectedOutsourceTests.length > 0 ? `, ${selectedOutsourceTests.length} outsource` : ""}). Click here to add, search or modify panels.`
@@ -5368,7 +5399,7 @@ function RegisterPatientPage() {
                 </div>
 
                 {newPatient && (
-                  <span className="gradient-primary text-primary-foreground px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs shrink-0 shadow-sm flex items-center justify-center gap-2 whitespace-nowrap w-full sm:w-auto">
+                  <span className="bg-primary text-primary-foreground px-4 py-2.5 min-h-[40px] rounded-md font-semibold text-xs shrink-0 flex items-center justify-center gap-2 whitespace-nowrap w-full sm:w-auto">
                     <span>Manage Tests ({selectedTestObjects.length + selectedOutsourceTests.length})</span>
                     <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                   </span>
@@ -5377,15 +5408,15 @@ function RegisterPatientPage() {
 
               {/* Smart Specimen Tube Triage & Multi-Vial Barcode Assignment */}
               {newPatient && specimenTubes.length > 0 && (
-                <div className="rounded-2xl border border-border/90 bg-card p-4 sm:p-6 shadow-sm space-y-5 animate-fade-in">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-b border-border/70 pb-4">
+                <div className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-b border-border pb-4">
                     <div className="flex items-start sm:items-center gap-3">
-                      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-xs">
-                        <TestTube2 className="h-5 w-5 sm:h-6 sm:w-6" />
+                      <div className="w-10 h-10 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <TestTube2 className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                          <h4 className="font-display font-bold text-sm sm:text-base text-foreground leading-snug">
+                          <h4 className="font-semibold text-sm sm:text-base text-foreground leading-snug">
                             Specimen Tube Triage & Multi-Vial Barcoding
                           </h4>
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0 shadow-2xs">
@@ -5586,7 +5617,7 @@ function RegisterPatientPage() {
 
               <div className="rounded-2xl border border-border/90 bg-card shadow-sm overflow-hidden">
                 <div className="bg-muted/60 px-5 py-4 border-b border-border/80 flex items-center justify-between">
-                  <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <Receipt className="h-4 w-4 text-primary" />
                     <span>{canGenerateOrderBill ? "Real-time Invoice Summary" : "Sample Dispatch Summary"}</span>
                   </h3>
@@ -5963,8 +5994,8 @@ function RegisterPatientPage() {
                         <Skeleton className="h-7 w-24 rounded" />
                       ) : (
                         <div className="text-right">
-                          <span className={`font-display text-2xl font-bold font-mono ${(isAutoPaidMode && grandTotal > 0 && !userEnteredPartial) || (balanceDue <= 0 && grandTotal > 0)
-                              ? "text-emerald-600 dark:text-emerald-400"
+                          <span className={`text-2xl font-bold font-mono tabular-nums ${(isAutoPaidMode && grandTotal > 0 && !userEnteredPartial) || (balanceDue <= 0 && grandTotal > 0)
+                              ? "text-primary"
                               : balanceDue > 0 && parsedPaid > 0
                                 ? "text-amber-600 dark:text-amber-400"
                                 : "text-primary"
@@ -5975,15 +6006,15 @@ function RegisterPatientPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/40">
+                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/60">
                       <span className="text-muted-foreground">
                         Bill Status:
                       </span>
-                      <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${(isAutoPaidMode && grandTotal > 0 && !userEnteredPartial) || (balanceDue <= 0 && grandTotal > 0)
-                          ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/30"
+                      <span className={`font-semibold px-2 py-0.5 rounded-sm text-[11px] ${(isAutoPaidMode && grandTotal > 0 && !userEnteredPartial) || (balanceDue <= 0 && grandTotal > 0)
+                          ? "bg-primary/10 text-primary border border-primary/25"
                           : parsedPaid > 0
-                            ? "bg-amber-500/15 text-amber-600 border border-amber-500/30"
-                            : "bg-rose-500/15 text-rose-600 border border-rose-500/30"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30"
+                            : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30"
                         }`}>
                         {(isAutoPaidMode && grandTotal > 0 && !userEnteredPartial) || (balanceDue <= 0 && grandTotal > 0) ? "PAID FULL" : (parsedPaid > 0 ? "PARTIAL DUE" : "UNPAID DUE")}
                       </span>
@@ -5991,8 +6022,8 @@ function RegisterPatientPage() {
                   </div>
                   </>
                   ) : (
-                    <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 text-xs space-y-1">
-                      <p className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                    <div className="p-3 rounded-md border border-primary/25 bg-primary/5 text-xs space-y-1">
+                      <p className="font-semibold text-primary flex items-center gap-1.5">
                         <Barcode className="h-3.5 w-3.5" />
                         <span>Auto-Barcoding Active · Order Bill Disabled</span>
                       </p>
@@ -6008,7 +6039,7 @@ function RegisterPatientPage() {
                     type="button"
                     onClick={handleConfirmBooking}
                     disabled={(selectedTests.length === 0 && selectedOutsourceTests.length === 0) || booking || !newPatient}
-                    className="w-full gradient-primary text-primary-foreground py-3.5 rounded-xl font-bold text-xs ring-inset-top hover:-translate-y-px active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0 shadow-md"
+                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-3 min-h-[44px] rounded-md font-semibold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {booking ? (
                       <>
@@ -6037,25 +6068,25 @@ function RegisterPatientPage() {
           </div>
         </div>
       ) : (
-        /* Booking Confirmed State (Horizontal Full-Width Premium UI/UX Deck) */
-        <div className="max-w-6xl w-full mx-auto space-y-6 animate-fade-in text-foreground pb-8">
+        /* Booking Confirmed State (Horizontal Full-Width UI/UX Deck) */
+        <div className="max-w-6xl w-full mx-auto space-y-6 text-foreground pb-8">
 
           {/* Top Hero Banner */}
-          <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-primary/10 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
+          <div className="bg-primary/5 border border-primary/25 rounded-lg p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-5">
             <div className="flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-4 text-center sm:text-left">
-              <div className="h-16 w-16 rounded-2xl gradient-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-lg ring-4 ring-primary/20">
-                <CheckCircle2 className="h-8 w-8" />
+              <div className="h-14 w-14 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-7 w-7" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <span className="px-2.5 py-0.5 rounded-sm text-[11px] font-semibold uppercase tracking-wider bg-primary/15 text-primary border border-primary/25">
                     {canGenerateOrderBill ? "Registration & Billing Finalized" : "Sample Dispatch & Barcodes Assigned"}
                   </span>
-                  <span className="text-xs font-mono font-bold text-muted-foreground">
+                  <span className="text-xs font-mono font-semibold text-muted-foreground tabular-nums">
                     {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                 </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   {canGenerateOrderBill ? "Patient Intake & Diagnostic Order Confirmed" : "Patient Registered & Barcodes Auto-Assigned"}
                 </h2>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -6068,14 +6099,14 @@ function RegisterPatientPage() {
 
             <div className="flex flex-col sm:flex-row md:flex-col items-center md:items-end gap-2 shrink-0">
               {canGenerateOrderBill ? (
-                <div className="px-4 py-2.5 rounded-xl bg-card border border-border/80 text-right shadow-2xs">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Invoice / Bill ID</p>
-                  <p className="font-mono text-base font-bold text-primary">{successDetails?.billCustomId}</p>
+                <div className="px-4 py-2.5 rounded-md bg-card border border-border text-right">
+                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Invoice / Bill ID</p>
+                  <p className="font-mono text-base font-bold text-primary tabular-nums">{successDetails?.billCustomId}</p>
                 </div>
               ) : (
-                <div className="px-4 py-2.5 rounded-xl bg-card border border-border/80 text-right shadow-2xs">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Patient Sample ID</p>
-                  <p className="font-mono text-base font-bold text-primary">{successDetails?.patientCustomId}</p>
+                <div className="px-4 py-2.5 rounded-md bg-card border border-border text-right">
+                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Patient Sample ID</p>
+                  <p className="font-mono text-base font-bold text-primary tabular-nums">{successDetails?.patientCustomId}</p>
                 </div>
               )}
             </div>
@@ -6085,14 +6116,14 @@ function RegisterPatientPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
             {/* Column 1: Patient Identity (4 cols) */}
-            <div className="lg:col-span-4 bg-card border border-border/90 rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4">
+            <div className="lg:col-span-4 bg-card border border-border rounded-lg p-5 flex flex-col justify-between space-y-4">
               <div>
-                <div className="flex items-center gap-2 border-b border-border/80 pb-3">
-                  <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">
                     <User className="h-4 w-4" />
                   </div>
-                  <h3 className="font-display text-sm font-bold text-foreground">Patient Profile</h3>
-                  <span className="ml-auto text-[10px] font-mono font-bold px-2 py-0.5 bg-muted rounded">
+                  <h3 className="text-sm font-semibold text-foreground">Patient Profile</h3>
+                  <span className="ml-auto text-[11px] font-mono font-semibold px-2 py-0.5 bg-muted rounded-sm tabular-nums">
                     {successDetails?.patientCustomId}
                   </span>
                 </div>
@@ -6137,7 +6168,7 @@ function RegisterPatientPage() {
                     <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
                       <FlaskConical className="h-4 w-4" />
                     </div>
-                    <h3 className="font-display text-sm font-bold text-foreground">Assigned Investigations</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Assigned Investigations</h3>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono">
                     {successDetails?.tests?.length || 0} Tests
@@ -6232,13 +6263,13 @@ function RegisterPatientPage() {
             </div>
 
             {/* Column 3: High-Priority Next Actions (4 cols) */}
-            <div className="lg:col-span-4 bg-gradient-to-b from-card to-muted/30 border border-border/90 rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4">
+            <div className="lg:col-span-4 bg-card border border-border rounded-lg p-5 flex flex-col justify-between space-y-4">
               <div>
-                <div className="flex items-center gap-2 border-b border-border/80 pb-3">
-                  <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">
                     <Sparkles className="h-4 w-4" />
                   </div>
-                  <h3 className="font-display text-sm font-bold text-foreground">Clinical Next Actions</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Clinical Next Actions</h3>
                 </div>
 
                 <div className="pt-4 space-y-3">
@@ -6247,18 +6278,18 @@ function RegisterPatientPage() {
                   <button
                     type="button"
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="w-full p-3.5 rounded-xl border-2 border-primary/40 bg-card hover:bg-primary/5 hover:border-primary text-foreground transition-all flex items-center justify-between group shadow-xs cursor-pointer"
+                    className="w-full p-3.5 rounded-md border border-primary/40 bg-card hover:bg-primary/5 hover:border-primary text-foreground transition-colors flex items-center justify-between group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 text-left">
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
                         <Printer className="h-5 w-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-foreground">Print / Download Invoice</p>
-                        <p className="text-[10px] text-muted-foreground">Receipt #{successDetails?.billCustomId}</p>
+                        <p className="text-xs font-semibold text-foreground">Print / Download Invoice</p>
+                        <p className="text-[11px] text-muted-foreground">Receipt #{successDetails?.billCustomId}</p>
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-primary group-hover:translate-x-0.5 transition-transform" />
+                    <ArrowRight className="h-4 w-4 text-primary shrink-0" />
                   </button>
                   ) : (
                   <button
@@ -6286,18 +6317,18 @@ function RegisterPatientPage() {
                         });
                       }
                     }}
-                    className="w-full p-3.5 rounded-xl border-2 border-emerald-500/40 bg-card hover:bg-emerald-500/5 hover:border-emerald-500 text-foreground transition-all flex items-center justify-between group shadow-xs cursor-pointer"
+                    className="w-full p-3.5 rounded-md border border-primary/40 bg-card hover:bg-primary/5 hover:border-primary text-foreground transition-colors flex items-center justify-between group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 text-left">
-                      <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
                         <Barcode className="h-5 w-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-foreground">Print Tube Barcode Stickers</p>
-                        <p className="text-[10px] text-muted-foreground">{specimenTubes.length || 1} Auto-Assigned Sample Labels</p>
+                        <p className="text-xs font-semibold text-foreground">Print Tube Barcode Stickers</p>
+                        <p className="text-[11px] text-muted-foreground">{specimenTubes.length || 1} Auto-Assigned Sample Labels</p>
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
+                    <ArrowRight className="h-4 w-4 text-primary shrink-0" />
                   </button>
                   )}
 
@@ -6306,53 +6337,53 @@ function RegisterPatientPage() {
                     <button
                       type="button"
                       onClick={handleResetFlow}
-                      className="w-full p-3.5 rounded-xl gradient-primary text-primary-foreground transition-all flex items-center justify-between group shadow-md hover:-translate-y-0.5 cursor-pointer ring-inset-top"
+                      className="w-full p-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-3 text-left">
-                        <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <div className="h-10 w-10 rounded-md bg-white/15 text-primary-foreground flex items-center justify-center shrink-0">
                           <PlusCircle className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-white">Register Next Sample</p>
-                          <p className="text-[10px] text-white/80">Intake next patient for testing</p>
+                          <p className="text-xs font-semibold text-primary-foreground">Register Next Sample</p>
+                          <p className="text-[11px] text-primary-foreground/85">Intake next patient for testing</p>
                         </div>
                       </div>
-                      <ArrowRight className="h-4 w-4 text-white group-hover:translate-x-0.5 transition-transform" />
+                      <ArrowRight className="h-4 w-4 text-primary-foreground shrink-0" />
                     </button>
                   ) : !successDetails?.reportId ? (
                     <Link href="/dashboard/cases/outsource" className="block">
                       <button
                         type="button"
-                        className="w-full p-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition-all flex items-center justify-between group shadow-md hover:-translate-y-0.5 cursor-pointer ring-inset-top"
+                        className="w-full p-3.5 rounded-md bg-purple-600 hover:bg-purple-700 text-white transition-colors flex items-center justify-between cursor-pointer"
                       >
                         <div className="flex items-center gap-3 text-left">
-                          <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                          <div className="h-10 w-10 rounded-md bg-white/15 text-white flex items-center justify-center shrink-0">
                             <ExternalLink className="h-5 w-5" />
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-white">View Outsource Cases</p>
-                            <p className="text-[10px] text-white/80">Track outsourced dispatch & partner reports</p>
+                            <p className="text-xs font-semibold text-white">View Outsource Cases</p>
+                            <p className="text-[11px] text-white/85">Track outsourced dispatch & partner reports</p>
                           </div>
                         </div>
-                        <ArrowRight className="h-4 w-4 text-white group-hover:translate-x-0.5 transition-transform" />
+                        <ArrowRight className="h-4 w-4 text-white shrink-0" />
                       </button>
                     </Link>
                   ) : (
                     <Link href={`/dashboard/reports/${successDetails?.reportId}/edit`} className="block">
                       <button
                         type="button"
-                        className="w-full p-3.5 rounded-xl gradient-primary text-primary-foreground transition-all flex items-center justify-between group shadow-md hover:-translate-y-0.5 cursor-pointer ring-inset-top"
+                        className="w-full p-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground transition-colors flex items-center justify-between cursor-pointer"
                       >
                         <div className="flex items-center gap-3 text-left">
-                          <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                          <div className="h-10 w-10 rounded-md bg-white/15 text-primary-foreground flex items-center justify-center shrink-0">
                             <FileText className="h-5 w-5" />
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-white">Enter Test Results</p>
-                            <p className="text-[10px] text-white/80">Input test values & authorize report</p>
+                            <p className="text-xs font-semibold text-primary-foreground">Enter Test Results</p>
+                            <p className="text-[11px] text-primary-foreground/85">Input test values & authorize report</p>
                           </div>
                         </div>
-                        <ArrowRight className="h-4 w-4 text-white group-hover:translate-x-0.5 transition-transform" />
+                        <ArrowRight className="h-4 w-4 text-primary-foreground shrink-0" />
                       </button>
                     </Link>
                   )}
@@ -6400,7 +6431,7 @@ function RegisterPatientPage() {
                     <TestTube2 className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-display text-base font-bold text-foreground">
+                    <h3 className="text-base font-semibold text-foreground">
                       Collected Specimen Tubes & Assigned Barcodes
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
@@ -6477,12 +6508,12 @@ function RegisterPatientPage() {
             {/* Title Row */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl gradient-primary flex items-center justify-center text-primary-foreground shadow-sm shrink-0">
+                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-md bg-primary flex items-center justify-center text-primary-foreground shrink-0">
                   <FlaskConical className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
                 <div>
-                  <h2 className="font-display text-sm sm:text-base font-bold text-foreground">Diagnostic Investigation Catalog</h2>
-                  <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5">
+                  <h2 className="text-sm sm:text-base font-semibold text-foreground">Diagnostic Investigation Catalog</h2>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     Patient: <strong className="text-foreground">{newPatient?.name}</strong> · <span className="font-mono">{newPatient?.customId}</span>
                   </p>
                 </div>
@@ -7224,13 +7255,13 @@ function RegisterPatientPage() {
 
             <div className="flex items-center gap-5 justify-between w-full sm:w-auto sm:justify-end">
               <div className="text-right">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Gross Total</p>
-                <p className="font-display text-2xl font-bold text-primary font-mono">₹{subtotal.toFixed(2)}</p>
+                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Gross Total</p>
+                <p className="text-2xl font-bold text-primary font-mono tabular-nums">₹{subtotal.toFixed(2)}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-6 py-2.5 rounded-xl ring-inset-top hover:-translate-y-px transition-all shadow-md cursor-pointer"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-6 py-2.5 min-h-[40px] rounded-md transition-colors cursor-pointer"
               >
                 Done ({selectedTestObjects.length + selectedOutsourceTests.length})
               </button>
@@ -7241,22 +7272,22 @@ function RegisterPatientPage() {
 
       {/* 2. Direct Medical Invoice Print Modal */}
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
-        <DialogContent className="max-w-4xl w-[calc(100vw-1rem)] sm:w-full max-h-[94vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl bg-card border border-border/80 shadow-2xl print:max-h-none print:max-w-none print:w-full print:border-none print:shadow-none print:rounded-none print:bg-white print:p-0 print:m-0 animate-in fade-in-0 zoom-in-95 duration-200">
+        <DialogContent className="max-w-4xl w-[calc(100vw-1rem)] sm:w-full max-h-[94vh] overflow-hidden flex flex-col p-0 gap-0 rounded-lg bg-card border border-border shadow-overlay print:max-h-none print:max-w-none print:w-full print:border-none print:shadow-none print:rounded-none print:bg-white print:p-0 print:m-0">
           <DialogTitle className="sr-only">Print Invoice</DialogTitle>
 
           {/* Modal Header: Responsive layout, avoiding Close X button overlap */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-3.5 sm:px-6 py-3 sm:py-3.5 border-b border-border/80 bg-card shrink-0 gap-2.5 sm:gap-4 print:hidden pr-12 sm:pr-14">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-3.5 sm:px-6 py-3 sm:py-3.5 border-b border-border bg-card shrink-0 gap-2.5 sm:gap-4 print:hidden pr-12 sm:pr-14">
             {/* Left: Invoice Title & Patient Info */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2 sm:pr-0">
-              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
-                <Printer className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              <div className="h-9 w-9 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <Printer className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <h3 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
                     Invoice {successDetails?.billCustomId}
                   </h3>
-                  <span className="font-mono bg-primary/10 text-primary text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0">
+                  <span className="font-mono bg-primary/10 text-primary text-[11px] font-semibold px-1.5 py-0.5 rounded-sm uppercase shrink-0">
                     RECEIPT
                   </span>
                 </div>
@@ -7266,13 +7297,13 @@ function RegisterPatientPage() {
               </div>
             </div>
 
-            {/* Right: The 3 Action Buttons (Full width 3-column grid & equal height on mobile, cleanly aligned without collision) */}
+            {/* Right: The 3 Action Buttons */}
             <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={handleSendWhatsAppInvoice}
                 disabled={isSendingWhatsApp}
-                className="h-9 sm:h-9 px-2 sm:px-3.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap min-w-0 w-full sm:w-auto"
+                className="h-10 sm:h-9 px-2 sm:px-3.5 rounded-md text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap min-w-0 w-full sm:w-auto"
                 title="Send Invoice PDF directly to Patient on WhatsApp"
               >
                 {isSendingWhatsApp ? (
@@ -7287,7 +7318,7 @@ function RegisterPatientPage() {
                 type="button"
                 onClick={handleDownloadInvoicePdf}
                 disabled={isDownloadingPdf}
-                className="h-9 sm:h-9 gradient-primary text-primary-foreground font-bold text-xs px-2 sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 shadow-xs hover:-translate-y-px transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap min-w-0 w-full sm:w-auto"
+                className="h-10 sm:h-9 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-2 sm:px-3.5 rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap min-w-0 w-full sm:w-auto"
                 title="Download pristine high-resolution vector PDF"
               >
                 {isDownloadingPdf ? (
@@ -7439,7 +7470,7 @@ function RegisterPatientPage() {
                 <Stethoscope className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">Manage Referring Doctors</h3>
+                <h3 className="text-base font-semibold text-foreground">Manage Referring Doctors</h3>
                 <p className="text-xs text-muted-foreground">Add, edit, or remove referring doctors.</p>
               </div>
             </div>
@@ -7570,7 +7601,7 @@ function RegisterPatientPage() {
                 <button
                   type="submit"
                   disabled={!newDoctorInput.trim()}
-                  className="gradient-primary text-primary-foreground font-bold text-xs px-4 h-9 rounded-lg disabled:opacity-50 flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-4 h-9 rounded-md disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
                   <PlusCircle className="h-4 w-4" />
                   <span>Add Doctor</span>
@@ -7622,7 +7653,7 @@ function RegisterPatientPage() {
               <button
                 type="button"
                 onClick={() => setIsDoctorModalOpen(false)}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-5 py-2 rounded-lg shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-5 py-2 rounded-md transition-colors"
               >
                 Done
               </button>
@@ -7641,7 +7672,7 @@ function RegisterPatientPage() {
                 <Building className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">Manage Collection Centers</h3>
+                <h3 className="text-base font-semibold text-foreground">Manage Collection Centers</h3>
                 <p className="text-xs text-muted-foreground">Add or modify sample collection points.</p>
               </div>
             </div>
@@ -7657,7 +7688,7 @@ function RegisterPatientPage() {
               <button
                 type="submit"
                 disabled={!newCollectionInput.trim()}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-4 h-10 rounded-lg disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-4 h-10 rounded-md disabled:opacity-50 flex items-center gap-1.5 transition-colors"
               >
                 <PlusCircle className="h-4 w-4" />
                 <span>Add</span>
@@ -7708,7 +7739,7 @@ function RegisterPatientPage() {
               <button
                 type="button"
                 onClick={() => setIsCollectionModalOpen(false)}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-5 py-2 rounded-lg shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-5 py-2 rounded-md transition-colors"
               >
                 Done
               </button>
@@ -7727,7 +7758,7 @@ function RegisterPatientPage() {
                 <UserCheck className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">Manage Phlebotomists & Staff</h3>
+                <h3 className="text-base font-semibold text-foreground">Manage Phlebotomists & Staff</h3>
                 <p className="text-xs text-muted-foreground">Add or modify sample collectors & lab technicians.</p>
               </div>
             </div>
@@ -7743,7 +7774,7 @@ function RegisterPatientPage() {
               <button
                 type="submit"
                 disabled={!newPhleboInput.trim()}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-4 h-10 rounded-lg disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-4 h-10 rounded-md disabled:opacity-50 flex items-center gap-1.5 transition-colors"
               >
                 <PlusCircle className="h-4 w-4" />
                 <span>Add</span>
@@ -7794,7 +7825,7 @@ function RegisterPatientPage() {
               <button
                 type="button"
                 onClick={() => setIsPhleboModalOpen(false)}
-                className="gradient-primary text-primary-foreground font-bold text-xs px-5 py-2 rounded-lg shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-5 py-2 rounded-md transition-colors"
               >
                 Done
               </button>
@@ -7815,7 +7846,7 @@ function RegisterPatientPage() {
                 <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <ClipboardList className="h-4 w-4" />
                 </div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                <h2 className="text-sm sm:text-base font-semibold text-foreground truncate">
                   Patient Intake Fields & Form Rules
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary/10 text-primary shrink-0">
@@ -7975,7 +8006,7 @@ function RegisterPatientPage() {
                 type="button"
                 onClick={handleSaveIntakeRulesModal}
                 disabled={savingIntakeRules}
-                className="flex-1 sm:flex-none gradient-primary text-primary-foreground font-bold text-xs px-5 sm:px-6 py-2.5 rounded-xl ring-inset-top hover:-translate-y-px transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 text-center"
+                className="flex-1 sm:flex-none bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-5 sm:px-6 py-2.5 rounded-md transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 text-center"
               >
                 {savingIntakeRules ? (
                   <>
@@ -7997,7 +8028,7 @@ function RegisterPatientPage() {
       {/* PayU Payment Gateway Modal */}
       <Dialog open={isPayUModalOpen} onOpenChange={setIsPayUModalOpen}>
         <DialogContent className="w-[calc(100vw-2rem)] sm:w-full max-w-md bg-card border border-border/80 rounded-2xl p-5 sm:p-6 shadow-2xl">
-          <DialogTitle className="font-display font-bold text-foreground flex items-center gap-2">
+          <DialogTitle className="font-semibold text-foreground flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-primary" />
             <span>PayU Instant Collection Gate</span>
           </DialogTitle>
@@ -8036,7 +8067,7 @@ function RegisterPatientPage() {
                 type="button"
                 onClick={handlePayUSuccess}
                 disabled={payULoading}
-                className="px-5 py-2 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
               >
                 {payULoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 <span>Authorize & Clear via PayU</span>

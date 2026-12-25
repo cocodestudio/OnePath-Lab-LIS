@@ -1,7 +1,12 @@
 "use client";
 
 import React from "react";
-import { CheckSquare, Square, Shield, Sparkles, Lock, Eye } from "lucide-react";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import Square from "@icons-d2/react/vadivam/icons/square";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
 import {
   ADMIN_MODULE_DEFINITIONS,
   B2B_MODULE_DEFINITIONS,
@@ -253,11 +258,11 @@ export function StaffModuleSelector({
           <h4 className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
             <Shield className={`h-4 w-4 ${headerIconColor}`} />
             <span>{headingTitle}</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeColor}`}>
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeColor}`}>
               {enabledModulesCount} / {availableModuleKeys.length} Modules
             </span>
             {isReadOnly && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 inline-flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 inline-flex items-center gap-1">
                 <Eye className="h-3 w-3" />
                 VIEW-ONLY LOCKED
               </span>
@@ -328,7 +333,7 @@ export function StaffModuleSelector({
           </div>
         </div>
         <span
-          className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+          className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
             isReadOnly
               ? "bg-sky-600 text-white"
               : "bg-muted text-muted-foreground"
@@ -372,10 +377,10 @@ export function StaffModuleSelector({
                     {mod.label}
                   </span>
                 </span>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mt-0.5">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mt-0.5">
                   {disabledByRoleLock ? "Admin / Lab Staff Only" : disabledByReadOnly ? "Locked (View-Only)" : mod.category}
                 </span>
-                <span className="block text-[10.5px] text-muted-foreground mt-1 leading-snug">
+                <span className="block text-[11px] text-muted-foreground mt-1 leading-snug">
                   {mod.description}
                 </span>
               </span>
@@ -389,7 +394,7 @@ export function StaffModuleSelector({
         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground flex-wrap">
           <Lock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>Clinical &amp; Action Controls</span>
-          <span className="text-[10.5px] font-normal text-muted-foreground">
+          <span className="text-[11px] font-normal text-muted-foreground">
             {isReadOnly
               ? "(Write actions disabled in View-Only mode; only PDF View/Print can be toggled)"
               : "(Control sign-off & editing inside allowed modules)"}
@@ -427,7 +432,7 @@ export function StaffModuleSelector({
                   <span className="block text-[11px] font-bold text-foreground leading-tight">
                     {action.label}
                   </span>
-                  <span className="block text-[10px] text-muted-foreground mt-0.5 leading-snug">
+                  <span className="block text-[11px] text-muted-foreground mt-0.5 leading-snug">
                     {disabledByB2bClinical
                       ? "Central Lab Only"
                       : disabledByAdminLock

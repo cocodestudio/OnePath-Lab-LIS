@@ -3,32 +3,21 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Printer,
-  Receipt,
-  Calendar,
-  User,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  IndianRupee,
-  CreditCard,
-  Building2,
-  Copy,
-  Check,
-  Loader2,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  Sparkles,
-  ExternalLink,
-  Phone,
-  Stethoscope,
-  Banknote,
-  QrCode,
-  FileSpreadsheet
-} from "lucide-react";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import User from "@icons-d2/react/icons/user-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Banknote from "@icons-d2/react/icons/banknote-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import CreditCard from "@icons-d2/react/icons/card-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -81,8 +70,8 @@ export default function DueBillDetailPage() {
   // Accept Due Payment Modal state
   const [isAcceptDueOpen, setIsAcceptDueOpen] = useState<boolean>(false);
 
-  // Role detection
-  const [currentUser, setCurrentUser] = useState<any>(() => getStoredUser());
+  // Role detection (Hydrated safely after mount)
+  const [currentUser, setCurrentUser] = useState<any>(null);
   useEffect(() => {
     const u = getStoredUser();
     if (u) setCurrentUser(u);
@@ -255,44 +244,42 @@ export default function DueBillDetailPage() {
 
   if (loading) {
     return (
-      <div className="w-full max-w-full space-y-6 pb-20 animate-fade-in text-foreground">
+      <div className="w-full max-w-full space-y-6 pb-20 text-foreground">
         {/* Shimmer Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-5 animate-pulse">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border pb-5">
           <div className="space-y-2">
-            <div className="h-4 w-36 bg-muted/80 rounded" />
+            <div className="h-4 w-36 bg-muted rounded" />
             <div className="h-8 w-64 bg-muted rounded" />
             <div className="h-4 w-72 bg-muted/60 rounded" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-9 w-28 bg-muted/80 rounded-lg" />
-            <div className="h-9 w-28 bg-muted/80 rounded-lg" />
+            <div className="h-9 w-28 bg-muted rounded-md" />
+            <div className="h-9 w-28 bg-muted rounded-md" />
           </div>
         </div>
 
         {/* Shimmer KPI Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="p-4 rounded-2xl border border-border/80 bg-card shadow-xs animate-pulse space-y-2">
-              <div className="h-3 w-24 bg-muted/70 rounded" />
+            <div key={i} className="p-4 rounded-lg border border-border bg-card space-y-2">
+              <div className="h-3 w-24 bg-muted rounded" />
               <div className="h-7 w-28 bg-muted rounded" />
               <div className="h-2.5 w-20 bg-muted/60 rounded" />
             </div>
           ))}
         </div>
 
-
-
         {/* Shimmer Transaction Ledger */}
-        <div className="bg-card border border-border/80 rounded-2xl shadow-xs overflow-hidden animate-pulse">
-          <div className="px-6 py-4 border-b border-border/70 flex justify-between items-center bg-muted/30">
-            <div className="h-4 w-56 bg-muted/80 rounded" />
+        <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/30">
+            <div className="h-4 w-56 bg-muted rounded" />
           </div>
           <div className="p-4 space-y-3">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="flex justify-between items-center py-2 border-b border-border/40">
-                <div className="h-4 w-32 bg-muted/70 rounded" />
+              <div key={i} className="flex justify-between items-center py-2 border-b border-border/50">
+                <div className="h-4 w-32 bg-muted rounded" />
                 <div className="h-4 w-24 bg-muted/60 rounded" />
-                <div className="h-4 w-28 bg-muted/80 rounded" />
+                <div className="h-4 w-28 bg-muted rounded" />
               </div>
             ))}
           </div>
@@ -303,11 +290,11 @@ export default function DueBillDetailPage() {
 
   if (!bill) {
     return (
-      <div className="max-w-3xl mx-auto py-16 px-4 text-center space-y-4 animate-fade-in">
-        <div className="w-14 h-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
-          <AlertCircle className="w-7 h-7" />
+      <div className="max-w-3xl mx-auto py-16 px-4 text-center space-y-4">
+        <div className="w-12 h-12 rounded-md bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
+          <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-foreground">Bill Record Not Found</h2>
+        <h2 className="text-xl font-semibold text-foreground">Bill Record Not Found</h2>
         <p className="text-sm text-muted-foreground max-w-md mx-auto">
           The requested invoice or due bill could not be found. It may have been settled or removed.
         </p>
@@ -322,9 +309,9 @@ export default function DueBillDetailPage() {
   }
 
   return (
-    <div className="w-full max-w-full space-y-6 pb-20 animate-fade-in text-foreground">
+    <div className="w-full max-w-full space-y-6 pb-20 text-foreground">
       {/* ── Top Breadcrumb & Action Header ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <Link
@@ -335,11 +322,11 @@ export default function DueBillDetailPage() {
               <span>Due Reports</span>
             </Link>
             <span className="text-muted-foreground text-xs">/</span>
-            <span className="text-xs font-mono font-bold text-primary">{invoiceNo}</span>
+            <span className="text-xs font-mono font-bold text-primary tabular-nums">{invoiceNo}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
               <span>Bill &amp; Dues Ledger</span>
             </h1>
 

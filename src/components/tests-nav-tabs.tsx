@@ -3,13 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  FlaskConical,
-  BarChart3,
-  FileSpreadsheet,
-  Boxes,
-  Tag
-} from "lucide-react";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import BarChart3 from "@icons-d2/react/icons/chart-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import Tag from "@icons-d2/react/icons/tag-linear";
 
 interface TestsNavTabsProps {
   className?: string;
@@ -72,7 +70,7 @@ export function TestsNavTabs({ className = "" }: TestsNavTabsProps) {
             <span>{tab.name}</span>
             {tab.badge && (
               <span
-                className={`text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full ${
+                className={`text-[11px] font-bold uppercase px-1.5 py-0.5 rounded-full ${
                   isActive
                     ? "bg-primary/15 text-primary"
                     : "bg-muted text-muted-foreground"

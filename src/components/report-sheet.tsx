@@ -1,5 +1,4 @@
 import * as React from "react";
-import { FileText } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { getCleanLetterheadUrl } from "@/lib/api-client";
 import { BarcodeSVG } from "@/components/barcode-svg";
@@ -625,7 +624,21 @@ export function buildReportBlocks(
       key: "pending-status-block",
       node: (
         <div className="text-center py-8 border border-dashed border-zinc-300 rounded text-zinc-400 my-4">
-          <FileText className="h-7 w-7 mx-auto mb-2 text-zinc-300" />
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="h-7 w-7 mx-auto mb-2 text-zinc-300"
+          >
+            <path d="M6.45 14.313H13.85" />
+            <path d="M6.45 17.55H11.538" />
+            <path d="M12.925 2.993V5.525C12.925 7.706 12.925 8.796 13.602 9.473C14.28 10.15 15.37 10.15 17.55 10.15H20.862" />
+            <path d="M3.834 3.834C4.917 2.75 6.671 2.75 10.177 2.75C11.588 2.75 12.294 2.75 12.934 2.996C13.574 3.241 14.095 3.711 15.138 4.65L18.8 7.945C20.007 9.031 20.61 9.574 20.93 10.293C21.25 11.011 21.25 11.822 21.25 13.445V13.85C21.25 17.338 21.25 19.082 20.166 20.166C19.083 21.25 17.338 21.25 13.85 21.25L10.147 21.25C6.661 21.25 4.917 21.25 3.834 20.166C2.75 19.083 2.75 17.338 2.75 13.85V10.148C2.75 6.661 2.75 4.917 3.834 3.834Z" />
+          </svg>
           <p className="text-xs font-semibold">No investigations or results recorded for this report.</p>
         </div>
       ),

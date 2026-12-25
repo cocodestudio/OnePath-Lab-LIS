@@ -2,30 +2,28 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
-import {
-  BarChart3,
-  Calendar,
-  Search,
-  RefreshCw,
-  TrendingUp,
-  Award,
-  FlaskConical,
-  X,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-  SlidersHorizontal,
-  Flame,
-  Activity,
-  Layers,
-  IndianRupee,
-  Download,
-  Calculator,
-  Building2,
-  MapPin,
-  Check,
-  CheckCircle2
-} from "lucide-react";
+import BarChart3 from "@icons-d2/react/icons/chart-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Award from "@icons-d2/react/vadivam/icons/award";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import X from "@icons-d2/react/icons/close-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import SlidersHorizontal from "@icons-d2/react/icons/tuning-2-linear";
+import Flame from "@icons-d2/react/icons/flame-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Download from "@icons-d2/react/icons/download-linear";
+import Calculator from "@icons-d2/react/vadivam/icons/calculator";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -348,11 +346,11 @@ export default function TestsCountPage() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 border-b border-border/80 pb-4">
         <div>
           <div className="flex items-start sm:items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs shrink-0 mt-0.5 sm:mt-0">
+            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
               <BarChart3 className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2 flex-wrap">
                 <span>Tests Usage &amp; Cost Analytics</span>
                 <span className="text-xs font-semibold text-primary tracking-normal">
                   · Live Costing
@@ -403,19 +401,19 @@ export default function TestsCountPage() {
                 <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-xl border-border shadow-xl">
                   <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
                     <div className="flex items-center gap-2">
-                      <span>🔬</span>
+                      <FlaskConical className="h-3.5 w-3.5 text-primary shrink-0" />
                       <span className="font-semibold">Main Lab (In-House)</span>
                     </div>
                   </SelectItem>
                   {collectionCenters.length > 0 && (
                     <>
                       <div className="my-1.5 border-t border-border/70 px-2 pt-2 pb-1">
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
+                        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
                       </div>
                       {collectionCenters.map((cc) => (
                         <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-lg">
                           <div className="flex items-center gap-2 truncate">
-                            <span className="text-xs shrink-0">📍</span>
+                            <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                             <span className="truncate">{cc.name || cc.lab_name || "Collection Centre"}</span>
                           </div>
                         </SelectItem>
@@ -680,10 +678,10 @@ export default function TestsCountPage() {
           <div className="p-8 space-y-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-center justify-between gap-4">
-                <div className="h-4 w-12 rounded shimmer-gradient" />
-                <div className="h-4 w-48 rounded shimmer-gradient flex-1" />
-                <div className="h-4 w-24 rounded shimmer-gradient" />
-                <div className="h-4 w-16 rounded shimmer-gradient" />
+                <div className="h-4 w-12 rounded bg-muted" />
+                <div className="h-4 w-48 rounded bg-muted flex-1" />
+                <div className="h-4 w-24 rounded bg-muted" />
+                <div className="h-4 w-16 rounded bg-muted" />
               </div>
             ))}
           </div>
@@ -699,7 +697,7 @@ export default function TestsCountPage() {
           <div className="table-responsive-container w-full overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[520px] sm:min-w-full">
               <thead>
-                <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[10px]">
+                <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
                   <th className="py-2.5 sm:py-3 px-2 sm:px-3 w-10 sm:w-14 text-center">#</th>
                   <th className="py-2.5 sm:py-3 px-2 sm:px-4">Test Name</th>
                   <th className="py-2.5 sm:py-3 px-3 hidden sm:table-cell">Code &amp; Category</th>
@@ -724,19 +722,19 @@ export default function TestsCountPage() {
                       {/* Rank */}
                       <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center">
                         {rank === 1 && item.count > 0 ? (
-                          <span className="inline-flex items-center justify-center h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[10px] sm:text-[11px] shadow-xs">
-                            🥇
+                          <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[11px] tabular-nums border border-amber-500/30">
+                            #1
                           </span>
                         ) : rank === 2 && item.count > 0 ? (
-                          <span className="inline-flex items-center justify-center h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-slate-400/15 text-slate-600 dark:text-slate-300 font-extrabold text-[10px] sm:text-[11px]">
-                            🥈
+                          <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-slate-400/15 text-slate-700 dark:text-slate-300 font-bold text-[11px] tabular-nums border border-slate-400/30">
+                            #2
                           </span>
                         ) : rank === 3 && item.count > 0 ? (
-                          <span className="inline-flex items-center justify-center h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-amber-700/15 text-amber-700 dark:text-amber-500 font-extrabold text-[10px] sm:text-[11px]">
-                            🥉
+                          <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-amber-700/15 text-amber-700 dark:text-amber-400 font-bold text-[11px] tabular-nums border border-amber-700/30">
+                            #3
                           </span>
                         ) : (
-                          <span className="font-mono font-bold text-muted-foreground text-[10px] sm:text-[11px]">
+                          <span className="font-mono font-bold text-muted-foreground text-[11px] tabular-nums">
                             #{rank}
                           </span>
                         )}
@@ -747,7 +745,7 @@ export default function TestsCountPage() {
                         <div className="font-bold text-foreground text-xs leading-snug line-clamp-2">
                           {item.name}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 sm:hidden text-[10px] text-muted-foreground">
+                        <div className="flex items-center gap-1.5 mt-0.5 sm:hidden text-[11px] text-muted-foreground">
                           <span className="font-mono font-semibold text-foreground">{item.code}</span>
                           <span>·</span>
                           <span className="truncate max-w-[120px]">{item.category}</span>
@@ -757,7 +755,7 @@ export default function TestsCountPage() {
                       {/* Code & Category (Tablet/Desktop) */}
                       <td className="py-2.5 sm:py-3 px-3 hidden sm:table-cell">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted/80 text-foreground border border-border/70">
+                          <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-muted/80 text-foreground border border-border/70">
                             {item.code}
                           </span>
                           <span className="text-[11px] text-muted-foreground">
@@ -827,7 +825,7 @@ export default function TestsCountPage() {
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/50 font-bold text-xs text-foreground">
                   {/* Mobile: 2 columns for label */}
-                  <td colSpan={2} className="py-2.5 sm:py-3 px-2 sm:px-4 uppercase tracking-wider font-extrabold text-[10px] sm:hidden">
+                  <td colSpan={2} className="py-2.5 sm:py-3 px-2 sm:px-4 uppercase tracking-wider font-extrabold text-[11px] sm:hidden">
                     Total
                   </td>
                   {/* Desktop: 3 columns for label */}
@@ -835,11 +833,11 @@ export default function TestsCountPage() {
                     Page Summary Total
                   </td>
                   {/* Booked Count */}
-                  <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center font-mono font-extrabold text-xs sm:text-sm">
+                  <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center font-mono font-extrabold text-xs sm:text-sm tabular-nums">
                     {pageTotalCount.toLocaleString("en-IN")}
                   </td>
                   {/* Cost / Test column header in footer */}
-                  <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-right text-[10px] sm:text-[11px] text-muted-foreground font-semibold">
+                  <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-right text-[11px] text-muted-foreground font-semibold">
                     Total:
                   </td>
                   {/* Total Cost value */}

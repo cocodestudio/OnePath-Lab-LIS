@@ -3,11 +3,22 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle, Lock, Mail, Loader2, FlaskConical, ShieldCheck,
-  Eye, EyeOff, ArrowRight, Microscope, Activity, Building2,
-  Sparkles, CheckCircle2, X, Briefcase
-} from "lucide-react";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Microscope from "@icons-d2/react/vadivam/icons/microscope";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Briefcase from "@icons-d2/react/icons/case-linear";
 import { getAuthBaseUrl, getStoredToken, clearApiCache } from "@/lib/api-client";
 import { getFirstAllowedAdminPath, isModuleScopedUser, isScopedStaffUser } from "@/lib/rbac-modules";
 
@@ -348,8 +359,8 @@ export default function LoginPage() {
               />
             </div>
             <div className="leading-tight">
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">OnePath Lab</h1>
-              <p className="text-[10.5px] sm:text-[11px] uppercase tracking-[0.2em] text-emerald-700 font-bold mt-0.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">OnePath Lab</h1>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-700 font-bold mt-0.5">
                 Laboratory Information System
               </p>
             </div>
@@ -365,7 +376,7 @@ export default function LoginPage() {
 
             {/* Editorial Headline & Description */}
             <div className="space-y-2.5">
-              <h2 className="font-display text-3xl sm:text-4xl xl:text-5xl font-bold text-slate-900 leading-[1.15] tracking-tight">
+              <h2 className="text-3xl sm:text-4xl xl:text-5xl font-bold text-slate-900 leading-[1.15] tracking-tight">
                 Precision Diagnostics,<br />
                 <span className="italic font-serif text-emerald-700">Seamlessly</span> Connected.
               </h2>
@@ -377,14 +388,14 @@ export default function LoginPage() {
             {/* Diagnostic Telemetry Feature Cards */}
             <div className="grid grid-cols-1 gap-3 pt-1">
               {/* Card 1: Machine Interfacing */}
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-emerald-500/40 hover:shadow-sm transition-all duration-200">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0 text-emerald-700">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-white border border-slate-200/80 shadow-xs hover:border-emerald-500/40 transition-colors">
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0 text-emerald-700">
                   <Activity className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold text-slate-900">Direct Analyzer Interfacing</p>
-                    <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-md">
                       ASTM / HL7
                     </span>
                   </div>
@@ -395,14 +406,14 @@ export default function LoginPage() {
               </div>
 
               {/* Card 2: Instant QR Reporting */}
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-amber-500/40 hover:shadow-sm transition-all duration-200">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0 text-amber-700">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-white border border-slate-200/80 shadow-xs hover:border-amber-500/40 transition-colors">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0 text-amber-700">
                   <Microscope className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold text-slate-900">Validated Smart Reporting</p>
-                    <span className="text-[10px] font-mono font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-mono font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md">
                       Instant QR
                     </span>
                   </div>
@@ -413,14 +424,14 @@ export default function LoginPage() {
               </div>
 
               {/* Card 3: Cryptographic Data Security */}
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-blue-500/40 hover:shadow-sm transition-all duration-200">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/70 flex items-center justify-center shrink-0 text-blue-700">
+              <div className="flex items-center gap-3.5 p-3.5 rounded-lg bg-white border border-slate-200/80 shadow-xs hover:border-blue-500/40 transition-colors">
+                <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200/70 flex items-center justify-center shrink-0 text-blue-700">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold text-slate-900">Clinical Data Security</p>
-                    <span className="text-[10px] font-mono font-bold text-blue-800 bg-blue-100/70 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-mono font-bold text-blue-800 bg-blue-100/70 px-2 py-0.5 rounded-md">
                       Cloud Secured
                     </span>
                   </div>
@@ -449,20 +460,20 @@ export default function LoginPage() {
                   />
                 </div>
                 <div className="leading-tight">
-                  <span className="font-display text-base font-bold text-slate-900 tracking-tight block">OnePath Lab</span>
-                  <p className="text-[10px] uppercase font-bold tracking-wider text-emerald-700">
+                  <span className="text-base font-bold text-slate-900 tracking-tight block">OnePath Lab</span>
+                  <p className="text-[11px] uppercase font-bold tracking-wider text-emerald-700">
                     LIS Portal
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full shadow-2xs">
+              <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full shadow-2xs">
                 Workstation
               </span>
             </div>
 
             {/* Title Section */}
             <div className="space-y-1">
-              <h2 className="font-display text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
                 LIMS Login
               </h2>
               <p className="text-xs sm:text-[13px] text-slate-500 leading-normal">
@@ -487,7 +498,7 @@ export default function LoginPage() {
                 title="Admin Portal"
               >
                 <FlaskConical className={`h-4 w-4 shrink-0 transition-colors ${loginType === "ADMIN" ? "text-emerald-600" : "text-slate-400"}`} />
-                <span className="text-[10.5px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Admin</span>
+                <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Admin</span>
               </button>
               <button
                 type="button"
@@ -500,7 +511,7 @@ export default function LoginPage() {
                 title="Sample Collection Center Terminal"
               >
                 <Building2 className={`h-4 w-4 shrink-0 transition-colors ${loginType === "COLLECTION_CENTER" ? "text-emerald-600" : "text-slate-400"}`} />
-                <span className="text-[10.5px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Collection</span>
+                <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">Collection</span>
               </button>
               <button
                 type="button"
@@ -513,7 +524,7 @@ export default function LoginPage() {
                 title="B2B Referral Partner Portal"
               >
                 <Briefcase className={`h-4 w-4 shrink-0 transition-colors ${loginType === "B2B" ? "text-emerald-600" : "text-slate-400"}`} />
-                <span className="text-[10.5px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">B2B</span>
+                <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap leading-tight text-center tracking-tight">B2B</span>
               </button>
             </div>
 
@@ -733,7 +744,7 @@ export default function LoginPage() {
       </div>
 
       {/* ── Single Unified Fixed Bottom Footer Bar ────────────────────────────────────────── */}
-      <footer className="shrink-0 w-full py-3 px-6 sm:px-10 lg:px-16 border-t border-slate-200/70 bg-white/60 backdrop-blur-xs flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 z-20">
+      <footer className="shrink-0 w-full py-3 px-6 sm:px-10 lg:px-16 border-t border-slate-200/70 bg-white flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 z-20">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-slate-700">OnePath LIS</span>
           <span className="text-slate-300">·</span>
@@ -753,8 +764,8 @@ export default function LoginPage() {
 
       {/* Interactive Forgot Password Modal */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
-          <div className="w-[94vw] max-w-[500px] rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-10 shadow-2xl relative overflow-hidden space-y-6 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 animate-fade-in">
+          <div className="w-[94vw] max-w-[500px] rounded-xl bg-white border border-slate-200/90 p-5 sm:p-10 shadow-2xl relative overflow-hidden space-y-6 max-h-[92vh] overflow-y-auto">
             {/* Top Accent Gradient Bar */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-500" />
 

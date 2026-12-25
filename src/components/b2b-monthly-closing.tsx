@@ -1,29 +1,27 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Download,
-  FileSpreadsheet,
-  IndianRupee,
-  Loader2,
-  PlusCircle,
-  Printer,
-  Receipt,
-  RefreshCw,
-  Search,
-  TrendingUp,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+import ArrowDownLeft from "@icons-d2/react/icons/arrow-left-down-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import X from "@icons-d2/react/icons/close-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { printInvoiceElement } from "@/lib/print-invoice";
 import {
@@ -60,7 +58,10 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
   const printableRef = useRef<HTMLDivElement>(null);
   const requestSeqRef = useRef(0);
 
-  const currentUser = useMemo(() => (typeof window !== "undefined" ? getStoredUser() : null), []);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  useEffect(() => {
+    setCurrentUser(getStoredUser());
+  }, []);
   const userRole = String(currentUser?.role || "").toUpperCase().trim();
   const isB2bRole = userRole === "B2B";
 
@@ -456,7 +457,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
                 type="button"
                 size="sm"
                 onClick={() => setShowSettlementForm((v) => !v)}
-                className="h-10 rounded-xl text-xs font-bold gap-1.5 gradient-primary text-primary-foreground"
+                className="h-10 rounded-lg text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
                 <span>Record Payment</span>
@@ -555,7 +556,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
             <div>
               <div className="text-sm font-bold text-foreground flex flex-wrap items-center gap-2">
                 <span>{partner.name}</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary uppercase">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary uppercase">
                   {partner.rate_list_name || `Tier: ${partner.rate_tier || "HIGH"}`}
                 </span>
               </div>
@@ -703,7 +704,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
                             <div className="text-foreground font-medium line-clamp-2" title={pat.tests.join(", ")}>
                               {pat.tests.length > 0 ? pat.tests.join(", ") : "—"}
                             </div>
-                            <div className="text-[10px] text-muted-foreground mt-0.5">{pat.tests_count} test(s)</div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5">{pat.tests_count} test(s)</div>
                           </td>
                           <td className="py-3 px-4 align-top text-right font-mono text-muted-foreground">
                             {formatInrAmount(pat.mrp_amount)}
@@ -719,8 +720,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
                           </td>
                           <td className="py-3 px-4 align-top">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                pat.payment_status === "PAID"
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${pat.payment_status === "PAID"
                                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : pat.payment_status === "PARTIAL"
                                     ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
@@ -758,7 +758,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
                                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-border/60 bg-card text-xs"
                                   >
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-primary/10 text-primary">
+                                      <span className="px-2 py-0.5 rounded font-bold text-[11px] bg-primary/10 text-primary">
                                         {ev.method}
                                       </span>
                                       <span className="font-mono text-[11px] text-muted-foreground">{ev.transaction_id}</span>
@@ -810,8 +810,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
                       <td className="py-2.5 px-4 font-mono text-[11px]">{txn.transaction_id}</td>
                       <td className="py-2.5 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            isCredit ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${isCredit ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
                           }`}
                         >
                           {isCredit ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}

@@ -4,12 +4,28 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  LayoutDashboard, Users, FileText, Receipt, Menu, X,
-  FlaskConical, Settings, HelpCircle, LifeBuoy, Clock, TrendingUp,
-  Briefcase, ChevronDown, Wallet, Lock, Sparkles, ShieldAlert, Gift, Activity, Boxes,
-  Stethoscope, PanelLeftClose, PanelLeftOpen, Plus
-} from "lucide-react";
+import LayoutDashboard from "@icons-d2/react/icons/widget-2-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Menu from "@icons-d2/react/icons/hamburger-menu-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Settings from "@icons-d2/react/icons/settings-linear";
+import LifeBuoy from "@icons-d2/react/vadivam/icons/life-buoy";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Briefcase from "@icons-d2/react/icons/case-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Gift from "@icons-d2/react/icons/gift-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Boxes from "@icons-d2/react/icons/box-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import PanelLeftClose from "@icons-d2/react/icons/panel-left-close-linear";
+import PanelLeftOpen from "@icons-d2/react/icons/panel-left-open-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
 import { resolveWhiteLabelBranding } from "@/lib/white-label";
 import { isSubscriptionExpired } from "@/lib/subscription";
@@ -154,34 +170,45 @@ export default function Sidebar() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const [labProfile, setLabProfile] = useState<any>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("lis_cached_lab");
-        if (cached) return JSON.parse(cached);
-      } catch {}
-    }
-    return null;
-  });
+  const [labProfile, setLabProfile] = useState<any>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [isAiGuideOpen, setIsAiGuideOpen] = useState(false);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isTabletRail, setIsTabletRail] = useState(false);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTouchTimeRef = useRef<number>(0);
 
-  // Initialize collapse preference from localStorage
+  // Initialize cached lab, collapse preference, and 768-1023px tablet icon-rail mode cleanly after mount (prevents SSR hydration mismatch)
   useEffect(() => {
     try {
       if (typeof window !== "undefined") {
+        const cachedLab = localStorage.getItem("lis_cached_lab");
+        if (cachedLab) {
+          setLabProfile(JSON.parse(cachedLab));
+        }
         const stored = localStorage.getItem("lis_sidebar_collapsed");
         if (stored === "true") setIsCollapsed(true);
       }
     } catch {}
   }, []);
 
+  useEffect(() => {
+    const syncViewportRail = () => {
+      if (typeof window === "undefined") return;
+      const w = window.innerWidth;
+      setIsTabletRail(w >= 768 && w < 1024);
+    };
+    syncViewportRail();
+    window.addEventListener("resize", syncViewportRail);
+    return () => window.removeEventListener("resize", syncViewportRail);
+  }, []);
+
   const toggleCollapse = () => {
+    if (typeof window !== "undefined" && window.innerWidth >= 768 && window.innerWidth < 1024) {
+      return;
+    }
     setIsCollapsed((prev) => {
       const next = !prev;
       try {
@@ -565,56 +592,62 @@ export default function Sidebar() {
   }, [pathname, role]);
 
   const renderSidebar = (isMobile: boolean) => {
-    const collapsed = !isMobile && isCollapsed;
+    const collapsed = !isMobile && (isTabletRail || isCollapsed);
 
     return (
       <aside
         data-sidebar="true"
-        className={`flex h-full flex-col bg-card border-r border-border/70 overscroll-contain transition-all duration-300 ease-in-out ${
-          isMobile ? "w-[280px] max-w-[88vw]" : collapsed ? "w-[76px]" : "w-[280px]"
+        className={`flex h-full flex-col bg-card border-r border-border overscroll-contain transition-[width] duration-200 ease-in-out ${
+          isMobile ? "w-[260px] max-w-[88vw]" : collapsed ? "w-[64px]" : "w-[240px]"
         }`}
       >
         {/* Brand */}
         {collapsed ? (
-          <div className="flex h-[68px] items-center justify-center shrink-0 border-b border-border/60">
+          <div className="flex h-[68px] items-center justify-center shrink-0 border-b border-border">
             <button
               type="button"
-              onClick={toggleCollapse}
-              className="h-10 w-10 rounded-xl hover:bg-muted/80 text-muted-foreground hover:text-foreground flex items-center justify-center transition-all cursor-pointer relative group"
-              title="Expand Sidebar (Ctrl+B)"
-              aria-label="Expand Sidebar"
+              onClick={() => {
+                if (isTabletRail) {
+                  setIsOpen(true);
+                } else {
+                  toggleCollapse();
+                }
+              }}
+              className="h-10 w-10 rounded-md hover:bg-muted/80 text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer relative group"
+              title={isTabletRail ? "Open Navigation Drawer" : "Expand Sidebar (Ctrl+B)"}
+              aria-label={isTabletRail ? "Open Navigation Drawer" : "Expand Sidebar"}
             >
-              <div className="relative h-7 w-7 shrink-0 group-hover:scale-95 transition-transform">
+              <div className="relative h-7 w-7 shrink-0">
                 {branding.isWhiteLabelled && branding.brandLogoUrl && branding.brandLogoUrl !== "/onepath-logo.png" ? (
-                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-7 w-7 object-contain rounded" />
+                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-7 w-7 object-contain rounded-sm" />
                 ) : (
                   <Image src="/onepath-logo.png" alt={branding.brandName} fill sizes="28px" className="object-contain" />
                 )}
               </div>
-              <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
-                <PanelLeftOpen className="h-2.5 w-2.5" />
+              <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm bg-primary text-primary-foreground flex items-center justify-center">
+                <PanelLeftOpen strokeWidth={1.5} aria-hidden="true" className="h-2.5 w-2.5" />
               </span>
             </button>
           </div>
         ) : (
-          <div className="flex h-[68px] items-center justify-between px-5 shrink-0 border-b border-border/60">
-            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-[68px] items-center justify-between px-4 shrink-0 border-b border-border gap-2">
+            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="relative h-8 w-8 shrink-0">
                 {branding.isWhiteLabelled && branding.brandLogoUrl && branding.brandLogoUrl !== "/onepath-logo.png" ? (
-                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-8 w-8 object-contain rounded" />
+                  <img src={branding.brandLogoUrl} alt={branding.brandName} className="h-8 w-8 object-contain rounded-sm" />
                 ) : (
                   <Image src="/onepath-logo.png" alt={branding.brandName} fill sizes="32px" className="object-contain" />
                 )}
               </div>
-              <div className="flex items-center tracking-tight leading-none min-w-0">
+              <div className="flex items-center tracking-tight leading-snug min-w-0">
                 {branding.isWhiteLabelled ? (
-                  <span className="text-[16px] font-extrabold text-foreground tracking-tight truncate" title={branding.brandName}>
+                  <span className="text-[14.5px] font-bold text-foreground tracking-tight leading-tight line-clamp-2 break-words" title={branding.brandName}>
                     {branding.brandName}
                   </span>
                 ) : (
                   <>
-                    <span className="text-[17.5px] font-extrabold text-foreground tracking-tight">OnePath</span>
-                    <span className="text-[17.5px] font-bold text-primary ml-1 tracking-tight">Lab</span>
+                    <span className="text-[17px] font-bold text-foreground tracking-tight">OnePath</span>
+                    <span className="text-[17px] font-semibold text-primary ml-1 tracking-tight">Lab</span>
                   </>
                 )}
               </div>
@@ -623,11 +656,11 @@ export default function Sidebar() {
               <button
                 type="button"
                 onClick={toggleCollapse}
-                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+                className="h-8 w-8 shrink-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center transition-colors cursor-pointer"
                 title="Collapse Sidebar (Ctrl+B)"
                 aria-label="Collapse Sidebar"
               >
-                <PanelLeftClose className="h-4 w-4" />
+                <PanelLeftClose strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -640,10 +673,10 @@ export default function Sidebar() {
             <Link
               href="/dashboard/account/lab?tab=subscription"
               onClick={() => setIsOpen(false)}
-              className="h-10 w-10 flex items-center justify-center rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 shadow-xs hover:bg-rose-500/20 transition-all cursor-pointer"
+              className="h-10 w-10 flex items-center justify-center rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
               title="Plan Expired · Locked"
             >
-              <Lock className="h-4 w-4" />
+              <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
             </Link>
           ) : canAddPatient ? (
             <Link
@@ -654,22 +687,22 @@ export default function Sidebar() {
                   window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
                 }
               }}
-              className="h-10 w-10 flex items-center justify-center rounded-xl gradient-primary text-primary-foreground font-bold shadow-md ring-inset-top hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="h-10 w-10 flex items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
               title={isB2B ? "New Requisition (+)" : isCollectionCenter ? "Sample Entry (+)" : "Add Patient (+)"}
             >
-              <Plus className="h-5 w-5" />
+              <Plus strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
             </Link>
           ) : null}
         </div>
       ) : canAddPatient || effectiveLocked ? (
-        <div className="px-3.5 pt-4 pb-2">
+        <div className="px-3.5 pt-3.5 pb-2">
           {effectiveLocked ? (
             <Link
               href="/dashboard/account/lab?tab=subscription"
               onClick={() => setIsOpen(false)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-xs shadow-xs hover:bg-rose-500/20 transition-all cursor-pointer touch-manipulation"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-500/20 transition-colors cursor-pointer touch-manipulation"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Plan Expired · Locked</span>
             </Link>
           ) : (
@@ -681,9 +714,9 @@ export default function Sidebar() {
                   window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
                 }
               }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md ring-inset-top hover:-translate-y-px active:scale-[0.98] transition-all cursor-pointer touch-manipulation"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs active:scale-[0.99] transition-colors cursor-pointer touch-manipulation"
             >
-              <span className="text-base leading-none font-bold">+</span>
+              <Plus strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
               <span suppressHydrationWarning>
                 {isB2B
                   ? "New Requisition"
@@ -705,16 +738,16 @@ export default function Sidebar() {
             <Link
               href="/dashboard/account/lab?tab=subscription"
               onClick={() => setIsOpen(false)}
-              className="h-9 w-9 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 flex items-center justify-center shadow-2xs hover:bg-rose-500/25 transition-colors"
+              className="h-9 w-9 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-600 flex items-center justify-center hover:bg-rose-500/25 transition-colors"
               title="Plan Expired · Activate Plan Now"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
             </Link>
           </div>
         ) : (
-          <div className="mx-3.5 my-2 p-3 rounded-2xl bg-gradient-to-br from-rose-500/15 via-amber-500/10 to-transparent border border-rose-500/30 text-xs space-y-2 animate-pulse">
-            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-extrabold text-[12px]">
-              <Lock className="h-4 w-4 shrink-0" />
+          <div className="mx-3.5 my-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs space-y-2">
+            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-xs">
+              <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 shrink-0" />
               <span>Operations Locked</span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-tight">
@@ -723,9 +756,9 @@ export default function Sidebar() {
             <Link
               href="/dashboard/account/lab?tab=subscription"
               onClick={() => setIsOpen(false)}
-              className="w-full py-2 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-sm transition-all block text-center cursor-pointer touch-manipulation"
+              className="w-full py-2 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors block text-center cursor-pointer touch-manipulation"
             >
-              <Sparkles className="h-3 w-3" />
+              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Activate Plan Now →</span>
             </Link>
           </div>
@@ -734,11 +767,11 @@ export default function Sidebar() {
 
       {/* Nav */}
       <nav
-        className={`flex-1 ${collapsed ? "px-2 py-3 space-y-2" : "px-3.5 py-3 space-y-1"} overflow-y-auto overscroll-contain`}
+        className={`flex-1 ${collapsed ? "px-2 py-3 space-y-1.5" : "px-3 py-2.5 space-y-0.5"} overflow-y-auto overscroll-contain`}
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         {!collapsed ? (
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/50">
+          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {!isRoleResolved
               ? "Portal"
               : isB2B
@@ -759,22 +792,22 @@ export default function Sidebar() {
           <Link
             href="/dashboard/account/lab?tab=subscription"
             onClick={() => setIsOpen(false)}
-            className="group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-bold transition-all bg-primary/15 text-primary border border-primary/30 mb-2 shadow-xs touch-manipulation"
+            className="group relative flex items-center gap-3 px-3 py-2.5 rounded-md text-[13.5px] font-bold transition-colors bg-primary/10 text-primary border border-primary/30 mb-2 touch-manipulation"
           >
-            <Sparkles className="h-[18px] w-[18px] text-primary shrink-0" />
+            <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-[18px] w-[18px] text-primary shrink-0" />
             <span className="flex-1">Lab Subscription</span>
-            <span className="text-[10px] bg-primary text-primary-foreground font-extrabold px-2 py-0.5 rounded-full uppercase">
+            <span className="text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-sm uppercase">
               Active Screen
             </span>
           </Link>
         )}
 
         {!isRoleResolved ? (
-          <div className="space-y-2 px-1 py-2 animate-pulse">
+          <div className="space-y-2 px-1 py-2">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className={`flex items-center gap-3 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"} rounded-lg bg-muted/30`}>
-                <div className="h-4 w-4 rounded-md bg-muted/60 shrink-0" />
-                {!collapsed && <div className="h-3.5 bg-muted/50 rounded-md" style={{ width: `${55 + (i % 3) * 15}%` }} />}
+              <div key={i} className={`flex items-center gap-3 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"} rounded-md bg-muted/40`}>
+                <div className="h-4 w-4 rounded-sm bg-muted shrink-0" />
+                {!collapsed && <div className="h-3.5 bg-muted rounded-sm" style={{ width: `${55 + (i % 3) * 15}%` }} />}
               </div>
             ))}
           </div>
@@ -788,19 +821,23 @@ export default function Sidebar() {
                     <button
                       type="button"
                       onClick={() => {
-                        setIsCollapsed(false);
-                        try { localStorage.setItem("lis_sidebar_collapsed", "false"); } catch {}
+                        if (isTabletRail) {
+                          setIsOpen(true);
+                        } else {
+                          setIsCollapsed(false);
+                          try { localStorage.setItem("lis_sidebar_collapsed", "false"); } catch {}
+                        }
                         setExpandedItem(item.name);
                       }}
-                      className={`h-10 w-10 rounded-xl flex items-center justify-center transition-all cursor-pointer group relative ${
+                      className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer group relative ${
                         isChildActive
-                          ? "bg-primary/15 text-primary font-bold shadow-xs"
+                          ? "bg-primary/15 text-primary font-semibold"
                           : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                       }`}
                       title={`${item.name} (${item.children.length} sub-items)`}
                       aria-label={item.name}
                     >
-                      <item.icon className="h-5 w-5" />
+                      <item.icon strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
                       {isChildActive && (
                         <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary" />
                       )}
@@ -817,15 +854,15 @@ export default function Sidebar() {
                     onClick={(e) => {
                       if (effectiveLocked) handleLockedNavClick(e);
                     }}
-                    className={`h-10 w-10 rounded-xl flex items-center justify-center transition-all cursor-pointer relative ${
+                    className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer relative ${
                       active
-                        ? "bg-primary text-primary-foreground shadow-md"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                     }`}
                     title={item.name}
                     aria-label={item.name}
                   >
-                    <item.icon className="h-5 w-5" />
+                    <item.icon strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
                     {active && (
                       <span className="absolute -left-1 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-primary-foreground" />
                     )}
@@ -852,38 +889,42 @@ export default function Sidebar() {
                       lastTouchTimeRef.current = Date.now();
                     }}
                     aria-expanded={isExpanded}
-                    className={`group w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-all duration-200 cursor-pointer touch-manipulation select-none active:scale-[0.99] ${effectiveLocked
+                    className={`group w-full flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 cursor-pointer touch-manipulation select-none ${effectiveLocked
                       ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
                       : isChildActive
-                        ? "text-foreground font-semibold hover:bg-muted/40"
+                        ? "text-foreground font-semibold hover:bg-muted/50"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                       }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <item.icon
-                        className={`h-[18px] w-[18px] transition-transform duration-200 ${isChildActive ? "text-primary" : ""
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                        className={`h-[18px] w-[18px] shrink-0 ${isChildActive ? "text-primary" : ""
                           }`}
                       />
-                      <span>{item.name}</span>
+                      <span className="truncate">{item.name}</span>
                     </div>
                     {effectiveLocked ? (
-                      <Lock className="h-3.5 w-3.5 text-rose-500/70" />
+                      <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />
                     ) : (
                       <ChevronDown
-                        className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ease-in-out ${isExpanded ? "rotate-180 text-foreground" : "rotate-0"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                        className={`h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0 ${isExpanded ? "rotate-180 text-foreground" : "rotate-0"
                           }`}
                       />
                     )}
                   </button>
 
                   <div
-                    className={`grid transition-all duration-300 ease-in-out ${isExpanded
+                    className={`grid transition-all duration-200 ease-in-out ${isExpanded
                       ? "grid-rows-[1fr] opacity-100"
                       : "grid-rows-[0fr] opacity-0 pointer-events-none"
                       }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="pl-4 pr-1 space-y-1 border-l-2 border-border/70 ml-5 py-1">
+                      <div className="pl-3 pr-1 space-y-0.5 border-l border-border ml-5 py-1">
                         {item.children.map((child) => {
                           const childActive = !effectiveLocked && isActive(child.href);
                           return (
@@ -894,21 +935,21 @@ export default function Sidebar() {
                                 if (effectiveLocked) handleLockedNavClick(e);
                                 setIsOpen(false);
                               }}
-                              className={`flex items-center justify-between px-3 py-2 rounded-lg text-[12.5px] font-medium transition-colors touch-manipulation ${effectiveLocked
+                              className={`flex items-center justify-between px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors touch-manipulation ${effectiveLocked
                                 ? "opacity-50 text-muted-foreground hover:opacity-80"
                                 : childActive
-                                  ? "bg-primary/10 text-primary font-bold"
+                                  ? "bg-primary/10 text-primary font-semibold"
                                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                                 }`}
                             >
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
                                 <span
-                                  className={`h-1.5 w-1.5 rounded-full transition-colors ${childActive ? "bg-primary" : "bg-muted-foreground/40"
+                                  className={`h-1.5 w-1.5 rounded-full shrink-0 transition-colors ${childActive ? "bg-primary" : "bg-muted-foreground/40"
                                     }`}
                                 />
-                                <span>{child.name}</span>
+                                <span className="truncate">{child.name}</span>
                               </div>
-                              {effectiveLocked && <Lock className="h-3 w-3 text-rose-500/70" />}
+                              {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3 w-3 text-rose-500/70" />}
                             </Link>
                           );
                         })}
@@ -929,29 +970,31 @@ export default function Sidebar() {
                   if (effectiveLocked) handleLockedNavClick(e);
                   setIsOpen(false);
                 }}
-                className={`group relative flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-all duration-200 touch-manipulation select-none active:scale-[0.99] ${effectiveLocked
+                className={`group relative flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 touch-manipulation select-none ${effectiveLocked
                   ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
                   : active
-                    ? "bg-accent text-accent-foreground"
+                    ? "bg-accent text-accent-foreground font-semibold"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   {active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full gradient-primary" />
+                    <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
                   )}
                   <item.icon
-                    className={`h-[18px] w-[18px] transition-transform duration-200 group-hover:scale-110 ${active ? "text-primary" : ""
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                    className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""
                       }`}
                   />
-                  <span className="flex-1">{item.name}</span>
+                  <span className="flex-1 truncate">{item.name}</span>
                   {item.badge && (
-                    <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wide bg-emerald-600 text-white shadow-2xs">
+                    <span className="px-1.5 py-0.5 rounded-sm text-[11px] font-bold uppercase tracking-wide bg-primary text-primary-foreground">
                       {item.badge}
                     </span>
                   )}
                 </div>
-                {effectiveLocked && <Lock className="h-3.5 w-3.5 text-rose-500/70" />}
+                {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />}
               </Link>
             );
           }))}
@@ -959,25 +1002,25 @@ export default function Sidebar() {
 
       {/* Footer */}
       {collapsed ? (
-        <div className="p-2 border-t border-border/60 flex justify-center">
+        <div className="p-2 border-t border-border flex justify-center">
           <button
             type="button"
             onClick={() => {
               window.dispatchEvent(new CustomEvent("toggle-ai-guide"));
             }}
-            className={`h-10 w-10 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${isAiGuideOpen
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+            className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isAiGuideOpen
+              ? "bg-primary text-primary-foreground"
+              : "bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25"
               }`}
             title="OnePath LIS AI Assistant & Guide"
             aria-label="LIS AI Assistant"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       ) : (
-        <div className="p-3.5 space-y-2.5 border-t border-border/60">
-          {/* LIS AI Assistant Button (Moved from bottom-right to bottom-left sidebar) */}
+        <div className="p-3 border-t border-border">
+          {/* LIS AI Assistant Button */}
           <button
             type="button"
             onClick={() => {
@@ -986,25 +1029,25 @@ export default function Sidebar() {
                 setIsOpen(false);
               }
             }}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs group active:scale-[0.98] ${isAiGuideOpen
-              ? "bg-primary text-primary-foreground border-primary shadow-sm"
-              : "bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/25 dark:border-emerald-500/35 text-foreground"
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-md border transition-colors duration-150 cursor-pointer group ${isAiGuideOpen
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-primary/5 hover:bg-primary/10 border-primary/25 text-foreground"
               }`}
             title="OnePath LIS AI Assistant & Guide"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-xs transition-transform group-hover:scale-105 ${isAiGuideOpen
+                className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${isAiGuideOpen
                   ? "bg-white/20 text-white"
-                  : "bg-emerald-600 text-white"
+                  : "bg-primary text-primary-foreground"
                   }`}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col text-left leading-tight min-w-0">
-                <span className="text-[12.5px] font-bold truncate">LIS AI Assistant</span>
+                <span className="text-xs font-semibold truncate">LIS AI Assistant</span>
                 <span
-                  className={`text-[10px] font-medium truncate ${isAiGuideOpen ? "text-primary-foreground/85" : "text-muted-foreground"
+                  className={`text-[11px] font-medium truncate ${isAiGuideOpen ? "text-primary-foreground/85" : "text-muted-foreground"
                     }`}
                 >
                   {isAiGuideOpen ? "Click to Close" : "Interactive Lab Guide"}
@@ -1012,9 +1055,9 @@ export default function Sidebar() {
               </div>
             </div>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 transition-colors ${isAiGuideOpen
+              className={`text-[11px] px-2 py-0.5 rounded-sm font-semibold shrink-0 transition-colors ${isAiGuideOpen
                 ? "bg-white/20 text-white"
-                : "bg-emerald-600 text-white shadow-2xs group-hover:bg-emerald-700"
+                : "bg-primary text-primary-foreground group-hover:bg-primary/90"
                 }`}
             >
               {isAiGuideOpen ? "Active" : "Ask AI"}
@@ -1030,11 +1073,11 @@ export default function Sidebar() {
     <>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`fixed top-3.5 left-3.5 z-50 h-10 w-10 flex items-center justify-center rounded-xl bg-card/95 backdrop-blur-md border border-border/90 text-foreground md:hidden shadow-elevated transition-all active:scale-95 cursor-pointer touch-manipulation ${isOpen ? "opacity-0 pointer-events-none" : "opacity-100"
+        className={`fixed top-3 left-3 z-50 h-11 w-11 flex items-center justify-center rounded-md bg-card border border-border text-foreground md:hidden transition-colors cursor-pointer touch-manipulation ${isOpen ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         aria-label="Toggle Menu"
       >
-        <Menu className="h-5 w-5" />
+        <Menu strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
       </button>
 
       {isOpen && (
@@ -1044,7 +1087,7 @@ export default function Sidebar() {
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="fixed inset-0 z-40 bg-[hsl(165_30%_6%/0.5)] backdrop-blur-sm md:hidden touch-none overscroll-none"
+          className="fixed inset-0 z-40 bg-[hsl(160_32%_6%/0.48)] md:hidden touch-none overscroll-none"
         />
       )}
 

@@ -2,13 +2,29 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import {
-  Stethoscope, Smartphone, Send, CheckCircle2,
-  AlertCircle, Search, Phone, ShieldCheck, Check,
-  X, UserPlus, Building2, GraduationCap, ChevronRight,
-  MessageCircle, Loader2, Edit3, Trash2, ExternalLink, Copy, AlertTriangle,
-  Mail
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import UserPlus from "@icons-d2/react/icons/user-plus-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import GraduationCap from "@icons-d2/react/vadivam/icons/award";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import MessageCircle from "@icons-d2/react/icons/chat-round-line-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Edit3 from "@icons-d2/react/icons/pen-2-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -208,13 +224,11 @@ export default function DoctorPortalManagementPage() {
     }
   };
 
-  // Revoke or suspend portal access
-  const handleRevokeAccess = async (doc: DoctorPortalItem) => {
-    if (!doc.id) return;
-    if (!confirm(`Are you sure you want to suspend/revoke portal access for ${doc.name}? They will no longer be able to log in.`)) {
-      return;
-    }
+  const [docToRevoke, setDocToRevoke] = useState<DoctorPortalItem | null>(null);
 
+  // Revoke or suspend portal access
+  const executeRevokeAccess = async (doc: DoctorPortalItem) => {
+    if (!doc.id) return;
     try {
       setGeneratingId(doc.id);
       const res = await fetchFromLaravel(`/doctors/${doc.id}/portal-token`, {
@@ -233,6 +247,11 @@ export default function DoctorPortalManagementPage() {
     } finally {
       setGeneratingId(null);
     }
+  };
+
+  const handleRevokeAccess = (doc: DoctorPortalItem) => {
+    if (!doc.id) return;
+    setDocToRevoke(doc);
   };
 
   // Filtered doctors
@@ -276,7 +295,7 @@ export default function DoctorPortalManagementPage() {
             Referral Doctors Digital Network
           </p>
         </div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
           Doctor Portal Access & WhatsApp Links
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -404,22 +423,22 @@ export default function DoctorPortalManagementPage() {
                         {doc.name}
                       </h3>
                       {doc.degree && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                           {doc.degree}
                         </span>
                       )}
                       {doc.specialty && (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
                           {doc.specialty}
                         </span>
                       )}
                       {hasActiveLink ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Active Portal</span>
                         </span>
                       ) : (
-                        <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                        <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                           Setup Needed
                         </span>
                       )}
@@ -551,7 +570,7 @@ export default function DoctorPortalManagementPage() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
-              <p className="text-[10.5px] text-muted-foreground mt-1">
+              <p className="text-[11px] text-muted-foreground mt-1">
                 Doctor can log in using this email address and the portal password.
               </p>
             </div>
@@ -573,7 +592,7 @@ export default function DoctorPortalManagementPage() {
                   className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
               </div>
-              <p className="text-[10.5px] text-muted-foreground mt-1">
+              <p className="text-[11px] text-muted-foreground mt-1">
                 Used for phone number login, WhatsApp OTP, and 1-click report links.
               </p>
             </div>
@@ -615,7 +634,7 @@ export default function DoctorPortalManagementPage() {
                   Default Password: <strong className="font-mono text-foreground">onepathlab</strong>
                 </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                 Auto Assigned
               </span>
             </div>
@@ -736,6 +755,20 @@ export default function DoctorPortalManagementPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(docToRevoke)}
+        onOpenChange={(open) => {
+          if (!open) setDocToRevoke(null);
+        }}
+        title="Revoke Portal Access"
+        description={`Are you sure you want to suspend/revoke portal access for ${docToRevoke?.name || "this doctor"}? They will no longer be able to log in.`}
+        confirmLabel="Revoke Access"
+        variant="destructive"
+        onConfirm={() => {
+          if (docToRevoke) return executeRevokeAccess(docToRevoke);
+        }}
+      />
     </div>
   );
 }

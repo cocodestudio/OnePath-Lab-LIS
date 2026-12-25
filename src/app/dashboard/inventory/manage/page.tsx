@@ -3,15 +3,43 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  Boxes, Plus, Search, Check, Edit2, Trash2, Tag, IndianRupee,
-  FlaskConical, CheckCircle2, AlertCircle, X, ChevronRight,
-  ChevronLeft, RefreshCw, Sparkles, Layers, FileSpreadsheet,
-  ArrowDownLeft, ArrowUpRight, History, Sliders, Warehouse,
-  Truck, Building2, Phone, Mail, FileText, ArrowLeft,
-  Calendar, ThermometerSnowflake, ShieldCheck, AlertTriangle, Package,
-  Settings2, PlusCircle
-} from "lucide-react";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Edit2 from "@icons-d2/react/icons/pen-2-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import ArrowDownLeft from "@icons-d2/react/icons/arrow-left-down-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import History from "@icons-d2/react/icons/history-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import Warehouse from "@icons-d2/react/vadivam/icons/warehouse";
+import Truck from "@icons-d2/react/icons/delivery-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ThermometerSnowflake from "@icons-d2/react/vadivam/icons/thermometer-snowflake";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import Package from "@icons-d2/react/vadivam/icons/package";
+import Settings2 from "@icons-d2/react/icons/settings-minimalistic-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -623,10 +651,15 @@ export default function ManageInventoryPage() {
     }
   };
 
-  const handleDeleteItem = async (item: InventoryItem) => {
-    if (!confirm(`Are you sure you want to deactivate/delete "${item.name}"?`)) {
-      return;
-    }
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void> | void;
+  }>({ open: false, title: "", description: "", confirmLabel: "Confirm", onConfirm: () => {} });
+
+  const executeDeleteItem = async (item: InventoryItem) => {
     try {
       const res = await fetchFromLaravel(`/inventory/items/${item.id}`, {
         method: "DELETE",
@@ -640,6 +673,16 @@ export default function ManageInventoryPage() {
     } catch (err: any) {
       toast.error(err?.message || "An error occurred");
     }
+  };
+
+  const handleDeleteItem = (item: InventoryItem) => {
+    setConfirmState({
+      open: true,
+      title: "Delete Inventory Item",
+      description: `Are you sure you want to deactivate/delete "${item.name}"?`,
+      confirmLabel: "Delete Item",
+      onConfirm: () => executeDeleteItem(item),
+    });
   };
 
   // 5. Vendor Handlers
@@ -687,10 +730,7 @@ export default function ManageInventoryPage() {
     }
   };
 
-  const handleDeleteVendor = async (vendor: InventoryVendor) => {
-    if (!confirm(`Are you sure you want to delete vendor "${vendor.companyName}"?`)) {
-      return;
-    }
+  const executeDeleteVendor = async (vendor: InventoryVendor) => {
     try {
       const res = await fetchFromLaravel(`/inventory/vendors/${vendor.id}`, {
         method: "DELETE",
@@ -704,6 +744,16 @@ export default function ManageInventoryPage() {
     } catch (err: any) {
       toast.error(err?.message || "An error occurred");
     }
+  };
+
+  const handleDeleteVendor = (vendor: InventoryVendor) => {
+    setConfirmState({
+      open: true,
+      title: "Delete Vendor",
+      description: `Are you sure you want to delete vendor "${vendor.companyName}"?`,
+      confirmLabel: "Delete Vendor",
+      onConfirm: () => executeDeleteVendor(vendor),
+    });
   };
 
   // Filtered items in master catalog
@@ -737,7 +787,7 @@ export default function ManageInventoryPage() {
               <Sliders className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Manage Laboratory Inventory
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -758,7 +808,7 @@ export default function ManageInventoryPage() {
             variant="default"
             size="sm"
             onClick={openCreateItem}
-            className="h-9 sm:h-10 text-xs font-bold gap-1.5 gradient-primary shadow-xs"
+            className="h-9 sm:h-10 text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             <Plus className="h-4 w-4" />
             <span>+ Add New Item</span>
@@ -832,7 +882,7 @@ export default function ManageInventoryPage() {
       {/* TAB 1: STOCK IN (PURCHASE ENTRY) - EDGE TO EDGE FULL WIDTH */}
       {activeTab === "stock_in" && (
         <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <Card className="xl:col-span-8 border-border/70 shadow-xs bg-card/60 backdrop-blur-xs">
+          <Card className="xl:col-span-8 border-border/80 bg-card">
             <CardHeader className="pb-4 sm:pb-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -1013,7 +1063,7 @@ export default function ManageInventoryPage() {
                   <Button
                     type="submit"
                     disabled={submittingIn}
-                    className="text-xs sm:text-sm font-bold gradient-primary shadow-sm h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
+                    className="text-xs sm:text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
                   >
                     <ArrowDownLeft className="h-4 w-4" />
                     <span>{submittingIn ? "Recording Inward..." : "Save Stock Inward Entry"}</span>
@@ -1025,7 +1075,7 @@ export default function ManageInventoryPage() {
 
           {/* Side Helper Card (Full Height & Full Width in Column) */}
           <div className="xl:col-span-4 space-y-4">
-            <Card className="border-border/70 bg-card/60 backdrop-blur-xs shadow-xs">
+            <Card className="border-border/80 bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-1.5 text-foreground">
                   <Package className="h-4 w-4 text-primary" />
@@ -1099,7 +1149,7 @@ export default function ManageInventoryPage() {
       {/* TAB 2: STOCK OUT (CONSUMPTION LOGGING) - EDGE TO EDGE FULL WIDTH */}
       {activeTab === "stock_out" && (
         <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <Card className="xl:col-span-8 border-border/70 shadow-xs bg-card/60 backdrop-blur-xs">
+          <Card className="xl:col-span-8 border-border/80 bg-card">
             <CardHeader className="pb-4 sm:pb-5">
               <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-foreground font-bold">
                 <ArrowUpRight className="h-5 w-5 text-amber-500" />
@@ -1217,7 +1267,7 @@ export default function ManageInventoryPage() {
                   <Button
                     type="submit"
                     disabled={submittingOut || !selectedOutItem || selectedOutItem.totalStock <= 0}
-                    className="text-xs sm:text-sm font-bold gradient-primary shadow-sm h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
+                    className="text-xs sm:text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
                   >
                     <ArrowUpRight className="h-4 w-4" />
                     <span>{submittingOut ? "Deducting Stock..." : "Log Stock Outward"}</span>
@@ -1229,7 +1279,7 @@ export default function ManageInventoryPage() {
 
           {/* Balance Preview Card (Full Width in Column) */}
           <div className="xl:col-span-4 space-y-4">
-            <Card className="border-border/70 bg-card/60 backdrop-blur-xs shadow-xs">
+            <Card className="border-border/80 bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-1.5 text-foreground">
                   <Warehouse className="h-4 w-4 text-primary" />
@@ -1290,7 +1340,7 @@ export default function ManageInventoryPage() {
       {/* TAB 3: PHYSICAL AUDIT ADJUSTMENT - FULL WIDTH EDGE-TO-EDGE */}
       {activeTab === "adjustment" && (
         <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <Card className="xl:col-span-8 border-border/70 shadow-xs bg-card/60 backdrop-blur-xs">
+          <Card className="xl:col-span-8 border-border/80 bg-card">
             <CardHeader className="pb-4 sm:pb-5">
               <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-foreground font-bold">
                 <Sliders className="h-5 w-5 text-sky-500" />
@@ -1386,7 +1436,7 @@ export default function ManageInventoryPage() {
                   <Button
                     type="submit"
                     disabled={submittingAdj || !adjItemId || !adjBatchId}
-                    className="text-xs sm:text-sm font-bold gradient-primary shadow-sm h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
+                    className="text-xs sm:text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-10 sm:h-11 px-7 gap-2 w-full sm:w-auto"
                   >
                     <Check className="h-4 w-4" />
                     <span>{submittingAdj ? "Reconciling..." : "Reconcile Stock Count"}</span>
@@ -1398,7 +1448,7 @@ export default function ManageInventoryPage() {
 
           {/* Real-time Variance Preview Card */}
           <div className="xl:col-span-4 space-y-4">
-            <Card className="border-border/70 bg-card/60 backdrop-blur-xs shadow-xs">
+            <Card className="border-border/80 bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-1.5 text-foreground">
                   <Sliders className="h-4 w-4 text-primary" />
@@ -1501,7 +1551,7 @@ export default function ManageInventoryPage() {
               <Button
                 size="sm"
                 onClick={openCreateItem}
-                className="h-10 text-xs font-bold gap-1.5 gradient-primary shadow-xs"
+                className="h-10 text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Plus className="h-4 w-4" />
                 <span>+ Add Item to Master</span>
@@ -1518,18 +1568,18 @@ export default function ManageInventoryPage() {
               </Card>
             ) : (
               filteredCatalogItems.map((item) => (
-                <Card key={item.id} className="border-border/70 shadow-xs bg-card/60 backdrop-blur-xs overflow-hidden">
+                <Card key={item.id} className="border-border/80 bg-card overflow-hidden">
                   <CardContent className="p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-extrabold text-foreground text-sm leading-snug">{item.name}</h3>
+                        <h3 className="font-bold text-foreground text-sm leading-snug">{item.name}</h3>
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
                           {item.code && (
-                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
+                            <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
                               {item.code}
                             </span>
                           )}
-                          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border/50">
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border/50">
                             {item.category}
                           </span>
                           {item.brand && (
@@ -1560,15 +1610,15 @@ export default function ManageInventoryPage() {
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-[11px]">
                       <div>
-                        <span className="text-[9.5px] uppercase font-bold text-muted-foreground block">Unit</span>
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground block">Unit</span>
                         <span className="font-semibold text-foreground">{item.uom}</span>
                       </div>
                       <div>
-                        <span className="text-[9.5px] uppercase font-bold text-muted-foreground block">Min Stock</span>
-                        <span className="font-extrabold text-foreground">{item.minStockAlert}</span>
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground block">Min Stock</span>
+                        <span className="font-bold text-foreground tabular-nums">{item.minStockAlert}</span>
                       </div>
                       <div>
-                        <span className="text-[9.5px] uppercase font-bold text-muted-foreground block">Storage</span>
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground block">Storage</span>
                         <span className="text-muted-foreground truncate block">{item.storageTemp || "Ambient"}</span>
                       </div>
                     </div>
@@ -1579,7 +1629,7 @@ export default function ManageInventoryPage() {
           </div>
 
           {/* Desktop Table (Visible on screens >= 768px) */}
-          <Card className="hidden md:block border-border/70 shadow-xs overflow-hidden bg-card/60 backdrop-blur-xs w-full">
+          <Card className="hidden md:block border-border/80 overflow-hidden bg-card w-full">
             <div className="table-responsive-container w-full">
               <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[950px]">
                 <thead>
@@ -1608,7 +1658,7 @@ export default function ManageInventoryPage() {
                           <div className="text-sm font-bold text-foreground leading-snug">{item.name}</div>
                           {item.code && (
                             <div className="mt-1">
-                              <span className="text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
+                              <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
                                 {item.code}
                               </span>
                             </div>
@@ -1669,7 +1719,7 @@ export default function ManageInventoryPage() {
             <Button
               size="sm"
               onClick={() => setIsVendorModalOpen(true)}
-              className="h-10 text-xs font-bold gap-1.5 gradient-primary shadow-xs"
+              className="h-10 text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               <Plus className="h-4 w-4" />
               <span>+ Register Vendor</span>
@@ -1683,7 +1733,7 @@ export default function ManageInventoryPage() {
               </div>
             ) : (
               vendors.map((vendor) => (
-                <Card key={vendor.id} className="border-border/70 shadow-xs bg-card/60 backdrop-blur-xs flex flex-col justify-between">
+                <Card key={vendor.id} className="border-border/80 bg-card flex flex-col justify-between">
                   <CardContent className="p-4 sm:p-5 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -1913,7 +1963,7 @@ export default function ManageInventoryPage() {
                 type="submit"
                 size="sm"
                 disabled={submittingItem}
-                className="text-xs font-bold gradient-primary h-9 sm:h-10 px-6"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-9 sm:h-10 px-6"
               >
                 {submittingItem ? "Saving..." : "Save Item"}
               </Button>
@@ -1974,7 +2024,7 @@ export default function ManageInventoryPage() {
               <Button
                 type="submit"
                 size="sm"
-                className="text-xs font-bold gradient-primary h-9 px-5 gap-1.5"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-9 px-5 gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add &amp; Select</span>
@@ -2079,7 +2129,7 @@ export default function ManageInventoryPage() {
                 type="submit"
                 size="sm"
                 disabled={submittingVendor}
-                className="text-xs font-bold gradient-primary h-9 px-6"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-9 px-6"
               >
                 {submittingVendor ? "Saving..." : "Save Vendor"}
               </Button>
@@ -2087,6 +2137,16 @@ export default function ManageInventoryPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmState.open}
+        onOpenChange={(open) => setConfirmState((prev) => ({ ...prev, open }))}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel={confirmState.confirmLabel}
+        variant="destructive"
+        onConfirm={confirmState.onConfirm}
+      />
     </div>
   );
 }

@@ -2,20 +2,18 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import {
-  Stethoscope,
-  IndianRupee,
-  Users,
-  TrendingUp,
-  ArrowUpRight,
-  FlaskConical,
-  Receipt,
-  Layers,
-  ChevronRight,
-  Info,
-  Calendar,
-  Sparkles,
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -239,7 +237,7 @@ export function DoctorShareExpensesWidget({
               <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
                 <Stethoscope className="h-4 w-4" />
               </div>
-              <h3 className="font-display text-base sm:text-lg font-semibold text-foreground truncate">
+              <h3 className="text-base sm:text-lg font-semibold text-foreground truncate">
                 Doctor Share & Expenses Ledger
               </h3>
             </div>
@@ -264,50 +262,50 @@ export function DoctorShareExpensesWidget({
         {/* 3 Core Monthly KPI Badges - Responsive across Mobile and Desktop */}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
           {/* 1. Total Expenses (Test count * per test cost) */}
-          <div className="p-2 sm:p-3 rounded-xl border bg-amber-500/5 border-amber-500/20 text-amber-900 dark:text-amber-200">
+          <div className="p-2.5 sm:p-3 rounded-lg border bg-amber-500/5 border-amber-500/20 text-amber-900 dark:text-amber-200">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
-              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 truncate">
                 Total Expenses
               </span>
-              <FlaskConical className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
+              <FlaskConical className="h-3.5 w-3.5 text-amber-500 shrink-0" />
             </div>
-            <p className="font-display text-xs sm:text-base font-bold text-foreground tnum truncate">
+            <p className="text-xs sm:text-base font-bold text-foreground tnum tabular-nums truncate">
               ₹{Number(totalTestExpenses || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
             </p>
-            <span className="text-[9px] sm:text-[10px] text-muted-foreground truncate block mt-0.5">
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               {totalConductedCount > 0 ? `${totalConductedCount} tests` : "Cost basis"}
             </span>
           </div>
 
           {/* 2. Doctor Share (Total doctor incentives) */}
-          <div className="p-2 sm:p-3 rounded-xl border bg-indigo-500/5 border-indigo-500/20 text-indigo-900 dark:text-indigo-200">
+          <div className="p-2.5 sm:p-3 rounded-lg border bg-indigo-500/5 border-indigo-500/20 text-indigo-900 dark:text-indigo-200">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
-              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400 truncate">
                 Dr. Share
               </span>
-              <Stethoscope className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-500 shrink-0" />
+              <Stethoscope className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
             </div>
-            <p className="font-display text-xs sm:text-base font-bold text-indigo-600 dark:text-indigo-400 tnum truncate">
+            <p className="text-xs sm:text-base font-bold text-indigo-600 dark:text-indigo-400 tnum tabular-nums truncate">
               ₹{Number(doctorCommission || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
             </p>
-            <span className="text-[9px] sm:text-[10px] text-muted-foreground truncate block mt-0.5">
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               Incentives
             </span>
           </div>
 
           {/* 3. Total Doctor Referrals */}
-          <div className="p-2 sm:p-3 rounded-xl border bg-teal-500/5 border-teal-500/20 text-teal-900 dark:text-teal-200">
+          <div className="p-2.5 sm:p-3 rounded-lg border bg-teal-500/5 border-teal-500/20 text-teal-900 dark:text-teal-200">
             <div className="flex items-center justify-between text-muted-foreground mb-1">
-              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400 truncate">
                 Dr. Referrals
               </span>
-              <Users className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-teal-500 shrink-0" />
+              <Users className="h-3.5 w-3.5 text-teal-500 shrink-0" />
             </div>
-            <p className="font-display text-xs sm:text-base font-bold text-foreground tnum truncate">
+            <p className="text-xs sm:text-base font-bold text-foreground tnum tabular-nums truncate">
               {Number(doctorReferralsCount || 0).toLocaleString("en-IN")}
-              <span className="text-[10px] sm:text-xs font-normal text-muted-foreground ml-0.5 sm:ml-1">Cases</span>
+              <span className="text-[11px] sm:text-xs font-normal text-muted-foreground ml-0.5 sm:ml-1">Cases</span>
             </p>
-            <span className="text-[9px] sm:text-[10px] text-muted-foreground truncate block mt-0.5">
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               Referred
             </span>
           </div>
@@ -396,7 +394,7 @@ export function DoctorShareExpensesWidget({
             ₹{Number(netMargin || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
           </span>
           {netMarginPercent > 0 && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+            <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
               {netMarginPercent}%
             </span>
           )}

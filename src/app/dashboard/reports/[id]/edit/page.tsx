@@ -8,17 +8,51 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ClinicalResultDropdown } from "@/components/clinical-result-dropdown";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
-import {
-  FlaskConical, ArrowLeft, Loader2, CheckCircle2, AlertTriangle,
-  User, AlertCircle, TrendingUp, History, ExternalLink, ClipboardList, Plus, Trash2,
-  Search, ChevronDown, ChevronRight, ChevronLeft, FileText, Eye, Edit, Pencil, Building2, Phone, Calendar, Receipt, Printer,
-  MessageSquare, FileEdit, Sparkles, CheckCheck, Calculator, Zap, X, Check, Save,
-  Shield, Mail, MapPin, Stethoscope, BadgeCheck, CreditCard, Clock, Hash, Activity, Boxes,
-  Cpu, Radio, RefreshCw, HardDrive, Sliders
-} from "lucide-react";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ClipboardList from "@icons-d2/react/icons/clipboard-list-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Pencil from "@icons-d2/react/icons/pen-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import FileEdit from "@icons-d2/react/icons/file-pen-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import CheckCheck from "@icons-d2/react/icons/check-read-linear";
+import Calculator from "@icons-d2/react/vadivam/icons/calculator";
+import Zap from "@icons-d2/react/vadivam/icons/zap";
+import X from "@icons-d2/react/icons/close-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Boxes from "@icons-d2/react/icons/box-linear";
+import Cpu from "@icons-d2/react/vadivam/icons/cpu";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import HardDrive from "@icons-d2/react/vadivam/icons/hard-drive";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -78,6 +112,14 @@ function ResultEntryContent() {
   const toast = useToast();
 
   const [report, setReport] = useState<Report | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: "default" | "destructive";
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
 
   // Sibling report sequence for fast "Previous" and "Save & Next" navigation
   const cachedReports = useMemo(() => {
@@ -1217,20 +1259,29 @@ function ResultEntryContent() {
   };
   const filteredGroups = getFilteredGroupedTests();
 
-  const handleRemoveTest = async (mainTestId: string) => {
-    if (!confirm("Are you sure you want to remove this test from the report?")) return;
-    setModifyingTest(true);
-    try {
-      await fetchFromLaravel(`/reports/${reportId}/tests?mainTestId=${mainTestId}&main_test_id=${mainTestId}`, {
-        method: "DELETE"
-      });
-      toast.success("Success", "Test removed successfully.");
-      await fetchReport();
-    } catch (err: any) {
-      toast.error("Error", err.message || "Failed to remove test");
-    } finally {
-      setModifyingTest(false);
-    }
+  const handleRemoveTest = (mainTestId: string) => {
+    setConfirmDialog({
+      open: true,
+      title: "Remove Test from Report",
+      description: "Are you sure you want to remove this test and its parameter results from the report?",
+      confirmLabel: "Remove Test",
+      variant: "destructive",
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setModifyingTest(true);
+        try {
+          await fetchFromLaravel(`/reports/${reportId}/tests?mainTestId=${mainTestId}&main_test_id=${mainTestId}`, {
+            method: "DELETE"
+          });
+          toast.success("Success", "Test removed successfully.");
+          await fetchReport();
+        } catch (err: any) {
+          toast.error("Error", err.message || "Failed to remove test");
+        } finally {
+          setModifyingTest(false);
+        }
+      },
+    });
   };
 
   // Open Edit Reference Range Dialog
@@ -2005,7 +2056,7 @@ function ResultEntryContent() {
               </Button>
             </Link>
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">Enter Results</h1>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">Enter Results</h1>
               <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Enter laboratory parameters, remarks, and clinical findings below.</p>
             </div>
           </div>
@@ -2019,45 +2070,45 @@ function ResultEntryContent() {
                 setIsMachineModalOpen(true);
                 fetchMachineResults();
               }}
-              className="h-10 px-4 gap-2 font-bold shadow-2xs cursor-pointer border-emerald-500/40 bg-emerald-50/60 hover:bg-emerald-100/70 text-emerald-800 rounded-xl"
+              className="h-10 px-4 gap-2 font-semibold cursor-pointer border-primary/35 bg-primary/5 hover:bg-primary/10 text-primary rounded-md"
               title="Import and auto-populate results from connected Cell Counter or Biochemistry Analyzer"
             >
-              <Cpu className="h-4 w-4 text-emerald-600 animate-pulse" />
+              <Cpu className="h-4 w-4 text-primary" />
               <span>Fetch from Machine</span>
             </Button>
           </div>
         </div>
 
         {/* Patient Ribbon with View Details Button */}
-        <div className="bg-card border border-border/70 rounded-xl p-5 shadow-card flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div className="bg-card border border-border rounded-lg p-4 sm:p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-accent flex items-center justify-center text-primary shrink-0">
-              <User className="h-6 w-6" />
+            <div className="w-11 h-11 rounded-md bg-accent flex items-center justify-center text-primary shrink-0">
+              <User className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display text-lg font-semibold text-foreground leading-none">{report.patient.name}</h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-muted text-muted-foreground uppercase">
+                <h2 className="text-lg font-semibold text-foreground leading-none">{report.patient.name}</h2>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-muted text-muted-foreground uppercase">
                   {report.patient.gender}, {report.patient.age}y
                 </span>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider ${
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold uppercase tracking-wider ${
                   report.status === "APPROVED" || report.status === "COMPLETED"
-                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                    ? "bg-primary/10 text-primary border border-primary/25"
                     : report.status === "FINAL"
                     ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30"
                     : report.status === "IN_PROGRESS"
-                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30"
                     : report.status === "NEW"
                     ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30"
                     : "bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-500/30"
                 }`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${
                     report.status === "APPROVED" || report.status === "COMPLETED"
-                      ? "bg-emerald-500"
+                      ? "bg-primary"
                       : report.status === "FINAL"
                       ? "bg-blue-500"
                       : report.status === "IN_PROGRESS"
-                      ? "bg-amber-500 animate-pulse"
+                      ? "bg-amber-500"
                       : report.status === "NEW"
                       ? "bg-sky-500"
                       : "bg-slate-400"
@@ -2065,19 +2116,19 @@ function ResultEntryContent() {
                   {report.status === "IN_PROGRESS" ? "In Progress" : report.status === "NEW" ? "New" : report.status}
                 </span>
                 {activePackageName && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
                     <Boxes className="h-3 w-3" />
                     <span>Package: {activePackageName}</span>
                   </span>
                 )}
                 {((report.patient as any)?.abhaAddress || (report.patient as any)?.abha_address || (report.patient as any)?.abhaNumber || (report.patient as any)?.abha_number) && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
-                    <Shield className="h-3 w-3 text-emerald-600" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25">
+                    <Shield className="h-3 w-3 text-primary" />
                     <span>ABHA: {(report.patient as any)?.abhaAddress || (report.patient as any)?.abha_address || (report.patient as any)?.abhaNumber || (report.patient as any)?.abha_number}</span>
                   </span>
                 )}
                 {(report.abdmStatus === "LINKED" || (report as any)?.abdm_status === "LINKED") && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-teal-600 text-white shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-primary text-primary-foreground">
                     <CheckCircle2 className="h-3 w-3" />
                     <span>ABDM M2 Synced</span>
                   </span>
@@ -2282,9 +2333,17 @@ function ResultEntryContent() {
                                                 <button
                                                   type="button"
                                                   onClick={() => {
-                                                    if (window.confirm("Reload master template from Test Master? This will reset the editor table back to the original master definition.")) {
-                                                      handleValueChange(item.id, item.test.interpretation || "");
-                                                    }
+                                                    setConfirmDialog({
+                                                      open: true,
+                                                      title: "Reload Master Template",
+                                                      description: "Reload master template from Test Master? This will reset the editor table back to the original master definition.",
+                                                      confirmLabel: "Reload Template",
+                                                      variant: "default",
+                                                      onConfirm: () => {
+                                                        setConfirmDialog(null);
+                                                        handleValueChange(item.id, item.test.interpretation || "");
+                                                      },
+                                                    });
                                                   }}
                                                   className="text-xs font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 cursor-pointer bg-background hover:bg-muted px-2.5 py-1 rounded-md border border-border/60 transition-colors shadow-2xs"
                                                   title="Click to reload the template originally saved in Test Master"
@@ -2788,7 +2847,7 @@ function ResultEntryContent() {
           </div>
 
           {/* Sticky Bottom Action Footer with Cancel, Previous, Print, Final, In Progress, and Approve & Next Buttons */}
-          <div className="sticky bottom-0 z-30 mt-auto bg-card/95 backdrop-blur-md border-t border-x border-border/90 rounded-t-2xl rounded-b-none p-3 sm:p-4 shadow-[0_-8px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-8px_20px_rgba(0,0,0,0.3)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 safe-pb">
+          <div className="sticky bottom-0 z-30 mt-auto bg-card border-t border-x border-border rounded-t-lg rounded-b-none p-3 sm:p-4 shadow-overlay flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 safe-pb">
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <Link href="/dashboard/reports" className="w-full sm:w-auto">
                 <Button type="button" variant="outline" disabled={saving} className="cursor-pointer w-full sm:w-auto h-9 sm:h-10 text-xs font-semibold">
@@ -2887,20 +2946,20 @@ function ResultEntryContent() {
           <DialogTitle className="sr-only">Comprehensive Patient & Order Details</DialogTitle>
 
           {/* Modal Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border/80 bg-card shrink-0">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-card shrink-0">
             <div className="flex items-center gap-3.5">
-              <div className="h-11 w-11 rounded-2xl gradient-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
+              <div className="h-11 w-11 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <User className="h-6 w-6" />
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="font-display text-base font-bold text-foreground">
+                  <h3 className="text-base font-semibold text-foreground">
                     {report?.patient.name}
                   </h3>
-                  <span className="font-mono bg-primary/15 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                  <span className="font-mono bg-primary/10 text-primary text-[11px] font-semibold px-2 py-0.5 rounded-sm uppercase tabular-nums">
                     {report?.patient.customId || report?.patient.custom_id}
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-muted text-muted-foreground">
+                  <span className="px-2 py-0.5 rounded-sm text-[11px] font-semibold uppercase bg-muted text-muted-foreground">
                     {report?.patient.gender}, {report?.patient.age} Yrs
                   </span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${report?.status === "COMPLETED" || report?.status === "APPROVED"
@@ -3123,7 +3182,7 @@ function ResultEntryContent() {
             <Button
               type="button"
               onClick={() => setIsPatientDetailsOpen(false)}
-              className="gradient-primary text-primary-foreground font-bold text-xs px-5 py-2 rounded-xl shadow-sm cursor-pointer hover:-translate-y-px transition-all"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs px-5 py-2 rounded-md cursor-pointer"
             >
               Done
             </Button>
@@ -3133,16 +3192,16 @@ function ResultEntryContent() {
 
       {/* 2. Add Test Modal (Horizontal Landscape) */}
       <Dialog open={isTestModalOpen} onOpenChange={setIsTestModalOpen}>
-        <DialogContent className="max-w-5xl w-[95vw] sm:max-w-5xl max-h-[92vh] h-[88vh] overflow-hidden flex flex-col p-0 gap-0 rounded-2xl border border-border/80 bg-card shadow-2xl">
+        <DialogContent className="max-w-5xl w-[95vw] sm:max-w-5xl max-h-[92vh] h-[88vh] overflow-hidden flex flex-col p-0 gap-0 rounded-lg border border-border bg-card shadow-overlay">
           <DialogTitle className="sr-only">Select Tests to Add</DialogTitle>
 
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border/80 shrink-0 bg-card">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0 bg-card">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl gradient-primary flex items-center justify-center text-primary-foreground shadow-sm">
+              <div className="h-10 w-10 rounded-md bg-primary flex items-center justify-center text-primary-foreground">
                 <FlaskConical className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-base font-bold text-foreground">Select Investigation Tests</h2>
+                <h2 className="text-base font-semibold text-foreground">Select Investigation Tests</h2>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                   Select and append clinical investigations to report <strong className="text-foreground font-mono">{report?.customId}</strong>
                 </p>
@@ -3786,6 +3845,18 @@ function ResultEntryContent() {
         testNotes={testNotes}
         printedInterpretations={printedInterpretations}
       />
+
+      {confirmDialog && (
+        <ConfirmDialog
+          open={confirmDialog.open}
+          onOpenChange={(open) => { if (!open) setConfirmDialog(null); }}
+          title={confirmDialog.title}
+          description={confirmDialog.description}
+          confirmLabel={confirmDialog.confirmLabel}
+          variant={confirmDialog.variant}
+          onConfirm={confirmDialog.onConfirm}
+        />
+      )}
 
     </div>
   );

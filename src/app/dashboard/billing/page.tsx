@@ -2,14 +2,32 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
-import {
-  Search, Receipt, Edit2, Calendar, User, CheckCircle2, AlertTriangle,
-  Loader2, ArrowRight, ChevronLeft, ChevronRight, FileDown, TrendingUp,
-  Wallet, X, FileText, Printer, CheckCircle, Clock, AlertCircle, RefreshCw,
-  Phone, Eye, Download, Sparkles, Plus, Trash2, PlusCircle, Check, Stethoscope,
-  Building2, BadgeCheck, Boxes, MessageSquare, Banknote, QrCode,
-  ZoomIn, ZoomOut, RotateCcw, MoreVertical, IndianRupee
-} from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import User from "@icons-d2/react/icons/user-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import Banknote from "@icons-d2/react/icons/banknote-linear";
+import QrCode from "@icons-d2/react/icons/qr-code-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -1386,19 +1404,15 @@ export default function BillingPage() {
   const isTableLoading = (loading && bills.length === 0) || (isFetching && bills.length === 0);
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden space-y-7 pb-12 animate-fade-in text-foreground">
+    <div className="w-full max-w-full overflow-x-hidden space-y-6 pb-12 text-foreground">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${isFetching ? "bg-amber-500 animate-ping" : "bg-primary animate-pulse"}`} />
-            <p className="text-[11px] font-bold text-primary uppercase tracking-[0.2em]">Billing Operations</p>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1">
-            Billing & Invoices
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+            Billing &amp; Invoices
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Comprehensive billing, revenue tracking, patient invoices, and ledger settlements.
           </p>
         </div>
@@ -1407,7 +1421,7 @@ export default function BillingPage() {
           <button
             onClick={() => fetchBills(true)}
             disabled={isFetching}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/90 bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all shadow-sm cursor-pointer disabled:opacity-75"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-md border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-75"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-primary" : "text-muted-foreground"}`} />
             <span>{isFetching ? "Syncing..." : "Refresh"}</span>
@@ -1418,48 +1432,48 @@ export default function BillingPage() {
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Billed */}
-        <div className="p-5 rounded-xl border border-border/90 bg-card/80 shadow-sm flex flex-col justify-between">
+        <div className="p-4 sm:p-5 rounded-lg border border-border bg-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total Billed</span>
-            <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total Billed</span>
+            <div className="h-9 w-9 rounded-md bg-primary/10 text-primary flex items-center justify-center">
               <Receipt className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             {isTableLoading ? (
               <div className="space-y-2 py-0.5">
-                <div className="h-7 w-28 rounded-md shimmer-gradient" />
-                <div className="h-3 w-36 rounded shimmer-gradient" />
+                <div className="h-7 w-28 rounded-sm bg-muted" />
+                <div className="h-3 w-36 rounded-sm bg-muted" />
               </div>
             ) : (
               <>
-                <p className="font-display text-2xl font-bold text-foreground font-mono">₹{totalInvoiced.toFixed(2)}</p>
-                <p className="text-[11px] text-muted-foreground mt-1">{filteredBills.length} invoices on selected date</p>
+                <p className="text-2xl font-bold text-foreground font-mono tabular-nums">₹{totalInvoiced.toFixed(2)}</p>
+                <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">{filteredBills.length} invoices on selected date</p>
               </>
             )}
           </div>
         </div>
 
         {/* Total Collected */}
-        <div className="p-5 rounded-xl border border-border/90 bg-card/80 shadow-sm flex flex-col justify-between">
+        <div className="p-4 sm:p-5 rounded-lg border border-border bg-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Total Collected</span>
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <span className="text-[11px] font-semibold text-primary uppercase tracking-wider">Total Collected</span>
+            <div className="h-9 w-9 rounded-md bg-primary/10 text-primary flex items-center justify-center">
               <Wallet className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             {isTableLoading ? (
               <div className="space-y-2 py-0.5">
-                <div className="h-7 w-28 rounded-md shimmer-gradient" />
-                <div className="h-3 w-32 rounded shimmer-gradient" />
+                <div className="h-7 w-28 rounded-sm bg-muted" />
+                <div className="h-3 w-32 rounded-sm bg-muted" />
               </div>
             ) : (
               <>
-                <p className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono">₹{effectiveTotalCollected.toFixed(2)}</p>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-2xl font-bold text-primary font-mono tabular-nums">₹{effectiveTotalCollected.toFixed(2)}</p>
+                <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">
                   {backDuesTotal > 0 ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span className="text-primary font-semibold">
                       Includes ₹{backDuesTotal.toFixed(2)} back dues
                     </span>
                   ) : (
@@ -1472,45 +1486,45 @@ export default function BillingPage() {
         </div>
 
         {/* Outstanding Due */}
-        <div className="p-5 rounded-xl border border-border/90 bg-card/80 shadow-sm flex flex-col justify-between">
+        <div className="p-4 sm:p-5 rounded-lg border border-border bg-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Outstanding Balance</span>
-            <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Outstanding Balance</span>
+            <div className="h-9 w-9 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center">
               <Clock className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             {isTableLoading ? (
               <div className="space-y-2 py-0.5">
-                <div className="h-7 w-28 rounded-md shimmer-gradient" />
-                <div className="h-3 w-36 rounded shimmer-gradient" />
+                <div className="h-7 w-28 rounded-sm bg-muted" />
+                <div className="h-3 w-36 rounded-sm bg-muted" />
               </div>
             ) : (
               <>
-                <p className="font-display text-2xl font-bold text-amber-600 dark:text-amber-400 font-mono">₹{totalDue.toFixed(2)}</p>
-                <p className="text-[11px] text-muted-foreground mt-1">{unpaidCount} invoices with balance</p>
+                <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums">₹{totalDue.toFixed(2)}</p>
+                <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">{unpaidCount} invoices with balance</p>
               </>
             )}
           </div>
         </div>
 
         {/* Collection Efficiency */}
-        <div className="p-5 rounded-xl border border-border/90 bg-card/80 shadow-sm flex flex-col justify-between">
+        <div className="p-4 sm:p-5 rounded-lg border border-border bg-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Collection Rate</span>
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Collection Rate</span>
+            <div className="h-9 w-9 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <TrendingUp className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             {isTableLoading ? (
               <div className="space-y-2 py-0.5">
-                <div className="h-7 w-20 rounded-md shimmer-gradient" />
-                <div className="h-3 w-32 rounded shimmer-gradient" />
+                <div className="h-7 w-20 rounded-sm bg-muted" />
+                <div className="h-3 w-32 rounded-sm bg-muted" />
               </div>
             ) : (
               <>
-                <p className="font-display text-2xl font-bold text-foreground font-mono">
+                <p className="text-2xl font-bold text-foreground font-mono tabular-nums">
                   {totalInvoiced > 0 ? ((effectiveTotalCollected / totalInvoiced) * 100).toFixed(1) : "100"}%
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-1">Settlement efficiency</p>
@@ -1521,7 +1535,7 @@ export default function BillingPage() {
       </div>
 
       {/* Daily Payment Split Card (Cash vs UPI Breakdown & Today Dues) */}
-      <div className="p-5 rounded-2xl border border-border/90 bg-card/80 shadow-sm space-y-4">
+      <div className="p-4 sm:p-5 rounded-lg border border-border bg-card space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">

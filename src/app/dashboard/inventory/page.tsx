@@ -2,14 +2,37 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Boxes, Plus, Search, Filter, AlertTriangle, ArrowUpDown,
-  RefreshCw, Download, Calendar, ThermometerSnowflake,
-  ShieldCheck, ShieldAlert, Sparkles, ChevronRight, X,
-  Layers, Package, CheckCircle2, Clock, IndianRupee,
-  MinusCircle, PlusCircle, Warehouse, Truck,
-  FileSpreadsheet, ExternalLink, Info, AlertCircle, ArrowLeft, FlaskConical
-} from "lucide-react";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import ArrowUpDown from "@icons-d2/react/vadivam/icons/arrow-down-up";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ThermometerSnowflake from "@icons-d2/react/vadivam/icons/thermometer-snowflake";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Package from "@icons-d2/react/vadivam/icons/package";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import MinusCircle from "@icons-d2/react/icons/minus-circle-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Warehouse from "@icons-d2/react/vadivam/icons/warehouse";
+import Truck from "@icons-d2/react/icons/delivery-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -313,7 +336,7 @@ export default function ViewInventoryPage() {
               <Boxes className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Pathology Stock &amp; Inventory
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -346,7 +369,7 @@ export default function ViewInventoryPage() {
           </Button>
 
           <Link href="/dashboard/inventory/manage">
-            <Button size="sm" className="h-9 sm:h-10 text-xs font-bold gap-1.5 gradient-primary shadow-xs">
+            <Button size="sm" className="h-9 sm:h-10 text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground">
               <Plus className="h-4 w-4" />
               <span>Stock In &amp; Manage</span>
             </Button>
@@ -357,14 +380,14 @@ export default function ViewInventoryPage() {
       {/* 4 KPI Metric Cards (Full Width Edge-to-Edge Responsive Grid) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         {/* Total Items */}
-        <Card className="border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
+        <Card className="border-border/80 relative overflow-hidden bg-card">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Catalog Items
                 </p>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-foreground mt-1">
+                <h3 className="text-2xl sm:text-3xl font-bold text-foreground mt-1 tabular-nums">
                   {loading ? "..." : metrics.totalItems}
                 </h3>
                 <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
@@ -372,7 +395,7 @@ export default function ViewInventoryPage() {
                   Active Pathology Stock
                 </p>
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+              <div className="h-11 w-11 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                 <Warehouse className="h-5 w-5" />
               </div>
             </div>
@@ -380,14 +403,14 @@ export default function ViewInventoryPage() {
         </Card>
 
         {/* Stock Valuation */}
-        <Card className="border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
+        <Card className="border-border/80 relative overflow-hidden bg-card">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Stock Valuation
                 </p>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-foreground mt-1 flex items-baseline">
+                <h3 className="text-2xl sm:text-3xl font-bold text-foreground mt-1 flex items-baseline tabular-nums">
                   <span className="text-lg font-bold text-muted-foreground mr-0.5">₹</span>
                   {loading
                     ? "..."
@@ -400,7 +423,7 @@ export default function ViewInventoryPage() {
                   At Purchase Cost
                 </p>
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <div className="h-11 w-11 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                 <IndianRupee className="h-5 w-5" />
               </div>
             </div>
@@ -410,10 +433,10 @@ export default function ViewInventoryPage() {
         {/* Low Stock Alerts */}
         <Card
           onClick={() => setSelectedStatus(selectedStatus === "low_stock" ? "ALL" : "low_stock")}
-          className={`border-border/70 shadow-xs relative overflow-hidden cursor-pointer transition-all ${
+          className={`border-border/80 relative overflow-hidden cursor-pointer transition-colors ${
             metrics.lowStockCount > 0
               ? "bg-amber-500/5 hover:bg-amber-500/10 border-amber-500/30"
-              : "bg-card/60"
+              : "bg-card"
           }`}
         >
           <CardContent className="p-4 sm:p-5">
@@ -422,10 +445,10 @@ export default function ViewInventoryPage() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Low Stock Reorder
                 </p>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-foreground mt-1 flex items-center gap-2">
+                <h3 className="text-2xl sm:text-3xl font-bold text-foreground mt-1 flex items-center gap-2 tabular-nums">
                   <span>{loading ? "..." : metrics.lowStockCount}</span>
                   {metrics.lowStockCount > 0 && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
                       Need PO
                     </span>
                   )}
@@ -433,13 +456,13 @@ export default function ViewInventoryPage() {
                 <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                   <span
                     className={`inline-block h-1.5 w-1.5 rounded-full ${
-                      metrics.lowStockCount > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
+                      metrics.lowStockCount > 0 ? "bg-amber-500" : "bg-emerald-500"
                     }`}
                   />
                   {metrics.outOfStockCount > 0 ? `${metrics.outOfStockCount} Out of Stock` : "At or below min threshold"}
                 </p>
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <div className="h-11 w-11 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
               </div>
             </div>
@@ -449,10 +472,10 @@ export default function ViewInventoryPage() {
         {/* Expiring Soon (<30 Days) */}
         <Card
           onClick={() => setSelectedStatus(selectedStatus === "expiring_soon" ? "ALL" : "expiring_soon")}
-          className={`border-border/70 shadow-xs relative overflow-hidden cursor-pointer transition-all ${
+          className={`border-border/80 relative overflow-hidden cursor-pointer transition-colors ${
             metrics.expiringSoonCount > 0
               ? "bg-rose-500/5 hover:bg-rose-500/10 border-rose-500/30"
-              : "bg-card/60"
+              : "bg-card"
           }`}
         >
           <CardContent className="p-4 sm:p-5">
@@ -461,10 +484,10 @@ export default function ViewInventoryPage() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Expiring Soon (30d)
                 </p>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-foreground mt-1 flex items-center gap-2">
+                <h3 className="text-2xl sm:text-3xl font-bold text-foreground mt-1 flex items-center gap-2 tabular-nums">
                   <span>{loading ? "..." : metrics.expiringSoonCount}</span>
                   {metrics.expiredCount > 0 && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
                       {metrics.expiredCount} Expired
                     </span>
                   )}
@@ -472,13 +495,13 @@ export default function ViewInventoryPage() {
                 <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                   <span
                     className={`inline-block h-1.5 w-1.5 rounded-full ${
-                      metrics.expiringSoonCount > 0 ? "bg-rose-500 animate-pulse" : "bg-emerald-500"
+                      metrics.expiringSoonCount > 0 ? "bg-rose-500" : "bg-emerald-500"
                     }`}
                   />
                   Critical for Reagent Quality
                 </p>
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+              <div className="h-11 w-11 rounded-lg bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
                 <Clock className="h-5 w-5" />
               </div>
             </div>
@@ -579,7 +602,7 @@ export default function ViewInventoryPage() {
       {/* Stock Items Display (Desktop Spacious Table + Mobile/Tablet Card Layout) */}
       <div className="w-full space-y-4">
         {/* DESKTOP VIEW (Visible on screens >= 1024px) */}
-        <Card className="border-border/70 shadow-xs overflow-hidden bg-card/60 backdrop-blur-xs w-full hidden lg:block">
+        <Card className="border-border/80 overflow-hidden bg-card w-full hidden lg:block">
           <div className="w-full">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
@@ -619,7 +642,7 @@ export default function ViewInventoryPage() {
                           </p>
                         </div>
                         <Link href="/dashboard/inventory/manage">
-                          <Button size="sm" className="mt-2 text-xs font-bold gradient-primary shadow-xs gap-1.5 h-10 px-5">
+                          <Button size="sm" className="mt-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-10 px-5">
                             <Plus className="h-4 w-4" />
                             <span>+ Add First Item / Stock In</span>
                           </Button>
@@ -672,7 +695,7 @@ export default function ViewInventoryPage() {
                               </div>
                               <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                 {item.code && (
-                                  <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-muted border border-border/70 text-foreground">
+                                  <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-muted border border-border/70 text-foreground">
                                     {item.code}
                                   </span>
                                 )}
@@ -697,7 +720,7 @@ export default function ViewInventoryPage() {
                         <td className="py-3 px-2 sm:px-3 text-xs">
                           <div className="space-y-1">
                             {isCold ? (
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25 whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25 whitespace-nowrap">
                                 <ThermometerSnowflake className="h-3 w-3 shrink-0" />
                                 <span>2°C - 8°C</span>
                               </div>
@@ -708,7 +731,7 @@ export default function ViewInventoryPage() {
                             )}
                             {item.locationShelf && (
                               <div className="text-[11px] text-muted-foreground/90 font-medium flex items-center gap-1">
-                                <span>📍</span>
+                                <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
                                 <span className="truncate max-w-[130px]">{item.locationShelf}</span>
                               </div>
                             )}
@@ -717,11 +740,11 @@ export default function ViewInventoryPage() {
 
                         {/* Available Stock */}
                         <td className="py-3 px-2 sm:px-3 text-right">
-                          <div className="font-extrabold text-base text-foreground leading-none">
+                          <div className="font-extrabold text-base text-foreground leading-none tabular-nums">
                             {item.totalStock}{" "}
                             <span className="text-xs font-semibold text-muted-foreground">{item.uom}</span>
                           </div>
-                          <div className="text-[10px] text-muted-foreground/80 mt-1 font-medium">
+                          <div className="text-[11px] text-muted-foreground/80 mt-1 font-medium tabular-nums">
                             Min Alert: {item.minStockAlert}
                           </div>
                         </td>
@@ -729,19 +752,19 @@ export default function ViewInventoryPage() {
                         {/* Status */}
                         <td className="py-3 px-2 sm:px-3 text-center">
                           {item.stockStatus === "adequate" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                               Adequate
                             </span>
                           )}
                           {item.stockStatus === "low_stock" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
                               <AlertTriangle className="h-3 w-3" />
                               Low Stock
                             </span>
                           )}
                           {item.stockStatus === "out_of_stock" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap">
                               <MinusCircle className="h-3 w-3" />
                               Out of Stock
                             </span>
@@ -761,7 +784,7 @@ export default function ViewInventoryPage() {
                                     ({batch.quantityAvailable} left)
                                   </span>
                                   {batch.expiryStatus === "expiring_soon" && (
-                                    <span className="text-[9.5px] font-sans font-extrabold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 whitespace-nowrap">
+                                    <span className="text-[11px] font-sans font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25 whitespace-nowrap">
                                       Expiring
                                     </span>
                                   )}
@@ -848,7 +871,7 @@ export default function ViewInventoryPage() {
               <h3 className="font-bold text-foreground text-sm">Laboratory Inventory is Empty</h3>
               <p className="text-xs text-muted-foreground mt-1">Start by adding your first reagent or consumable.</p>
               <Link href="/dashboard/inventory/manage">
-                <Button size="sm" className="mt-3 text-xs font-bold gradient-primary">
+                <Button size="sm" className="mt-3 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground">
                   + Add First Item / Stock In
                 </Button>
               </Link>
@@ -877,21 +900,21 @@ export default function ViewInventoryPage() {
               const activeBatchesCount = item.batches ? item.batches.length : 0;
 
               return (
-                <Card key={item.id} className="border-border/70 shadow-xs bg-card/60 backdrop-blur-xs overflow-hidden">
+                <Card key={item.id} className="border-border/80 bg-card overflow-hidden">
                   <CardContent className="p-4 space-y-3">
                     {/* Header Row: Icon, Name, Code, Brand, Category, Status */}
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5">
+                        <div className="p-2 rounded-lg bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5">
                           <Package className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-extrabold text-foreground text-sm leading-snug">
+                          <h3 className="font-bold text-foreground text-sm leading-snug">
                             {item.name}
                           </h3>
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">
                             {item.code && (
-                              <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
+                              <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-muted border border-border/60 text-foreground">
                                 {item.code}
                               </span>
                             )}
@@ -900,7 +923,7 @@ export default function ViewInventoryPage() {
                                 · {item.brand}
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-muted text-foreground border border-border/60">
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-muted text-foreground border border-border/60">
                               {item.category}
                             </span>
                           </div>
@@ -910,19 +933,19 @@ export default function ViewInventoryPage() {
                       {/* Status Badge */}
                       <div className="shrink-0">
                         {item.stockStatus === "adequate" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                             Adequate
                           </span>
                         )}
                         {item.stockStatus === "low_stock" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
                             <AlertTriangle className="h-3 w-3" />
                             Low Stock
                           </span>
                         )}
                         {item.stockStatus === "out_of_stock" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap">
                             <MinusCircle className="h-3 w-3" />
                             Out of Stock
                           </span>
@@ -934,26 +957,26 @@ export default function ViewInventoryPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-border/50 text-xs">
                       {/* Available Stock */}
                       <div className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
                           Available Stock
                         </span>
-                        <span className="font-black text-base text-foreground mt-0.5 block leading-tight">
+                        <span className="font-bold text-base text-foreground mt-0.5 block leading-tight tabular-nums">
                           {item.totalStock}{" "}
                           <span className="text-xs font-semibold text-muted-foreground">{item.uom}</span>
                         </span>
-                        <span className="text-[10px] text-muted-foreground/80 block mt-0.5">
+                        <span className="text-[11px] text-muted-foreground/80 block mt-0.5 tabular-nums">
                           Min Alert: {item.minStockAlert}
                         </span>
                       </div>
 
                       {/* Storage / Shelf */}
                       <div className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
                           Storage / Shelf
                         </span>
                         <div className="mt-1">
                           {isCold ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25">
                               <ThermometerSnowflake className="h-2.5 w-2.5" />
                               2-8°C Cold Chain
                             </span>
@@ -963,8 +986,9 @@ export default function ViewInventoryPage() {
                             </span>
                           )}
                           {item.locationShelf && (
-                            <span className="text-[10.5px] text-muted-foreground block truncate mt-0.5 font-medium">
-                              📍 {item.locationShelf}
+                            <span className="text-[11px] text-muted-foreground flex items-center gap-1 truncate mt-0.5 font-medium">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{item.locationShelf}</span>
                             </span>
                           )}
                         </div>
@@ -972,24 +996,24 @@ export default function ViewInventoryPage() {
 
                       {/* Active Batches */}
                       <div className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
                           Active LOT (Batches)
                         </span>
                         <div className="mt-1">
                           {item.batches && item.batches.length > 0 ? (
                             <div className="space-y-1">
                               <div className="flex items-center gap-1 flex-wrap">
-                                <span className="font-mono text-[10.5px] font-bold text-foreground">
+                                <span className="font-mono text-[11px] font-bold text-foreground">
                                   {item.batches[0].batchNo}
                                 </span>
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[11px] text-muted-foreground">
                                   ({item.batches[0].quantityAvailable} left)
                                 </span>
                               </div>
                               {activeBatchesCount > 1 && (
                                 <button
                                   onClick={() => setSelectedItemForDetails(item)}
-                                  className="text-[10.5px] text-primary hover:underline font-semibold block"
+                                  className="text-[11px] text-primary hover:underline font-semibold block"
                                 >
                                   +{activeBatchesCount - 1} more lots
                                 </button>
@@ -1003,13 +1027,13 @@ export default function ViewInventoryPage() {
 
                       {/* Valuation */}
                       <div className="p-2.5 rounded-lg bg-muted/30 border border-border/40">
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
+                        <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
                           Est. Valuation
                         </span>
-                        <span className="font-black text-base text-foreground mt-0.5 block leading-tight">
+                        <span className="font-bold text-base text-foreground mt-0.5 block leading-tight tabular-nums">
                           ₹{Number(item.totalValuation || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
                         </span>
-                        <span className="text-[10px] text-muted-foreground/80 block mt-0.5">
+                        <span className="text-[11px] text-muted-foreground/80 block mt-0.5 tabular-nums">
                           {activeBatchesCount} batch(es)
                         </span>
                       </div>
@@ -1100,7 +1124,7 @@ export default function ViewInventoryPage() {
             <div className="border border-border/70 rounded-xl overflow-hidden">
               <div className="max-h-[360px] overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse min-w-[550px]">
-                  <thead className="bg-muted/60 sticky top-0 border-b border-border/70 font-bold text-muted-foreground uppercase text-[10.5px]">
+                  <thead className="bg-muted/60 sticky top-0 border-b border-border/70 font-bold text-muted-foreground uppercase text-[11px]">
                     <tr>
                       <th className="py-2.5 px-3">Batch / LOT No</th>
                       <th className="py-2.5 px-3">Expiry Date</th>
@@ -1123,7 +1147,7 @@ export default function ViewInventoryPage() {
                                 <div>{batch.expiryDate}</div>
                                 {batch.daysToExpiry !== null && batch.daysToExpiry !== undefined && (
                                   <div
-                                    className={`text-[10px] font-bold ${
+                                    className={`text-[11px] font-bold ${
                                       batch.daysToExpiry < 0
                                         ? "text-rose-600"
                                         : batch.daysToExpiry <= 30
@@ -1141,31 +1165,31 @@ export default function ViewInventoryPage() {
                               <span className="text-muted-foreground italic">No expiry</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-foreground">
+                          <td className="py-2.5 px-3 text-right font-bold text-foreground tabular-nums">
                             {batch.quantityAvailable} {selectedItemForDetails.uom}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-medium">
+                          <td className="py-2.5 px-3 text-right font-medium tabular-nums">
                             ₹{Number(batch.unitPurchasePrice || 0).toFixed(2)}
                           </td>
                           <td className="py-2.5 px-3 text-muted-foreground">
                             <div>{batch.vendorName || "—"}</div>
                             {batch.invoiceNo && (
-                              <div className="text-[10px] font-mono text-muted-foreground/75">
+                              <div className="text-[11px] font-mono text-muted-foreground/75">
                                 Inv: {batch.invoiceNo}
                               </div>
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {batch.expiryStatus === "expired" ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-600 dark:text-rose-400">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-600 dark:text-rose-400">
                                 Expired
                               </span>
                             ) : batch.expiryStatus === "expiring_soon" ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400">
                                 Expiring
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                                 Active
                               </span>
                             )}
@@ -1333,7 +1357,7 @@ export default function ViewInventoryPage() {
                 type="submit"
                 size="sm"
                 disabled={submittingAction}
-                className="text-xs font-bold gradient-primary h-9 px-5"
+                className="text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground h-9 px-5"
               >
                 {submittingAction
                   ? "Processing..."

@@ -1,22 +1,20 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  Sparkles,
-  AlertTriangle,
-  TrendingDown,
-  CalendarClock,
-  RefreshCw,
-  Package,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  ShieldAlert,
-  ArrowRight,
-  Flame,
-  CheckCircle2,
-  Clock
-} from "lucide-react";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import TrendingDown from "@icons-d2/react/vadivam/icons/trending-down";
+import CalendarClock from "@icons-d2/react/vadivam/icons/calendar-clock";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Package from "@icons-d2/react/vadivam/icons/package";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Flame from "@icons-d2/react/icons/flame-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 
@@ -99,14 +97,11 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
   const totalAlerts = (stockouts.length || 0) + (expiries.length || 0);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-card via-card to-primary/5 p-4 shadow-sm transition-all hover:border-primary/30">
-      {/* Decorative top accent glow */}
-      <div className="absolute -top-12 -right-12 h-28 w-28 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
-
+    <div className="relative overflow-hidden rounded-lg border border-primary/20 bg-card p-4 transition-colors hover:border-primary/35">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/20">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
@@ -179,12 +174,12 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
       {/* Metrics Strip */}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 pt-3 border-t border-border/50 text-xs">
         <div className="flex items-center gap-2 rounded-lg bg-background/50 p-2 border border-border/40">
-          <Layers className="h-4 w-4 text-indigo-500 shrink-0" />
+          <Layers className="h-4 w-4 text-primary shrink-0" />
           <div>
-            <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+            <div className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
               Test Recipes
             </div>
-            <div className="font-semibold text-foreground">
+            <div className="font-semibold text-foreground tabular-nums">
               {summary?.active_recipes_count ?? 0} mapped
             </div>
           </div>
@@ -193,10 +188,10 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
         <div className="flex items-center gap-2 rounded-lg bg-background/50 p-2 border border-border/40">
           <Flame className="h-4 w-4 text-orange-500 shrink-0" />
           <div>
-            <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+            <div className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
               Tests Analyzed
             </div>
-            <div className="font-semibold text-foreground">
+            <div className="font-semibold text-foreground tabular-nums">
               {summary?.sampled_reports_count ?? 0} (30 days)
             </div>
           </div>
@@ -205,10 +200,10 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
         <div className="flex items-center gap-2 rounded-lg bg-background/50 p-2 border border-border/40">
           <TrendingDown className="h-4 w-4 text-red-500 shrink-0" />
           <div>
-            <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+            <div className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
               Stockout Risks
             </div>
-            <div className="font-semibold text-foreground">
+            <div className="font-semibold text-foreground tabular-nums">
               {stockouts.length} items
             </div>
           </div>
@@ -217,10 +212,10 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
         <div className="flex items-center gap-2 rounded-lg bg-background/50 p-2 border border-border/40">
           <CalendarClock className="h-4 w-4 text-amber-500 shrink-0" />
           <div>
-            <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+            <div className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">
               Expiry Alerts
             </div>
-            <div className="font-semibold text-foreground">
+            <div className="font-semibold text-foreground tabular-nums">
               {expiries.length} batches
             </div>
           </div>
@@ -278,13 +273,13 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
                             <span className="font-semibold text-xs text-foreground">
                               {stk.item_name}
                             </span>
-                            <span className="text-[10px] text-muted-foreground">({stk.category})</span>
+                            <span className="text-[11px] text-muted-foreground">({stk.category})</span>
                           </div>
                           <p className="mt-1 text-[11px] text-muted-foreground">{stk.message}</p>
                         </div>
 
                         <span
-                          className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                             stk.urgency === "CRITICAL_OUT_OF_STOCK"
                               ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
                               : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
@@ -330,7 +325,7 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
                             <span className="font-semibold text-xs text-foreground">
                               {exp.item_name}
                             </span>
-                            <span className="text-[10px] font-mono text-muted-foreground">
+                            <span className="text-[11px] font-mono text-muted-foreground">
                               #{exp.batch_no}
                             </span>
                           </div>
@@ -338,7 +333,7 @@ export function InventoryAiForecastCard({ onOpenRecipeModal }: Props) {
                         </div>
 
                         <span
-                          className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                             exp.status === "EXPIRED"
                               ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30"
                               : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"

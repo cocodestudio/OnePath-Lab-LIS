@@ -5,12 +5,29 @@ import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Search, Plus, Edit2, Trash2, FlaskConical, AlertTriangle,
-  Loader2, ChevronDown, ChevronRight, ChevronUp, ChevronLeft,
-  FileText, ArrowLeft, Sliders, Check, GripVertical,
-  Calendar, Sparkles, CornerDownRight, Eye, X, MoreVertical, RefreshCw
-} from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Edit2 from "@icons-d2/react/icons/pen-2-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import GripVertical from "@icons-d2/react/icons/grip-vertical-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import CornerDownRight from "@icons-d2/react/vadivam/icons/corner-down-right";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -1627,7 +1644,7 @@ export default function TestMasterPage() {
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-4">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
             <FlaskConical className="h-6 w-6 text-primary shrink-0" />
             <span>Test Master & Medical Catalog</span>
           </h1>
@@ -1718,21 +1735,21 @@ export default function TestMasterPage() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <tr key={i} className="animate-fade-in">
-                    <td className="py-3.5 px-4"><div className="h-4 w-4 rounded shimmer-gradient" /></td>
+                  <tr key={i}>
+                    <td className="py-3.5 px-4"><div className="h-4 w-4 rounded bg-muted" /></td>
                     <td className="py-3.5 px-4">
-                      <div className="h-4 w-44 rounded shimmer-gradient mb-1.5" />
-                      <div className="h-3 w-28 rounded shimmer-gradient" />
+                      <div className="h-4 w-44 rounded bg-muted mb-1.5" />
+                      <div className="h-3 w-28 rounded bg-muted" />
                     </td>
-                    <td className="py-3.5 px-4"><div className="h-4 w-16 rounded shimmer-gradient" /></td>
-                    <td className="py-3.5 px-4"><div className="h-5 w-24 rounded-full shimmer-gradient" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 w-16 rounded shimmer-gradient" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 w-14 rounded shimmer-gradient" /></td>
+                    <td className="py-3.5 px-4"><div className="h-4 w-16 rounded bg-muted" /></td>
+                    <td className="py-3.5 px-4"><div className="h-5 w-24 rounded-full bg-muted" /></td>
+                    <td className="py-3.5 px-4"><div className="h-4 w-16 rounded bg-muted" /></td>
+                    <td className="py-3.5 px-4"><div className="h-4 w-14 rounded bg-muted" /></td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <div className="h-7 w-7 rounded-md shimmer-gradient" />
-                        <div className="h-7 w-7 rounded-md shimmer-gradient" />
-                        <div className="h-7 w-7 rounded-md shimmer-gradient" />
+                        <div className="h-7 w-7 rounded-md bg-muted" />
+                        <div className="h-7 w-7 rounded-md bg-muted" />
+                        <div className="h-7 w-7 rounded-md bg-muted" />
                       </div>
                     </td>
                   </tr>
@@ -1743,11 +1760,11 @@ export default function TestMasterPage() {
           <div className="md:hidden p-4 space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="p-3.5 rounded-xl border border-border/70 space-y-2 bg-background/50">
-                <div className="h-4 w-40 rounded shimmer-gradient" />
-                <div className="h-3 w-24 rounded shimmer-gradient" />
+                <div className="h-4 w-40 rounded bg-muted" />
+                <div className="h-3 w-24 rounded bg-muted" />
                 <div className="flex justify-between items-center pt-2 border-t border-border/40">
-                  <div className="h-4 w-14 rounded shimmer-gradient" />
-                  <div className="h-6 w-20 rounded-md shimmer-gradient" />
+                  <div className="h-4 w-14 rounded bg-muted" />
+                  <div className="h-6 w-20 rounded-md bg-muted" />
                 </div>
               </div>
             ))}
@@ -1756,7 +1773,7 @@ export default function TestMasterPage() {
       ) : filteredTests.length === 0 ? (
         <div className="py-20 text-center bg-card border border-border/80 rounded-xl p-8 space-y-3">
           <FlaskConical className="h-12 w-12 mx-auto text-muted-foreground opacity-30" />
-          <h3 className="font-display text-base font-bold text-foreground">No matching tests found</h3>
+          <h3 className="text-base font-bold text-foreground">No matching tests found</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
             Try adjusting your search keywords or click "+ Add New Test" to create a custom diagnostic test panel.
           </p>
@@ -1810,9 +1827,10 @@ export default function TestMasterPage() {
                                   handleOpenEditDialog(test);
                                   setNotesModalOpen(true);
                                 }}
-                                className="inline-flex items-center gap-1 text-[10px] bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-md font-bold cursor-pointer hover:bg-blue-500/25 transition-all shadow-2xs"
+                                className="inline-flex items-center gap-1 text-[11px] bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-md font-bold cursor-pointer hover:bg-blue-500/25 transition-colors"
                               >
-                                📝 Interp
+                                <FileText className="h-3 w-3 shrink-0" />
+                                <span>Interp</span>
                               </button>
                             )}
                           </div>
@@ -1821,7 +1839,7 @@ export default function TestMasterPage() {
                           {test.testCode || "—"}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-muted border border-border/80 text-foreground">
+                          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-muted border border-border/80 text-foreground">
                             {test.category}
                           </span>
                         </td>
@@ -1873,7 +1891,7 @@ export default function TestMasterPage() {
                                       <div key={sIdx} className="p-2.5 rounded-md border border-border/60 bg-background text-xs space-y-1">
                                         <div className="flex items-center justify-between">
                                           <span className="notranslate font-bold text-foreground" translate="no">{sub.name}</span>
-                                          <span className="notranslate font-mono text-[10px] text-muted-foreground" translate="no">{sub.unit || "No Unit"}</span>
+                                          <span className="notranslate font-mono text-[11px] text-muted-foreground" translate="no">{sub.unit || "No Unit"}</span>
                                         </div>
                                         <div className="text-[11px] text-muted-foreground">
                                           {sub.rangeType === "text" ? (
@@ -1885,7 +1903,7 @@ export default function TestMasterPage() {
                                           )}
                                         </div>
                                         {sub.method && (
-                                          <div className="text-[10px] text-muted-foreground italic truncate">
+                                          <div className="text-[11px] text-muted-foreground italic truncate">
                                             Method: {sub.method}
                                           </div>
                                         )}
@@ -1952,10 +1970,11 @@ export default function TestMasterPage() {
                               handleOpenEditDialog(test);
                               setNotesModalOpen(true);
                             }}
-                            className="text-[10px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded font-bold shrink-0 cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded font-bold shrink-0 cursor-pointer transition-colors"
                             title="Edit Clinical Interpretation"
                           >
-                            📝 Interp
+                            <FileText className="h-3 w-3 shrink-0" />
+                            <span>Interp</span>
                           </button>
                         )}
                       </div>
@@ -1963,7 +1982,7 @@ export default function TestMasterPage() {
                         <span className="notranslate font-mono text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded" translate="no">
                           {test.testCode || "—"}
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-muted border border-border/80 text-foreground">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-muted border border-border/80 text-foreground">
                           {test.category}
                         </span>
                       </div>
@@ -2031,7 +2050,7 @@ export default function TestMasterPage() {
                                 <div key={sIdx} className="p-2 rounded border border-border/60 bg-background text-xs space-y-0.5">
                                   <div className="flex items-center justify-between">
                                     <span className="notranslate font-semibold text-foreground" translate="no">{sub.name}</span>
-                                    <span className="notranslate font-mono text-[10px] text-muted-foreground" translate="no">{sub.unit || "No Unit"}</span>
+                                    <span className="notranslate font-mono text-[11px] text-muted-foreground" translate="no">{sub.unit || "No Unit"}</span>
                                   </div>
                                   <div className="text-[11px] text-muted-foreground">
                                     {sub.rangeType === "text" ? (
@@ -2060,7 +2079,7 @@ export default function TestMasterPage() {
                                     handleOpenEditDialog(test);
                                     setNotesModalOpen(true);
                                   }}
-                                  className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                                 >
                                   Edit →
                                 </button>
@@ -2188,9 +2207,9 @@ export default function TestMasterPage() {
               <div className="h-5 w-px bg-border/80 hidden sm:block" />
 
               <div className="min-w-0">
-                <DialogTitle className="font-display text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
+                <DialogTitle className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
                   <span className="notranslate truncate" translate="no">{editingTest ? `Edit Test: ${editingTest.name}` : "Create Diagnostic Test Panel"}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] sm:text-[11px] font-mono font-bold shrink-0">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-mono font-bold shrink-0">
                     {testCode || "NEW"}
                   </span>
                 </DialogTitle>
@@ -2295,7 +2314,7 @@ export default function TestMasterPage() {
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <FlaskConical className="h-5 w-5 text-primary" />
-                  <h3 className="font-display text-sm font-bold text-foreground uppercase tracking-wider">
+                  <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">
                     1. Test Classification & Overview
                   </h3>
                 </div>
@@ -2422,7 +2441,7 @@ export default function TestMasterPage() {
               <div className="p-6 bg-card border border-border/80 rounded-xl shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
                   <div>
-                    <h3 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                    <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                       <FileText className="h-4 w-4 text-primary" />
                       <span>2. Custom Table &amp; Report Layout</span>
                     </h3>
@@ -2471,7 +2490,7 @@ export default function TestMasterPage() {
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border/80 p-4 rounded-xl shadow-xs">
                   <div>
-                    <h3 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                    <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                       <Sliders className="h-4 w-4 text-primary" />
                       <span>2. Diagnostic Parameters & Reference Intervals ({subTests.length})</span>
                     </h3>
@@ -2602,7 +2621,7 @@ export default function TestMasterPage() {
                               <div className="max-h-52 overflow-y-auto space-y-2.5 text-xs">
                                 {Object.entries(CATEGORIZED_UNITS).map(([catName, unitList]) => (
                                   <div key={catName} className="space-y-1">
-                                    <p className="font-bold text-[10px] uppercase text-muted-foreground">{catName}</p>
+                                    <p className="font-bold text-[11px] uppercase text-muted-foreground">{catName}</p>
                                     <div className="flex flex-wrap gap-1">
                                       {unitList.map(u => (
                                         <button
@@ -2702,7 +2721,7 @@ export default function TestMasterPage() {
                                     <Sparkles className="h-3.5 w-3.5 text-primary" />
                                     <span>+ Add Custom Method</span>
                                   </span>
-                                  <span className="text-[10px] text-muted-foreground font-mono">Press Enter or Add</span>
+                                  <span className="text-[11px] text-muted-foreground font-mono">Press Enter or Add</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <input
@@ -2733,7 +2752,7 @@ export default function TestMasterPage() {
                                 </div>
                               </div>
 
-                              <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">
+                              <div className="px-2 py-1 text-[11px] font-bold uppercase text-muted-foreground">
                                 Available Methods ({allMethods.length})
                               </div>
 
@@ -2748,7 +2767,7 @@ export default function TestMasterPage() {
                                 >
                                   <span className="truncate">{m}</span>
                                   {customMethods.includes(m) && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold shrink-0 ml-2">
+                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold shrink-0 ml-2">
                                       Custom
                                     </span>
                                   )}
@@ -3049,7 +3068,7 @@ export default function TestMasterPage() {
                                           >
                                             <span className="truncate">{m}</span>
                                             {customMethods.includes(m) && (
-                                              <span className="text-[9px] px-1 py-0.2 rounded bg-primary/10 text-primary font-bold shrink-0 ml-1">
+                                              <span className="text-[11px] px-1 py-0.5 rounded bg-primary/10 text-primary font-bold shrink-0 ml-1">
                                                 Custom
                                               </span>
                                             )}
@@ -3231,7 +3250,7 @@ export default function TestMasterPage() {
 
           {/* Saving Progress Overlay */}
           {saving && (
-            <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex flex-col items-center justify-center gap-3 z-50 animate-fade-in">
+            <div className="absolute inset-0 bg-background/80 flex flex-col items-center justify-center gap-3 z-50">
               <div className="p-6 bg-card border border-border shadow-2xl rounded-2xl flex flex-col items-center gap-3 max-w-xs text-center">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 <div>
@@ -3251,7 +3270,7 @@ export default function TestMasterPage() {
         <DialogContent className="max-w-4xl w-full p-0 gap-0 overflow-hidden rounded-2xl border-border/80 shadow-2xl bg-card" hideClose>
           <div className="p-4 px-6 border-b border-border/80 bg-card flex items-center justify-between">
             <div>
-              <DialogTitle className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
                 <Sliders className="h-4 w-4 text-primary" />
                 <span>Configure Qualitative Dropdown Options</span>
               </DialogTitle>
@@ -3285,14 +3304,14 @@ export default function TestMasterPage() {
                       <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors">
                         {p.title}
                       </span>
-                      <span className="text-[10px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-[11px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
                         Apply &rarr;
                       </span>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{p.desc}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{p.desc}</p>
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {p.options.map(opt => (
-                        <span key={opt} className="px-2 py-0.5 rounded bg-muted text-[10px] font-mono text-muted-foreground">
+                        <span key={opt} className="px-2 py-0.5 rounded bg-muted text-[11px] font-mono text-muted-foreground">
                           {opt}
                         </span>
                       ))}
@@ -3618,7 +3637,7 @@ export default function TestMasterPage() {
         <DialogContent className="max-w-6xl w-[95vw] h-[88vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl border-border/80 shadow-2xl bg-card">
           <div className="p-4 px-6 border-b border-border/80 bg-card flex items-center justify-between shrink-0">
             <div>
-              <DialogTitle className="font-display text-base font-bold text-foreground flex items-center gap-2">
+              <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
                 <span>Custom Table &amp; Report Layout: {name || "Test"}</span>
               </DialogTitle>
@@ -3736,7 +3755,7 @@ export default function TestMasterPage() {
         <DialogContent className="inset-0 top-0 left-0 translate-x-0 translate-y-0 sm:top-[50%] sm:left-[50%] sm:translate-x-[-50%] sm:translate-y-[-50%] w-full max-w-full sm:max-w-6xl sm:w-[95vw] h-[100dvh] sm:h-[88vh] max-h-[100dvh] sm:max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden rounded-none sm:rounded-2xl border-0 sm:border border-border/80 shadow-2xl bg-card" hideClose>
           <div className="pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3.5 sm:p-4 px-4 sm:px-6 border-b border-border/80 bg-card flex items-center justify-between shrink-0">
             <div className="min-w-0 pr-2">
-              <DialogTitle className="font-display text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
+              <DialogTitle className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
                 <FileText className="h-4 w-4 text-primary shrink-0" />
                 <span className="truncate">Clinical Interpretation: {name || "Main Test"}</span>
               </DialogTitle>
@@ -3869,7 +3888,7 @@ export default function TestMasterPage() {
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="max-w-md w-full p-6 rounded-xl">
-          <DialogTitle className="font-display text-lg font-bold text-destructive flex items-center gap-2">
+          <DialogTitle className="text-lg font-bold text-destructive flex items-center gap-2">
             <AlertTriangle className="h-5 w-5" />
             <span>Confirm Test Deletion</span>
           </DialogTitle>

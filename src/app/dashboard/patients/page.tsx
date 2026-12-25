@@ -15,13 +15,33 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Search, UserPlus, User, Eye, Edit2, Ban, AlertOctagon, Loader2, AlertCircle, Users, X,
-  MapPin, Phone, Stethoscope, Building, UserCheck, CheckCircle2, RefreshCw,
-  ChevronLeft, ChevronRight, Calendar, Tag, Lock, Barcode, Copy, Check, TestTube2,
-  ShieldCheck, Mail, Activity, Scale, Ruler, Printer, Sparkles, Layers,
-  MoreVertical, FileText, Edit3, Trash2, AlertTriangle
-} from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import Edit2 from "@icons-d2/react/icons/pen-linear";
+import Ban from "@icons-d2/react/icons/forbidden-circle-linear";
+import AlertOctagon from "@icons-d2/react/icons/danger-triangle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Barcode from "@icons-d2/react/icons/barcode-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import TestTube2 from "@icons-d2/react/vadivam/icons/test-tube";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import Edit3 from "@icons-d2/react/icons/pen-2-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import AlertTriangle from "@icons-d2/react/icons/danger-triangle-linear";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getStoredToken, getAuthBaseUrl, updateStoredUser } from "@/lib/api-client";
@@ -939,17 +959,17 @@ export default function PatientsPage() {
   const currentRows = sortedFilteredPatients.slice(indexOfFirstRow, indexOfLastRow);
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden space-y-6 animate-fade-in pb-12">
+    <div className="w-full max-w-full overflow-x-hidden space-y-5 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Patients Registry</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">Directory of all registered laboratory patients & demographics.</p>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Patients Registry</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Directory of all registered laboratory patients & demographics.</p>
         </div>
       </div>
 
       {/* Filter / Search Ribbon */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 bg-card border border-border/80 p-3.5 rounded-xl shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 bg-card border border-border p-3.5 rounded-lg">
         <div className="relative flex-1 w-full min-w-[220px]">
           {isSearching ? (
             <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary animate-spin" />
@@ -960,13 +980,14 @@ export default function PatientsPage() {
             placeholder="Search patients by name, PID, phone, barcode, UHID, lab ID…"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-            className={`pl-9 ${search ? "pr-9" : "pr-3"} h-9 text-xs bg-background`}
+            className={`pl-9 ${search ? "pr-9" : "pr-3"} h-10 md:h-9 text-base md:text-xs bg-background`}
           />
           {search && (
             <button
               type="button"
               onClick={() => { setSearch(""); setSearchResults(null); setCurrentPage(1); }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground p-1 rounded-sm cursor-pointer"
               title="Clear search"
             >
               <X className="h-3.5 w-3.5" />
@@ -993,7 +1014,7 @@ export default function PatientsPage() {
             size="icon"
             onClick={handleManualRefresh}
             disabled={isFetching || loading}
-            className="h-9 w-9 shrink-0 cursor-pointer rounded-xl border border-border/90 bg-background hover:bg-muted transition-colors shadow-xs self-end mb-0.5"
+            className="h-10 w-10 md:h-9 md:w-9 shrink-0 cursor-pointer rounded-md border border-border bg-background hover:bg-muted transition-colors self-end mb-0.5"
             title="Refresh Patient List"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-primary" : "text-muted-foreground"}`} />
@@ -1002,12 +1023,12 @@ export default function PatientsPage() {
       </div>
 
       {/* Patients Table Card */}
-      <div className="bg-card border border-border/80 rounded-xl shadow-xs overflow-hidden">
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="table-responsive-container">
           {loading || isFetching ? (
             <table className="w-full min-w-[760px] text-xs text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-border/80 bg-muted/30 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
+                  <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                     <th className="px-5 py-3.5">Patient Details</th>
                     <th className="px-5 py-3.5">PID / ID</th>
                     <th className="px-5 py-3.5">Barcode</th>
@@ -1115,31 +1136,31 @@ export default function PatientsPage() {
                                 {patName}
                               </Link>
                               {patient.meta?.sample_status === 'REJECTED' && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
-                                  <AlertOctagon className="h-2.5 w-2.5" />
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                  <AlertOctagon className="h-3 w-3" />
                                   Sample Rejected: {patient.meta?.rejection_reason || "Hemolytic"}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
                               {patGender} · {patAge} Yrs
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 font-mono">
-                        <div className="font-bold text-primary">{patId}</div>
+                      <td className="px-5 py-3 font-mono tabular-nums">
+                        <div className="font-semibold text-primary">{patId}</div>
                         {(patient.is_abha_verified || patient.isAbhaVerified || patient.abha_number || patient.abhaNumber) && (
                           <div
-                            className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 tracking-wide"
+                            className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25 tracking-wide"
                             title={`Ayushman Bharat Health Account (ABHA): ${patient.abha_number || patient.abhaNumber || "Verified ABDM M1"}`}
                           >
-                            <ShieldCheck className="h-2.5 w-2.5" />
+                            <ShieldCheck className="h-3 w-3" />
                             <span>ABHA</span>
                           </div>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-foreground font-mono">
+                      <td className="px-5 py-3 text-foreground font-mono tabular-nums">
                         {(() => {
                           const vialList = getPatientVialList(patient);
                           return (
@@ -1147,13 +1168,13 @@ export default function PatientsPage() {
                               <button
                                 type="button"
                                 onClick={() => setBarcodeModalPatient(patient)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-bold border border-primary/25 text-xs transition-all cursor-pointer shadow-2xs group shrink-0"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary font-semibold border border-primary/25 text-xs transition-colors cursor-pointer shrink-0"
                                 title="Click to view all specimen vial barcodes"
                               >
-                                <Barcode className="h-3.5 w-3.5 group-hover:scale-110 transition-transform" />
+                                <Barcode className="h-3.5 w-3.5" />
                                 <span>Show Barcodes</span>
                                 {vialList.length > 0 && (
-                                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground text-[10px] font-black">
+                                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold">
                                     {vialList.length}
                                   </span>
                                 )}
@@ -1500,21 +1521,21 @@ export default function PatientsPage() {
           <DialogTitle className="sr-only">Patient Full Profile</DialogTitle>
           
           {/* Header */}
-          <div className="flex items-center justify-between px-6 sm:px-7 py-4 border-b border-border/80 bg-card shrink-0">
+          <div className="flex items-center justify-between px-6 sm:px-7 py-4 border-b border-border bg-card shrink-0">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center font-bold text-sm shadow-sm">
+              <div className="h-11 w-11 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
                 {viewPatient?.name ? viewPatient.name.slice(0, 2).toUpperCase() : <User className="h-5 w-5" />}
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-display text-lg font-bold text-foreground">
+                  <h3 className="text-lg font-semibold text-foreground">
                     {formatPatientListDisplayName(viewPatient?.name, viewPatient?.designation)}
                   </h3>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/25">
                     VERIFIED PATIENT
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                <p className="text-xs text-muted-foreground font-mono mt-0.5 tabular-nums">
                   Patient ID: <strong className="text-primary font-bold">{viewPatient?.custom_id || viewPatient?.customId}</strong>
                 </p>
               </div>
@@ -1938,14 +1959,14 @@ export default function PatientsPage() {
             return (
               <div className="flex flex-col h-full overflow-hidden">
                 {/* Modal Header */}
-                <div className="px-5 sm:px-7 py-4 border-b border-border/80 bg-gradient-to-r from-primary/10 via-card to-background flex items-center justify-between shrink-0">
+                <div className="px-5 sm:px-7 py-4 border-b border-border bg-card flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-3.5">
-                    <div className="h-11 w-11 rounded-2xl gradient-primary text-primary-foreground flex items-center justify-center shadow-md ring-4 ring-primary/15 shrink-0">
+                    <div className="h-11 w-11 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                       <Barcode className="h-6 w-6" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="font-display text-base font-bold text-foreground">Specimen Vial Barcodes</h3>
+                        <h3 className="text-base font-semibold text-foreground">Specimen Vial Barcodes</h3>
                         <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary text-[11px] font-black border border-primary/25">
                           {vialList.length > 0 ? `${vialList.length} ${vialList.length === 1 ? "Specimen Tube" : "Specimen Tubes"} Registered` : "No Barcodes"}
                         </span>
@@ -2177,7 +2198,7 @@ export default function PatientsPage() {
                     <button
                       type="button"
                       onClick={() => setBarcodeModalPatient(null)}
-                      className="px-6 py-2 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md hover:brightness-105 transition-all cursor-pointer ring-inset-top"
+                      className="px-6 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-colors cursor-pointer"
                     >
                       Done / Close
                     </button>

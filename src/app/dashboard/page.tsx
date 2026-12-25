@@ -2,11 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import {
-  Users, Clock, CheckCircle2, IndianRupee, RefreshCw, Download,
-  UserPlus, FileSpreadsheet, Printer, ArrowUpRight, TrendingUp,
-  FileText, Activity
-} from "lucide-react";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import UserPlus from "@icons-d2/react/icons/user-plus-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
 import {
   ResponsiveContainer, BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, Cell, PieChart, Pie,
 } from "recharts";
@@ -57,16 +65,16 @@ function StatCard({
   }[tone];
 
   const inner = (
-    <div className={`group relative flex flex-col justify-between p-5 rounded-xl border shadow-card transition-all duration-200 hover:shadow-elevated hover:-translate-y-0.5 ${tones.card}`}>
+    <div className={`group relative flex flex-col justify-between p-5 rounded-lg border transition-colors ${tones.card} hover:border-border`}>
       <div className="flex items-start justify-between">
-        <span className={`flex items-center justify-center w-11 h-11 rounded-lg ${tones.icon}`}>
+        <span className={`flex items-center justify-center w-10 h-10 rounded-lg ${tones.icon}`}>
           <Icon className="h-5 w-5" />
         </span>
         {trend}
       </div>
-      <div className="mt-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
-        <p suppressHydrationWarning className="font-display text-[2rem] font-semibold tracking-tight text-foreground mt-1 leading-none tnum">{value}</p>
+      <div className="mt-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+        <p suppressHydrationWarning className="text-[1.85rem] font-semibold tracking-tight text-foreground mt-1 leading-none tnum tabular-nums">{value}</p>
       </div>
     </div>
   );
@@ -632,10 +640,9 @@ export default function DashboardOverviewPage() {
   return (
     <div className="space-y-7 animate-fade-in" suppressHydrationWarning>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div>
-          <p className="text-[11px] font-semibold text-primary uppercase tracking-[0.2em] mb-1.5">Overview</p>
-          <h1 suppressHydrationWarning className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 suppressHydrationWarning className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Welcome back, {labDisplayName}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">Here's what's happening today in your laboratory.</p>
@@ -686,11 +693,11 @@ export default function DashboardOverviewPage() {
           href="/dashboard/reports"
           trend={
             stats.todayPendingReports > 0 ? (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/12 text-destructive">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-destructive/12 text-destructive tabular-nums">
                 {stats.todayPendingReports} PENDING TODAY
               </span>
             ) : (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                 ALL DONE TODAY
               </span>
             )
@@ -733,7 +740,7 @@ export default function DashboardOverviewPage() {
                   <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                     <IndianRupee className="h-4 w-4" />
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-foreground">Total Sales & Revenue Trend</h3>
+                  <h3 className="text-base sm:text-lg font-semibold text-foreground">Total Sales & Revenue Trend</h3>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">Current month revenue collection & daily trajectory (from 1st {new Date().toLocaleString("en-US", { month: "short" })})</p>
               </div>
@@ -898,53 +905,53 @@ export default function DashboardOverviewPage() {
 
           {/* Quick Financial Summary: Total Revenue, Today's Revenue, Month Sales, Daily Avg, Dr Share, Total Expenses */}
           <div className="mt-4 pt-3.5 border-t border-border/50 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
               <span className="h-4 flex items-center text-[10px] text-muted-foreground uppercase font-semibold truncate">
                 Total Revenue
               </span>
-              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{Number(stats.totalRevenue || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
               <span className="h-4 flex items-center text-[10px] text-muted-foreground uppercase font-semibold truncate">
                 Today's Revenue
               </span>
-              <p className="font-bold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{Number(stats.revenue || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
               <span className="h-4 flex items-center text-[10px] text-muted-foreground uppercase font-semibold truncate">
                 Month Sales
               </span>
-              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{totalMonthSales.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
               <span className="h-4 flex items-center text-[10px] text-muted-foreground uppercase font-semibold truncate">
                 Daily Avg
               </span>
-              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-foreground mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{avgDailySales.toLocaleString("en-IN", { maximumFractionDigits: 0 })}/day
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
-              <span className="h-4 flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase font-semibold truncate">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
+              <span className="h-4 flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase font-semibold truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
                 <span className="truncate">Dr Share</span>
               </span>
-              <p className="font-bold text-xs sm:text-sm text-indigo-600 dark:text-indigo-400 mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-indigo-600 dark:text-indigo-400 mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{doctorCommission.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
             </div>
-            <div className="p-2 sm:p-2.5 rounded-lg bg-muted/20 border border-border/40 flex flex-col justify-between min-w-0">
-              <span className="h-4 flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase font-semibold truncate">
+            <div className="p-2.5 rounded-lg bg-muted/25 border border-border/50 flex flex-col justify-between min-w-0">
+              <span className="h-4 flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase font-semibold truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                 <span className="truncate">Total Expenses</span>
               </span>
-              <p className="font-bold text-xs sm:text-sm text-amber-600 dark:text-amber-400 mt-1.5 tnum truncate leading-none">
+              <p className="font-bold text-xs sm:text-sm text-amber-600 dark:text-amber-400 mt-1.5 tnum tabular-nums truncate leading-none">
                 ₹{totalTestExpenses.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
             </div>
@@ -959,7 +966,7 @@ export default function DashboardOverviewPage() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="min-w-0">
-                <h3 className="font-display text-base sm:text-lg font-semibold text-foreground truncate">Payments due</h3>
+                <h3 className="text-base sm:text-lg font-semibold text-foreground truncate">Payments due</h3>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">Outstanding patient balances & collection dues</p>
               </div>
               <Link
@@ -974,7 +981,7 @@ export default function DashboardOverviewPage() {
             <div className="overflow-x-auto -mx-2 mt-3">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/60 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-b border-border/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="px-2 py-2">Patient</th>
                     <th className="px-2 py-2 text-right">Due</th>
                     <th className="px-2 py-2 text-right">Accept Due</th>
@@ -1007,7 +1014,7 @@ export default function DashboardOverviewPage() {
                         <tr key={b.id} className="hover:bg-muted/20 transition-colors">
                           <td className="px-2 py-2.5">
                             <p className="font-semibold text-foreground leading-tight text-xs">{patientName}</p>
-                            <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            <p className="text-[11px] text-muted-foreground font-mono tabular-nums mt-0.5">
                               Reg. no. {regNo} {dateStr ? `| ${dateStr}` : ""}
                             </p>
                           </td>
@@ -1057,7 +1064,7 @@ export default function DashboardOverviewPage() {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="min-w-0">
-                <h3 className="font-display text-base sm:text-lg font-semibold text-foreground truncate">
+                <h3 className="text-base sm:text-lg font-semibold text-foreground truncate">
                   Diagnostic Report Status
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
@@ -1091,10 +1098,10 @@ export default function DashboardOverviewPage() {
                         </PieChart>
                       </ResponsiveContainer>
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="font-display text-2xl font-bold text-foreground leading-none tnum">
+                        <span className="text-2xl font-bold text-foreground leading-none tnum tabular-nums">
                           {monthTotalReports}
                         </span>
-                        <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-muted-foreground mt-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground mt-1">
                           This Month
                         </span>
                       </div>
@@ -1106,9 +1113,9 @@ export default function DashboardOverviewPage() {
 
                 {/* Progress bar under donut */}
                 <div className="w-full max-w-[210px] mt-1 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground font-semibold">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground font-semibold">
                     <span>Turnaround</span>
-                    <span className="text-foreground font-bold">{completionPct}%</span>
+                    <span className="text-foreground font-bold tabular-nums">{completionPct}%</span>
                   </div>
                   <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
                     <div

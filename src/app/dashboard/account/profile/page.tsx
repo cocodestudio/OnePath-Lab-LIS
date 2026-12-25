@@ -2,14 +2,36 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import {
-  User, Shield, Smartphone, KeyRound, Lock, CheckCircle2,
-  AlertCircle, Loader2, Camera, Edit3, X, Check, Laptop,
-  Globe, LogOut, ArrowRight, RefreshCw, Eye, EyeOff, Mail,
-  Building2, Tablet, Monitor, ShieldCheck, Clock, CheckCheck,
-  SmartphoneNfc, Send
-} from "lucide-react";
+import User from "@icons-d2/react/icons/user-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import KeyRound from "@icons-d2/react/vadivam/icons/key-round";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Camera from "@icons-d2/react/icons/camera-linear";
+import Edit3 from "@icons-d2/react/icons/pen-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Laptop from "@icons-d2/react/icons/laptop-linear";
+import Globe from "@icons-d2/react/icons/global-linear";
+import LogOut from "@icons-d2/react/icons/logout-2-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Tablet from "@icons-d2/react/icons/tablet-linear";
+import Monitor from "@icons-d2/react/icons/monitor-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCheck from "@icons-d2/react/icons/check-read-linear";
+import SmartphoneNfc from "@icons-d2/react/vadivam/icons/nfc";
+import Send from "@icons-d2/react/icons/send-square-linear";
 import { fetchFromLaravel, getStoredUser, updateStoredUser, getAuthBaseUrl } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
@@ -95,6 +117,7 @@ function ProfileContent() {
   const [resetLinkSent, setResetLinkSent] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [showLogoutCurrentConfirm, setShowLogoutCurrentConfirm] = useState(false);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -241,15 +264,7 @@ function ProfileContent() {
 
   const handleRevokeSession = async (sessionId: string) => {
     if (sessionId === "current") {
-      if (typeof window !== "undefined" && window.confirm("Are you sure you want to log out of your current session on this device?")) {
-        try {
-          await fetchFromLaravel(`/profile/sessions/current`, { method: "DELETE" }).catch(() => null);
-        } finally {
-          localStorage.removeItem("lis_token");
-          sessionStorage.clear();
-          window.location.href = "/login";
-        }
-      }
+      setShowLogoutCurrentConfirm(true);
       return;
     }
 
@@ -353,31 +368,31 @@ function ProfileContent() {
       <div className="w-full max-w-full space-y-6 pb-20 px-3 sm:px-5 lg:px-6 animate-fade-in">
         <div className="flex items-center justify-between border-b border-border/60 pb-4">
           <div className="space-y-2">
-            <div className="h-7 w-48 rounded-lg shimmer-gradient" />
-            <div className="h-3.5 w-72 rounded shimmer-gradient" />
+            <div className="h-7 w-48 rounded-lg bg-muted/70" />
+            <div className="h-3.5 w-72 rounded bg-muted/70" />
           </div>
-          <div className="h-10 w-52 rounded-2xl shimmer-gradient" />
+          <div className="h-10 w-52 rounded-lg bg-muted/70" />
         </div>
-        <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-          <div className="w-20 h-20 rounded-2xl shimmer-gradient shrink-0" />
+        <div className="bg-card border border-border/80 rounded-lg p-6 shadow-xs flex items-center gap-5">
+          <div className="w-20 h-20 rounded-lg bg-muted/70 shrink-0" />
           <div className="space-y-2 flex-1">
-            <div className="h-5 w-48 rounded-md shimmer-gradient" />
-            <div className="h-3.5 w-64 rounded shimmer-gradient" />
-            <div className="h-5 w-24 rounded-full shimmer-gradient" />
+            <div className="h-5 w-48 rounded-md bg-muted/70" />
+            <div className="h-3.5 w-64 rounded bg-muted/70" />
+            <div className="h-5 w-24 rounded-full bg-muted/70" />
           </div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-card border border-border/80 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="h-5 w-40 rounded shimmer-gradient" />
+          <div className="lg:col-span-7 bg-card border border-border/80 rounded-lg p-6 shadow-xs space-y-4">
+            <div className="h-5 w-40 rounded bg-muted/70" />
             <div className="space-y-3">
-              <div className="h-16 rounded-xl shimmer-gradient" />
-              <div className="h-16 rounded-xl shimmer-gradient" />
-              <div className="h-16 rounded-xl shimmer-gradient" />
+              <div className="h-16 rounded-lg bg-muted/70" />
+              <div className="h-16 rounded-lg bg-muted/70" />
+              <div className="h-16 rounded-lg bg-muted/70" />
             </div>
           </div>
-          <div className="lg:col-span-5 bg-card border border-border/80 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="h-5 w-40 rounded shimmer-gradient" />
-            <div className="h-32 rounded-xl shimmer-gradient" />
+          <div className="lg:col-span-5 bg-card border border-border/80 rounded-lg p-6 shadow-xs space-y-4">
+            <div className="h-5 w-40 rounded bg-muted/70" />
+            <div className="h-32 rounded-lg bg-muted/70" />
           </div>
         </div>
       </div>
@@ -423,7 +438,7 @@ function ProfileContent() {
               <User className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                 My Account
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -458,7 +473,7 @@ function ProfileContent() {
             <span>Sessions</span>
             {sessions.length > 0 && (
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeTab === "SESSIONS"
+                className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${activeTab === "SESSIONS"
                   ? "bg-primary/15 text-primary"
                   : "bg-muted text-muted-foreground"
                   }`}
@@ -517,7 +532,7 @@ function ProfileContent() {
               {/* Name, Lab & Role */}
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-foreground truncate">
+                  <h2 className="text-lg sm:text-xl font-bold text-foreground truncate">
                     {profile?.name || "Laboratory Account"}
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold whitespace-nowrap shrink-0">
@@ -540,15 +555,15 @@ function ProfileContent() {
             {/* Quick Metrics Pills on Right */}
             <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap md:justify-end">
               <div className="px-3.5 py-2 rounded-xl bg-background/60 border border-border/60 text-xs">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Email Security</span>
+                <span className="text-[11px] uppercase font-semibold text-muted-foreground block">Email Security</span>
                 <span className="font-bold text-foreground flex items-center gap-1 mt-0.5">
                   <Lock className="h-3 w-3 text-emerald-600" />
                   Protected
                 </span>
               </div>
               <div className="px-3.5 py-2 rounded-xl bg-background/60 border border-border/60 text-xs">
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Active Devices</span>
-                <span className="font-bold text-foreground flex items-center gap-1 mt-0.5">
+                <span className="text-[11px] uppercase font-semibold text-muted-foreground block">Active Devices</span>
+                <span className="font-bold text-foreground flex items-center gap-1 mt-0.5 tabular-nums">
                   <Laptop className="h-3 w-3 text-primary" />
                   {sessions.length} Session{sessions.length !== 1 ? "s" : ""}
                 </span>
@@ -561,7 +576,7 @@ function ProfileContent() {
             {/* Column 1: Personal Details & Identity (7 cols) */}
             <div className="lg:col-span-7 bg-card border border-border/70 rounded-2xl p-5 sm:p-6 shadow-card space-y-6">
               <div>
-                <h3 className="font-display text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
                   <User className="h-4 w-4 text-primary" />
                   <span>Personal & Diagnostic Details</span>
                 </h3>
@@ -702,7 +717,7 @@ function ProfileContent() {
                         <Smartphone className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="font-mono">{profile?.phone || "Not configured"}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
                         <Check className="h-3 w-3" />
                         Verified
                       </span>
@@ -729,7 +744,7 @@ function ProfileContent() {
                       <Building2 className="h-4 w-4 text-purple-600 dark:text-purple-400 shrink-0" />
                       <span className="truncate">{labName}</span>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap shrink-0">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap shrink-0">
                       Registered
                     </span>
                   </div>
@@ -740,7 +755,7 @@ function ProfileContent() {
             {/* Column 2: Account Security & Authentication (5 cols) */}
             <div className="lg:col-span-5 bg-card border border-border/70 rounded-2xl p-5 sm:p-6 shadow-card space-y-6 flex flex-col justify-between">
               <div>
-                <h3 className="font-display text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   <span>Security & Authentication</span>
                 </h3>
@@ -756,7 +771,7 @@ function ProfileContent() {
                     <KeyRound className="h-4 w-4 text-primary" />
                     <span>Account Password</span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
                     Encrypted Link
                   </span>
                 </div>
@@ -834,7 +849,7 @@ function ProfileContent() {
                     <Laptop className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span>Active Device Sessions</span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold border border-emerald-500/20 whitespace-nowrap shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20 whitespace-nowrap shrink-0">
                     {sessions.length} Active
                   </span>
                 </div>
@@ -868,11 +883,11 @@ function ProfileContent() {
           <div className="w-full bg-card border border-border/70 rounded-2xl p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                <h2 className="text-lg sm:text-xl font-bold text-foreground">
                   Active Browser & Device Sessions
                 </h2>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20 whitespace-nowrap shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   {sessions.length} Active
                 </span>
               </div>
@@ -903,7 +918,7 @@ function ProfileContent() {
             {loadingSessions && sessions.length === 0 ? (
               <div className="space-y-3">
                 {[1, 2].map((i) => (
-                  <div key={i} className="h-20 rounded-2xl bg-card border border-border/70 p-4 shimmer-gradient" />
+                  <div key={i} className="h-20 rounded-lg bg-muted/60 border border-border/70 p-4" />
                 ))}
               </div>
             ) : (
@@ -939,12 +954,12 @@ function ProfileContent() {
                           {session.name}
                         </h4>
                         {session.is_current ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] sm:text-[11px] font-bold border border-emerald-500/20 whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20 whitespace-nowrap shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                             <span>This Device (Current)</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-semibold border border-border/60 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[11px] font-semibold border border-border/60 whitespace-nowrap shrink-0">
                             <span>Remote Device</span>
                           </span>
                         )}
@@ -1040,7 +1055,7 @@ function ProfileContent() {
       {/* Reset Password via Secure Email Link Modal */}
       <Dialog open={isResetOpen} onOpenChange={setIsResetOpen}>
         <DialogContent className="w-[94vw] max-w-md p-5 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-2xl">
-          <DialogTitle className="font-display text-lg font-bold text-foreground flex items-center gap-2">
+          <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-primary" />
             <span>Reset Account Password</span>
           </DialogTitle>
@@ -1130,6 +1145,25 @@ function ProfileContent() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={showLogoutCurrentConfirm}
+        onOpenChange={setShowLogoutCurrentConfirm}
+        title="Log Out Current Session?"
+        description="Are you sure you want to log out of your current session on this device?"
+        confirmLabel="Log Out"
+        variant="destructive"
+        onConfirm={async () => {
+          setShowLogoutCurrentConfirm(false);
+          try {
+            await fetchFromLaravel(`/profile/sessions/current`, { method: "DELETE" }).catch(() => null);
+          } finally {
+            localStorage.removeItem("lis_token");
+            sessionStorage.clear();
+            window.location.href = "/login";
+          }
+        }}
+      />
     </div>
   );
 }

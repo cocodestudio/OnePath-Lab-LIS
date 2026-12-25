@@ -2,13 +2,34 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Clock, FlaskConical, Search, PlusCircle, RefreshCw, CheckCircle2,
-  Copy, Check, FileText, ArrowRight, ShieldCheck, IndianRupee,
-  Filter, AlertCircle, ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight, User,
-  Barcode, Edit2, Lock, Printer, Receipt, X, Loader2, SlidersHorizontal, Sparkles, CheckCheck, Plus,
-  TestTube2, Send, Tag, Building2, Trash2, Activity
-} from "lucide-react";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronsLeft from "@icons-d2/react/icons/double-alt-arrow-left-linear";
+import ChevronsRight from "@icons-d2/react/icons/double-alt-arrow-right-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import Barcode from "@icons-d2/react/icons/barcode-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import SlidersHorizontal from "@icons-d2/react/icons/tuning-2-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import CheckCheck from "@icons-d2/react/icons/check-read-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import TestTube2 from "@icons-d2/react/vadivam/icons/test-tube";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { getTodayStr, getRecordLocalDate } from "@/lib/date-utils";
@@ -919,19 +940,19 @@ export default function TodaySamplesPage() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-10">
+    <div className="space-y-5 pb-10">
       {/* ── Header Deck ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card border border-border/80 p-4 sm:p-6 rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card border border-border p-4 sm:p-5 rounded-lg">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
+            <span className="px-2.5 py-0.5 rounded-sm text-[11px] font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
               Collection Center Intake
             </span>
-            <span className="text-xs text-muted-foreground font-mono whitespace-nowrap shrink-0">
-              Today's Intake: {totalCount} Samples
+            <span className="text-xs text-muted-foreground font-mono whitespace-nowrap shrink-0 tabular-nums">
+              Today&apos;s Intake: {totalCount} Samples
             </span>
           </div>
-          <h1 className="font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground truncate">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">
             Sample Intake &amp; Phlebotomy Log
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1 line-clamp-2 sm:line-clamp-none">
@@ -944,7 +965,7 @@ export default function TodaySamplesPage() {
             type="button"
             onClick={() => loadData(true)}
             disabled={loading}
-            className="px-3.5 py-2.5 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-bold shadow-xs hover:bg-muted/60 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2.5 min-h-[40px] rounded-md border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-semibold hover:bg-muted transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`h-4 w-4 shrink-0 ${loading ? "animate-spin text-primary" : ""}`} />
             <span className="whitespace-nowrap">Refresh</span>
@@ -952,7 +973,7 @@ export default function TodaySamplesPage() {
 
           <Link
             href="/dashboard/patients/register"
-            className="px-4 sm:px-5 py-2.5 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 ring-inset-top cursor-pointer whitespace-nowrap"
+            className="px-4 sm:px-5 py-2.5 min-h-[40px] rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <PlusCircle className="h-4 w-4 shrink-0" />
             <span className="whitespace-nowrap">New Sample Entry</span>
@@ -1161,23 +1182,23 @@ export default function TodaySamplesPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {/* Stage Badge */}
                     {isRejected ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">
                         <AlertCircle className="h-3 w-3 shrink-0" /> Sample Rejected
                       </span>
                     ) : isApproved ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                         <CheckCircle2 className="h-3 w-3 shrink-0" /> Approved
                       </span>
                     ) : isTransit ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shrink-0">
                         <Clock className="h-3 w-3 shrink-0" /> Central Hub
                       </span>
                     ) : isCollected ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap shrink-0">
                         <FlaskConical className="h-3 w-3 shrink-0" /> Collected
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shrink-0">
                         <Clock className="h-3 w-3 shrink-0" /> Registered
                       </span>
                     )}
@@ -1185,21 +1206,21 @@ export default function TodaySamplesPage() {
                     {/* Payment Badge */}
                     {isB2BUser ? (
                       isB2bCleared ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0 tabular-nums">
                           ₹{displayB2bAmount.toFixed(0)} Paid
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap shrink-0 tabular-nums">
                           ₹{displayB2bAmount.toFixed(0)} B2B Rate
                         </span>
                       )
                     ) : isPaid ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0 tabular-nums">
                         ₹{billTotal} PAID
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">
-                        ₹{billDue} DUE 🔒
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0 tabular-nums">
+                        ₹{billDue} DUE <Lock className="h-3 w-3 shrink-0" />
                       </span>
                     )}
                   </div>
@@ -1208,9 +1229,9 @@ export default function TodaySamplesPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenStatusModal(item)}
-                    className="w-full py-2 px-3 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs shadow-xs hover:shadow transition-all cursor-pointer flex items-center justify-center gap-2 group whitespace-nowrap shrink-0"
+                    className="w-full py-2 px-3 min-h-[40px] rounded-md border border-primary/30 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5 group-hover:rotate-45 transition-transform shrink-0" />
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
                     <span className="whitespace-nowrap">Status / Barcodes</span>
                   </button>
                 </div>
@@ -1327,70 +1348,70 @@ export default function TodaySamplesPage() {
                       </td>
 
                       {/* Tests */}
-                      <td className="py-4 px-4 max-w-xs">
+                      <td className="py-3.5 px-4 max-w-xs">
                         <p className="font-medium text-foreground truncate">{testsStr || "General Panel"}</p>
-                        <span className="text-[10px] text-muted-foreground">Standard Investigation</span>
+                        <span className="text-[11px] text-muted-foreground">Standard Investigation</span>
                       </td>
 
                       {/* Collection Time */}
-                      <td suppressHydrationWarning className="py-4 px-4 text-muted-foreground text-[11px] whitespace-nowrap">
+                      <td suppressHydrationWarning className="py-3.5 px-4 text-muted-foreground text-[11px] whitespace-nowrap tabular-nums">
                         {colTime}
                       </td>
 
-                      {/* Sample Stage Badge (Dynamic: Default Registered -> Collected -> Central Lab -> Approved) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      {/* Sample Stage Badge */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         {isRejected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">
                             <AlertCircle className="h-3 w-3 shrink-0" /> Sample Rejected
                           </span>
                         ) : isApproved ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                             <CheckCircle2 className="h-3 w-3 shrink-0" /> Approved
                           </span>
                         ) : isTransit ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shrink-0">
                             <Clock className="h-3 w-3 shrink-0" /> Central Hub
                           </span>
                         ) : isCollected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap shrink-0">
                             <FlaskConical className="h-3 w-3 shrink-0" /> Collected
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shrink-0">
                             <Clock className="h-3 w-3 shrink-0" /> Registered
                           </span>
                         )}
                       </td>
 
                       {/* Payment Clearance / Status Badge */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
                         {isB2BUser ? (
                           isB2bCleared ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0" title="B2B Assigned Rate Cleared">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0" title="B2B Assigned Rate Cleared">
                               ₹{displayB2bAmount.toFixed(0)} Paid
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap shrink-0" title="Assigned B2B Rate">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 whitespace-nowrap shrink-0" title="Assigned B2B Rate">
                               ₹{displayB2bAmount.toFixed(0)} B2B Rate
                             </span>
                           )
                         ) : isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                             ₹{billTotal} PAID
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0" title="Report Locked for PayU">
-                            ₹{billDue} DUE 🔒
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0" title="Report Locked for PayU">
+                            ₹{billDue} DUE <Lock className="h-3 w-3 shrink-0" />
                           </span>
                         )}
                       </td>
 
-                      {/* Status & Barcode Action Button (Replaced old Actions Column) */}
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                      {/* Status & Barcode Action Button */}
+                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleOpenStatusModal(item)}
-                          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs shadow-xs hover:shadow transition-all cursor-pointer group whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md border border-primary/30 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           title="Open Specimen Status & Tube Barcode Window"
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5 group-hover:rotate-45 transition-transform shrink-0" />
@@ -1465,8 +1486,8 @@ export default function TodaySamplesPage() {
                         key={pageNum}
                         type="button"
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`h-8 w-8 rounded-lg font-bold transition-all text-xs cursor-pointer ${safeCurrentPage === pageNum
-                            ? "gradient-primary text-primary-foreground shadow-xs ring-1 ring-primary/30"
+                        className={`h-8 w-8 rounded-md font-semibold transition-colors text-xs cursor-pointer ${safeCurrentPage === pageNum
+                            ? "bg-primary text-primary-foreground"
                             : "border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
                           }`}
                       >
@@ -1522,17 +1543,17 @@ export default function TodaySamplesPage() {
                 className="flex flex-col h-full max-h-[100dvh] sm:max-h-[92vh] overflow-hidden"
               >
                 {/* Modal Header */}
-                <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border/80 bg-card flex items-center justify-between shrink-0">
+                <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-card flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl gradient-primary text-primary-foreground flex items-center justify-center shadow-xs shrink-0">
+                    <div className="w-9 h-9 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                       <SlidersHorizontal className="h-4 w-4 sm:h-5 sm:w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="font-display text-sm sm:text-base font-bold text-foreground truncate">
+                        <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
                           Specimen Status &amp; Vacutainer Barcoding Station
                         </h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
+                        <span className="px-2.5 py-0.5 rounded-sm text-[11px] font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                           LIS Triage
                         </span>
                       </div>

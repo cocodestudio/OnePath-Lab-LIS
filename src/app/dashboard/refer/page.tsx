@@ -2,11 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Gift, Copy, Check, Sparkles, Clock, CheckCircle2,
-  Calendar, ShieldAlert, ArrowRight, RefreshCw,
-  Users, Award, X
-} from "lucide-react";
+import Gift from "@icons-d2/react/icons/gift-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import Award from "@icons-d2/react/vadivam/icons/award";
+import X from "@icons-d2/react/icons/close-linear";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 
@@ -56,43 +64,43 @@ interface ReferralDashboardData {
 function ReferShimmerSkeleton() {
   return (
     <div className="w-full space-y-6">
-      {/* 1. Header Banner Shimmer */}
-      <div className="rounded-2xl bg-card border border-border/80 p-6 sm:p-8 shadow-xs">
+      {/* 1. Header Banner Skeleton */}
+      <div className="rounded-lg bg-card border border-border/80 p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-3.5 max-w-2xl flex-1">
-            <div className="h-6 w-52 rounded-full shimmer-gradient" />
-            <div className="h-9 w-4/5 rounded-lg shimmer-gradient" />
+            <div className="h-6 w-52 rounded-full bg-muted/70" />
+            <div className="h-9 w-4/5 rounded-lg bg-muted/70" />
             <div className="space-y-2">
-              <div className="h-4 w-full rounded shimmer-gradient" />
-              <div className="h-4 w-11/12 rounded shimmer-gradient" />
+              <div className="h-4 w-full rounded bg-muted/70" />
+              <div className="h-4 w-11/12 rounded bg-muted/70" />
             </div>
-            <div className="h-7 w-64 rounded-lg shimmer-gradient pt-1" />
+            <div className="h-7 w-64 rounded-lg bg-muted/70 pt-1" />
           </div>
-          <div className="shrink-0 w-full md:w-52 h-28 rounded-xl bg-muted/40 border border-border/80 p-4 flex flex-col items-center justify-center space-y-2">
-            <div className="h-3 w-28 rounded shimmer-gradient" />
-            <div className="h-8 w-24 rounded shimmer-gradient" />
-            <div className="h-3 w-32 rounded shimmer-gradient" />
+          <div className="shrink-0 w-full md:w-52 h-28 rounded-lg bg-muted/40 border border-border/80 p-4 flex flex-col items-center justify-center space-y-2">
+            <div className="h-3 w-28 rounded bg-muted/70" />
+            <div className="h-8 w-24 rounded bg-muted/70" />
+            <div className="h-3 w-32 rounded bg-muted/70" />
           </div>
         </div>
       </div>
 
-      {/* 2. Credentials & Stats Shimmer */}
+      {/* 2. Credentials & Stats Skeleton */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-card rounded-2xl p-6 shadow-xs border border-border/80 space-y-5">
+        <div className="lg:col-span-7 bg-card rounded-lg p-6 shadow-xs border border-border/80 space-y-5">
           <div className="space-y-2">
-            <div className="h-6 w-48 rounded shimmer-gradient" />
-            <div className="h-3.5 w-72 rounded shimmer-gradient" />
+            <div className="h-6 w-48 rounded bg-muted/70" />
+            <div className="h-3.5 w-72 rounded bg-muted/70" />
           </div>
-          <div className="h-24 w-full rounded-xl bg-muted/30 border border-border/80 p-4 flex items-center justify-between">
+          <div className="h-24 w-full rounded-lg bg-muted/30 border border-border/80 p-4 flex items-center justify-between">
             <div className="space-y-2">
-              <div className="h-3 w-36 rounded shimmer-gradient" />
-              <div className="h-9 w-40 rounded shimmer-gradient" />
+              <div className="h-3 w-36 rounded bg-muted/70" />
+              <div className="h-9 w-40 rounded bg-muted/70" />
             </div>
-            <div className="h-10 w-28 rounded-xl shimmer-gradient" />
+            <div className="h-10 w-28 rounded-lg bg-muted/70" />
           </div>
           <div className="space-y-2">
-            <div className="h-3.5 w-60 rounded shimmer-gradient" />
-            <div className="h-10 w-full rounded-xl bg-muted/30 border border-border/80 shimmer-gradient" />
+            <div className="h-3.5 w-60 rounded bg-muted/70" />
+            <div className="h-10 w-full rounded-lg bg-muted/40 border border-border/80" />
           </div>
         </div>
 
@@ -100,74 +108,74 @@ function ReferShimmerSkeleton() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="p-5 rounded-2xl bg-card border border-border/80 shadow-xs flex flex-col justify-between h-[126px]"
+              className="p-5 rounded-lg bg-card border border-border/80 shadow-xs flex flex-col justify-between h-[126px]"
             >
               <div className="flex items-center justify-between">
-                <div className="h-3.5 w-24 rounded shimmer-gradient" />
-                <div className="w-5 h-5 rounded-md shimmer-gradient" />
+                <div className="h-3.5 w-24 rounded bg-muted/70" />
+                <div className="w-5 h-5 rounded-md bg-muted/70" />
               </div>
               <div>
-                <div className="h-8 w-16 rounded shimmer-gradient" />
-                <div className="h-3 w-28 rounded shimmer-gradient mt-1.5" />
+                <div className="h-8 w-16 rounded bg-muted/70" />
+                <div className="h-3 w-28 rounded bg-muted/70 mt-1.5" />
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 3. 3-Step Process Shimmer */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200 dark:border-zinc-800 space-y-6">
+      {/* 3. 3-Step Process Skeleton */}
+      <div className="bg-card rounded-lg p-6 sm:p-8 shadow-xs border border-border/80 space-y-6">
         <div className="space-y-1.5">
-          <div className="h-6 w-56 rounded bg-slate-200 dark:bg-zinc-800 animate-pulse" />
-          <div className="h-3.5 w-80 rounded bg-slate-200/80 dark:bg-zinc-800/80 animate-pulse" />
+          <div className="h-6 w-56 rounded bg-muted/70" />
+          <div className="h-3.5 w-80 rounded bg-muted/60" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {[1, 2, 3].map((step) => (
             <div
               key={step}
-              className="p-5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-3 animate-pulse"
+              className="p-5 rounded-lg bg-muted/30 border border-border/70 space-y-3"
             >
-              <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-zinc-800" />
-              <div className="h-4 w-36 rounded bg-slate-200 dark:bg-zinc-800" />
+              <div className="w-8 h-8 rounded-lg bg-muted/70" />
+              <div className="h-4 w-36 rounded bg-muted/70" />
               <div className="space-y-1.5">
-                <div className="h-3 w-full rounded bg-slate-200/80 dark:bg-zinc-800/80" />
-                <div className="h-3 w-4/5 rounded bg-slate-200/80 dark:bg-zinc-800/80" />
+                <div className="h-3 w-full rounded bg-muted/60" />
+                <div className="h-3 w-4/5 rounded bg-muted/60" />
               </div>
-              <div className="h-3 w-24 rounded bg-slate-200/60 dark:bg-zinc-800/60 pt-1" />
+              <div className="h-3 w-24 rounded bg-muted/50 pt-1" />
             </div>
           ))}
         </div>
       </div>
 
-      {/* 4. Vouchers Shimmer */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200 dark:border-zinc-800 space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800">
+      {/* 4. Vouchers Skeleton */}
+      <div className="bg-card rounded-lg p-6 sm:p-8 shadow-xs border border-border/80 space-y-5">
+        <div className="flex items-center justify-between pb-4 border-b border-border/70">
           <div className="space-y-1.5">
-            <div className="h-6 w-60 rounded bg-slate-200 dark:bg-zinc-800 animate-pulse" />
-            <div className="h-3.5 w-96 rounded bg-slate-200/80 dark:bg-zinc-800/80 animate-pulse" />
+            <div className="h-6 w-60 rounded bg-muted/70" />
+            <div className="h-3.5 w-96 rounded bg-muted/60" />
           </div>
-          <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-zinc-800 animate-pulse" />
+          <div className="w-8 h-8 rounded-lg bg-muted/70" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="rounded-2xl p-5 border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950 space-y-3 animate-pulse"
+              className="rounded-lg p-5 border border-border/70 bg-muted/30 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-800" />
+                  <div className="w-9 h-9 rounded-lg bg-muted/70" />
                   <div className="space-y-1">
-                    <div className="h-4 w-24 rounded bg-slate-200 dark:bg-zinc-800" />
-                    <div className="h-2.5 w-16 rounded bg-slate-200/80 dark:bg-zinc-800/80" />
+                    <div className="h-4 w-24 rounded bg-muted/70" />
+                    <div className="h-2.5 w-16 rounded bg-muted/60" />
                   </div>
                 </div>
-                <div className="h-5 w-20 rounded-full bg-slate-200 dark:bg-zinc-800" />
+                <div className="h-5 w-20 rounded-full bg-muted/70" />
               </div>
-              <div className="h-10 w-full rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800" />
-              <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-zinc-800">
-                <div className="h-3 w-28 rounded bg-slate-200 dark:bg-zinc-800" />
-                <div className="h-8 w-28 rounded-lg bg-slate-200 dark:bg-zinc-800" />
+              <div className="h-10 w-full rounded-lg bg-background border border-border/70" />
+              <div className="flex items-center justify-between pt-2 border-t border-border/70">
+                <div className="h-3 w-28 rounded bg-muted/70" />
+                <div className="h-8 w-28 rounded-lg bg-muted/70" />
               </div>
             </div>
           ))}
@@ -278,7 +286,7 @@ export default function ReferAndEarnPage() {
         </p>
         <button
           onClick={() => router.push("/dashboard")}
-          className="px-5 py-2.5 rounded-xl gradient-primary text-primary-foreground font-semibold text-xs transition-colors shadow-sm cursor-pointer"
+          className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-colors shadow-xs cursor-pointer"
         >
           Return to Dashboard
         </button>
@@ -303,7 +311,7 @@ export default function ReferAndEarnPage() {
               <span>Referral Program &bull; Unlimited Plan Extensions</span>
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Invite Pathology Labs &amp; Earn{" "}
               <span className="text-primary dark:text-emerald-400 font-extrabold">3 Months Free Validity</span>
             </h1>
@@ -333,11 +341,11 @@ export default function ReferAndEarnPage() {
           </div>
 
           {/* Clean Reward Callout Box */}
-          <div className="shrink-0 p-5 rounded-2xl bg-primary/5 dark:bg-primary/10 border border-primary/20 text-center md:min-w-[210px] shadow-xs">
+          <div className="shrink-0 p-5 rounded-lg bg-primary/5 dark:bg-primary/10 border border-primary/20 text-center md:min-w-[210px] shadow-xs">
             <span className="text-[11px] font-bold text-primary dark:text-emerald-400 uppercase tracking-wider block">
               Reward Per Referral
             </span>
-            <div className="text-3xl font-extrabold text-primary dark:text-emerald-400 mt-1 font-display">
+            <div className="text-3xl font-extrabold text-primary dark:text-emerald-400 mt-1 tabular-nums">
               +90 Days
             </div>
             <span className="text-xs text-muted-foreground block mt-1 font-medium">
@@ -373,7 +381,7 @@ export default function ReferAndEarnPage() {
                 <span className="text-3xl sm:text-4xl font-mono font-black tracking-wider text-primary dark:text-emerald-400">
                   {loading ? "••••••" : data?.referral_code || "OPXXXX"}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-primary/15 text-primary dark:text-emerald-400 font-bold text-[10px] uppercase border border-primary/20">
+                <span className="px-2 py-0.5 rounded-md bg-primary/15 text-primary dark:text-emerald-400 font-bold text-[11px] uppercase border border-primary/20">
                   Active
                 </span>
               </div>
@@ -383,7 +391,7 @@ export default function ReferAndEarnPage() {
               type="button"
               onClick={handleCopyCode}
               disabled={loading || !data?.referral_code}
-              className="w-full sm:w-auto h-10 px-5 rounded-xl gradient-primary text-primary-foreground font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto h-10 px-5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
             >
               {copiedCode ? <Check className="w-4 h-4 text-emerald-200" /> : <Copy className="w-4 h-4" />}
               <span>{copiedCode ? "Copied Code!" : "Copy Code"}</span>
@@ -605,14 +613,14 @@ export default function ReferAndEarnPage() {
                         <span className="font-mono font-bold text-sm text-foreground">
                           {voucher.code}
                         </span>
-                        <p className="text-[10.5px] text-muted-foreground truncate max-w-[150px]">
+                        <p className="text-[11px] text-muted-foreground truncate max-w-[150px]">
                           From: {voucher.unlocked_from}
                         </p>
                       </div>
                     </div>
 
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                         isAvailable
                           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                           : "bg-muted text-muted-foreground border border-border/70"
@@ -624,7 +632,7 @@ export default function ReferAndEarnPage() {
 
                   <div className="my-3 py-2 px-3 rounded-xl bg-card border border-border/80 flex items-center justify-between">
                     <div>
-                      <span className="text-[10.5px] text-muted-foreground">Validity Reward:</span>
+                      <span className="text-[11px] text-muted-foreground">Validity Reward:</span>
                       <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
                         +3 Months Free ({voucher.validity_days} Days)
                       </div>
@@ -633,7 +641,7 @@ export default function ReferAndEarnPage() {
                   </div>
 
                   <div className="mt-3 pt-3 border-t border-border/70 flex items-center justify-between">
-                    <span className="text-[10.5px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       {isAvailable
                         ? "Can be applied anytime"
                         : `Redeemed on ${new Date(voucher.redeemed_at || "").toLocaleDateString()}`}
@@ -684,7 +692,7 @@ export default function ReferAndEarnPage() {
         ) : (
           <div className="table-responsive-container">
             <table className="w-full min-w-[620px] text-left text-xs border-collapse">
-              <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border/70">
+              <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[11px] border-b border-border/70">
                 <tr>
                   <th className="py-3 px-4">Laboratory Name</th>
                   <th className="py-3 px-4">Registered Date</th>
@@ -740,7 +748,7 @@ export default function ReferAndEarnPage() {
           6. VOUCHER REDEMPTION CONFIRMATION MODAL
       ========================================================================= */}
       {confirmVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div
             className="bg-card border border-border/80 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150"
             role="dialog"

@@ -3,11 +3,18 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  Stethoscope, Users, Calendar, ArrowLeft,
-  Building2, Phone, BadgePercent, ChevronLeft, ChevronRight,
-  Clock, CheckCircle2, AlertCircle
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import BadgePercent from "@icons-d2/react/vadivam/icons/badge-percent";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -237,7 +244,7 @@ function DoctorPatientsContent() {
 
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 {displayDoctorName}
               </h1>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -314,49 +321,49 @@ function DoctorPatientsContent() {
         {/* 4 KPI Metric Cards (Strictly for this inherited period) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full lg:w-auto lg:min-w-[560px]">
           {/* Total Patients */}
-          <div className="bg-muted/30 border border-border/70 rounded-xl p-3 shadow-2xs flex flex-col justify-between">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
               Total Patients
             </span>
-            <div className="text-xl font-extrabold text-foreground font-mono mt-1">
+            <div className="text-xl font-bold text-foreground font-mono tabular-nums mt-1">
               {patientStats.total_patients}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5">{periodLabel}</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5">{periodLabel}</span>
           </div>
 
           {/* Gross Billed */}
-          <div className="bg-muted/30 border border-border/70 rounded-xl p-3 shadow-2xs flex flex-col justify-between">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
               Gross Billed
             </span>
-            <div className="text-xl font-extrabold text-foreground font-mono mt-1">
+            <div className="text-xl font-bold text-foreground font-mono tabular-nums mt-1">
               ₹{patientStats.total_billed.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5">Net bill sales</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5">Net bill sales</span>
           </div>
 
           {/* Total Paid */}
-          <div className="bg-muted/30 border border-border/70 rounded-xl p-3 shadow-2xs flex flex-col justify-between">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
               Total Paid
             </span>
-            <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono mt-1">
+            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-1">
               ₹{patientStats.total_paid.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5">Collected revenue</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5">Collected revenue</span>
           </div>
 
           {/* Balance Due */}
-          <div className="bg-muted/30 border border-border/70 rounded-xl p-3 shadow-2xs flex flex-col justify-between">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
               Outstanding Due
             </span>
-            <div className={`text-xl font-extrabold font-mono mt-1 ${
+            <div className={`text-xl font-bold font-mono tabular-nums mt-1 ${
               patientStats.total_due > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
             }`}>
               ₹{patientStats.total_due.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5">Unpaid balance</span>
+            <span className="text-[11px] text-muted-foreground mt-0.5">Unpaid balance</span>
           </div>
         </div>
       </div>
@@ -576,7 +583,7 @@ function DoctorPatientsContent() {
                     {/* Payment Status Badge */}
                     <td className="py-3.5 px-4 text-center">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           pat.status === "PAID"
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                             : pat.status === "PARTIAL"
@@ -600,7 +607,7 @@ function DoctorPatientsContent() {
         <div className="block md:hidden divide-y divide-border/60">
           {isLoadingPatients ? (
             Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="p-4 space-y-3 animate-pulse">
+              <div key={i} className="p-4 space-y-3">
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-xl" />
                   <div className="space-y-1.5 flex-1">
@@ -636,7 +643,7 @@ function DoctorPatientsContent() {
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
                       pat.status === "PAID"
                         ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                         : pat.status === "PARTIAL"
@@ -664,21 +671,21 @@ function DoctorPatientsContent() {
                 </div>
 
                 <div className="bg-muted/40 rounded-lg p-2 text-xs">
-                  <span className="text-[10.5px] font-bold text-muted-foreground uppercase block mb-0.5">Tests</span>
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase block mb-0.5">Tests</span>
                   <span className="text-foreground line-clamp-2 text-xs font-medium">{pat.tests_summary}</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono text-xs">
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono text-xs tabular-nums">
                   <div className="bg-muted/30 p-1.5 rounded-lg border border-border/50">
-                    <span className="text-[9.5px] text-muted-foreground block font-sans">Billed</span>
+                    <span className="text-[11px] text-muted-foreground block font-sans">Billed</span>
                     <span className="font-bold text-foreground">₹{pat.bill?.net ? Math.round(pat.bill.net) : 0}</span>
                   </div>
                   <div className="bg-emerald-500/10 p-1.5 rounded-lg border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                    <span className="text-[9.5px] block font-sans">Paid</span>
+                    <span className="text-[11px] block font-sans">Paid</span>
                     <span className="font-bold">₹{pat.bill?.paid ? Math.round(pat.bill.paid) : 0}</span>
                   </div>
                   <div className="bg-amber-500/10 p-1.5 rounded-lg border border-amber-500/20 text-amber-600 dark:text-amber-400">
-                    <span className="text-[9.5px] block font-sans">Due</span>
+                    <span className="text-[11px] block font-sans">Due</span>
                     <span className="font-bold">₹{pat.bill?.due ? Math.round(pat.bill.due) : 0}</span>
                   </div>
                 </div>

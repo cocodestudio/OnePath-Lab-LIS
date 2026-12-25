@@ -1,17 +1,15 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import {
-  CheckSquare,
-  Loader2,
-  RotateCcw,
-  Search,
-  Shield,
-  Store,
-  UserCheck,
-  Users,
-  Zap,
-} from "lucide-react";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Store from "@icons-d2/react/icons/shop-linear";
+import UserCheck from "@icons-d2/react/icons/user-check-rounded-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import Zap from "@icons-d2/react/vadivam/icons/zap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AssignableAccountRow, PatientRateListSummary } from "@/types/patient-rate-list";
@@ -198,7 +196,7 @@ export function PatientRateListAssignmentPanel({
   const getRoleBadge = (acc: AssignableAccountRow) => {
     if (acc.is_self) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
           <Shield className="h-3 w-3" />
           You (Admin Self)
         </span>
@@ -206,7 +204,7 @@ export function PatientRateListAssignmentPanel({
     }
     if (acc.role.includes("COLLECTION_CENT")) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
           <Store className="h-3 w-3" />
           Collection Centre
         </span>
@@ -214,14 +212,14 @@ export function PatientRateListAssignmentPanel({
     }
     if (acc.role === "RECEPTIONIST") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
           <UserCheck className="h-3 w-3" />
           Receptionist
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25">
         <Users className="h-3 w-3" />
         {acc.role === "ADMIN" ? "Co-Admin" : "Staff"}
       </span>
@@ -288,7 +286,7 @@ export function PatientRateListAssignmentPanel({
               size="sm"
               disabled={isReadOnly || selectedCount === 0 || !activeRateList || isSavingBulk}
               onClick={() => handleBulkAssign(activeRateList ? activeRateList.id : null)}
-              className="h-8 gap-1.5 text-xs font-bold gradient-primary text-primary-foreground"
+              className="h-8 gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {isSavingBulk ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
               <span>
@@ -376,7 +374,7 @@ export function PatientRateListAssignmentPanel({
                         {acc.lab_name && acc.lab_name !== acc.name && (
                           <div className="text-[11px] text-muted-foreground">{acc.lab_name}</div>
                         )}
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                        <div className="text-[11px] text-muted-foreground mt-0.5">
                           {acc.email || "—"} {acc.phone ? `· ${acc.phone}` : ""}
                         </div>
                       </td>

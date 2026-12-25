@@ -2,12 +2,29 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Building2, FlaskConical, Users, CheckCircle2, Clock,
-  RefreshCw, PlusCircle, ArrowRight, Printer, Search, ShieldCheck,
-  Tag, Copy, Check, FileText, ChevronRight, Activity, Sparkles,
-  TrendingUp, Layers, AlertCircle, ArrowUpRight, BarChart3
-} from "lucide-react";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import BarChart3 from "@icons-d2/react/icons/chart-linear";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell,
   PieChart, Pie
@@ -291,20 +308,18 @@ export function CollectionCenterOverview({ user }: Props) {
 
   return (
     <div className="space-y-7 animate-fade-in pb-10">
-      {/* ── Top Hero Banner ── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-card via-card to-primary/5 border border-border/80 p-6 sm:p-7 shadow-xs">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* ── Top Header ── */}
+      <div className="rounded-lg bg-card border border-border/80 p-5 sm:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>Center Active</span>
               <span className="text-muted-foreground/50">·</span>
               <span className="font-mono">{user?.email || "Branch Node"}</span>
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
               {user?.name || "Collection Center Overview"}
             </h1>
             <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
@@ -319,7 +334,7 @@ export function CollectionCenterOverview({ user }: Props) {
               type="button"
               onClick={loadData}
               disabled={loading}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-bold shadow-xs hover:bg-muted/60 transition-colors flex items-center gap-2 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center gap-2 cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-primary" : ""}`} />
               <span>Refresh</span>
@@ -327,7 +342,7 @@ export function CollectionCenterOverview({ user }: Props) {
 
             <Link
               href="/dashboard/patients/register"
-              className="px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md ring-inset-top hover:-translate-y-px active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs transition-colors flex items-center gap-2 cursor-pointer"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Sample Entry</span>
@@ -396,7 +411,7 @@ export function CollectionCenterOverview({ user }: Props) {
         <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-xs space-y-4">
           <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2.5 sm:gap-4">
             <div className="min-w-0 flex-1">
-              <h3 className="font-display font-bold text-sm sm:text-base text-foreground flex items-center gap-2 min-w-0">
+              <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2 min-w-0">
                 <BarChart3 className="h-4 w-4 text-primary shrink-0" />
                 <span className="truncate whitespace-nowrap">Sample Collection Volume</span>
                 <span className="hidden sm:inline text-xs font-normal text-muted-foreground whitespace-nowrap">(Last 7 Days)</span>
@@ -404,8 +419,8 @@ export function CollectionCenterOverview({ user }: Props) {
               <p className="text-xs text-muted-foreground mt-0.5 truncate">Real-time daily intake of patient vials from this center</p>
             </div>
             <div className="flex items-center shrink-0">
-              <span className="text-[10px] sm:text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 sm:py-1 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse shrink-0" />
+              <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 sm:py-1 rounded-full whitespace-nowrap inline-flex items-center gap-1.5 shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
                 <span>Dynamic Intake</span>
               </span>
             </div>
@@ -458,7 +473,7 @@ export function CollectionCenterOverview({ user }: Props) {
         {/* Chart 2: Sample Lifecycle Stages Donut Breakdown (5 Columns) */}
         <div className="lg:col-span-5 p-4 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-xs flex flex-col justify-between space-y-4">
           <div>
-            <h3 className="font-display font-bold text-sm sm:text-base text-foreground flex items-center gap-2 min-w-0">
+            <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2 min-w-0">
               <Activity className="h-4 w-4 text-primary shrink-0" />
               <span className="truncate whitespace-nowrap">Sample Processing Lifecycle</span>
             </h3>
@@ -486,8 +501,8 @@ export function CollectionCenterOverview({ user }: Props) {
                 </ResponsiveContainer>
               )}
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-xl font-extrabold text-foreground">{totalSamples}</span>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground">Total Vials</span>
+                <span className="text-xl font-bold text-foreground tabular-nums">{totalSamples}</span>
+                <span className="text-[11px] uppercase font-bold text-muted-foreground">Total Vials</span>
               </div>
             </div>
           </div>

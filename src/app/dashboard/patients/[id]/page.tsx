@@ -3,11 +3,22 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft, Search, User, FileText, CheckCircle2, Clock, AlertTriangle,
-  Printer, Download, MoreVertical, Edit3, Edit, Receipt, Copy, Check,
-  Loader2, AlertCircle, X
-} from "lucide-react";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
+import Edit3 from "@icons-d2/react/icons/pen-2-linear";
+import Edit from "@icons-d2/react/icons/pen-linear";
+import Receipt from "@icons-d2/react/vadivam/icons/receipt-indian-rupee";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import X from "@icons-d2/react/icons/close-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -29,8 +40,8 @@ export default function PatientDetailsPage() {
   const toast = useToast();
   const rawId = (params?.id as string) || "";
 
-  // User & Role State
-  const [currentUser, setCurrentUser] = useState<any>(() => getStoredUser());
+  // User & Role State (Hydrated safely after mount to avoid SSR hydration mismatch)
+  const [currentUser, setCurrentUser] = useState<any>(null);
   useEffect(() => {
     const u = getStoredUser();
     if (u) setCurrentUser(u);
@@ -332,29 +343,29 @@ export default function PatientDetailsPage() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-6 pb-16 animate-fade-in">
+    <div className="w-full max-w-7xl mx-auto space-y-5 pb-16">
       
-      {/* 1. Header & Navigation Ribbon (Clean Back Button + Title Only) */}
+      {/* 1. Header & Navigation Ribbon */}
       <div className="flex items-center gap-3 pt-1">
         <Link
           href="/dashboard/patients"
-          className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-border/80 bg-card hover:bg-muted text-foreground transition-all shadow-xs cursor-pointer"
+          className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-border bg-card hover:bg-muted text-foreground transition-colors cursor-pointer"
           title="Back to Patients Registry"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             Patient History
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
             Diagnostic reports & billing records for #{patCustomId}
           </p>
         </div>
       </div>
 
-      {/* 2. Top Patient Card (Exact Minimal Match to Reference Layout) */}
-      <div className="bg-card border border-border/80 rounded-2xl p-5 sm:p-7 shadow-xs">
+      {/* 2. Top Patient Card */}
+      <div className="bg-card border border-border rounded-lg p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
           
           {/* Avatar Circle */}
@@ -432,7 +443,7 @@ export default function PatientDetailsPage() {
 
       {/* 3. Lab Report History Section */}
       <div className="space-y-3.5">
-        <h3 className="font-display text-base sm:text-lg font-bold text-foreground">
+        <h3 className="text-base sm:text-lg font-semibold text-foreground">
           Lab Report History
         </h3>
 
@@ -730,7 +741,7 @@ export default function PatientDetailsPage() {
             <div className="flex items-center gap-2.5">
               <Receipt className="h-5 w-5 text-emerald-600" />
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">
+                <h3 className="text-base font-semibold text-foreground">
                   Invoice {selectedBillForInvoice?.custom_id || selectedBillForInvoice?.customId || "Details"}
                 </h3>
                 <p className="text-xs text-muted-foreground">

@@ -13,12 +13,24 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
-import {
-  X, Calendar, Printer, Download,
-  ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
-  ZoomIn, ZoomOut, RotateCcw, FileText, Loader2, Phone, Send,
-  Sparkles, Layers, ExternalLink,
-} from "lucide-react";
+import X from "@icons-d2/react/icons/close-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
+import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Send from "@icons-d2/react/icons/send-square-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
 import { useReactToPrint } from "react-to-print";
 import {
   PaginatedReportPreview,
@@ -883,15 +895,15 @@ export function FullscreenPrintReportModal({
                   }
                 }}
                 disabled={isGeneratingAiReport}
-                className="w-full h-11 relative overflow-hidden gap-2 font-bold text-xs bg-gradient-to-r from-sky-600 via-indigo-600 to-purple-600 hover:from-sky-700 hover:via-indigo-700 hover:to-purple-700 text-white cursor-pointer shadow-md rounded-xl transition-all group disabled:opacity-75"
+                className="w-full h-11 relative overflow-hidden gap-2 font-bold text-xs bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-xs rounded-lg transition-colors group disabled:opacity-75"
               >
                 {isGeneratingAiReport ? (
                   <Loader2 className="h-4 w-4 animate-spin text-white" />
                 ) : (
-                  <Sparkles className="h-4 w-4 text-amber-300 animate-pulse group-hover:scale-110 transition-transform" />
+                  <Sparkles className="h-4 w-4 text-amber-300" />
                 )}
                 <span className="tracking-tight">
-                  {isGeneratingAiReport ? "Synthesizing AI Smart Report..." : "✨ Generate AI Smart Report"}
+                  {isGeneratingAiReport ? "Synthesizing AI Smart Report..." : "Generate AI Smart Report"}
                 </span>
               </Button>
             </div>

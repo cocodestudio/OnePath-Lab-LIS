@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, Activity, CheckCircle2, ShieldCheck } from "lucide-react";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
 
 interface AiReportGenerationModalProps {
   isOpen: boolean;
@@ -72,32 +75,23 @@ export function AiReportGenerationModal({
   const currentStep = GENERATION_STEPS[currentStepIndex] || GENERATION_STEPS[0];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-950/85 backdrop-blur-md animate-in fade-in duration-200">
-      {/* Glow backgrounds */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-tr from-indigo-600/30 to-cyan-500/20 rounded-full blur-3xl pointer-events-none" />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-950/85 animate-in fade-in duration-200">
+      <div className="relative w-full max-w-[460px] p-7 sm:p-8 rounded-lg bg-zinc-900 border border-emerald-500/35 shadow-2xl text-center flex flex-col items-center overflow-hidden">
+        {/* Top Accent Bar */}
+        <div className="absolute top-0 inset-x-0 h-1 bg-primary" />
 
-      <div className="relative w-full max-w-[460px] p-7 sm:p-8 rounded-3xl bg-zinc-900/95 border border-indigo-500/40 shadow-2xl text-center flex flex-col items-center overflow-hidden">
-        {/* Top Shimmer Bar */}
-        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-indigo-500" />
-
-        {/* AI Glowing Orb Animation */}
+        {/* Processing Ring */}
         <div className="relative mb-6 flex items-center justify-center">
-          {/* Outer Pulsing Ring */}
-          <div className="absolute w-24 h-24 rounded-full bg-gradient-to-tr from-cyan-500/25 via-indigo-500/20 to-purple-500/25 animate-ping opacity-60 pointer-events-none" />
-          
-          {/* Rotating Gradient Spinner */}
-          <div className="w-20 h-20 rounded-full border-2 border-indigo-500/30 border-t-cyan-400 border-r-indigo-400 animate-spin" />
-          
-          {/* Inner Glowing Core */}
-          <div className="absolute w-14 h-14 rounded-full bg-gradient-to-br from-indigo-600 to-cyan-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/30">
-            <Sparkles className="h-7 w-7 text-amber-300 animate-pulse" />
+          <div className="w-20 h-20 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" />
+          <div className="absolute w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+            <Sparkles className="h-7 w-7" />
           </div>
         </div>
 
         {/* Heading & Details */}
         <div className="space-y-1.5 mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
-            <Activity className="h-3.5 w-3.5 text-cyan-400 animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+            <Activity className="h-3.5 w-3.5 text-emerald-400" />
             <span>OnePath AI Clinical Intelligence</span>
           </div>
 
@@ -119,30 +113,27 @@ export function AiReportGenerationModal({
 
         {/* Dynamic Progress Bar */}
         <div className="w-full space-y-2 mb-4">
-          <div className="flex items-center justify-between text-[11px] font-mono font-bold">
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold tabular-nums">
             <span className="text-zinc-400">Processing Biomarkers</span>
-            <span className="text-cyan-400">{progress}%</span>
+            <span className="text-emerald-400">{progress}%</span>
           </div>
 
-          <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-zinc-700/60 shadow-inner">
+          <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-zinc-700/60">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 transition-all duration-300 shadow-sm shadow-cyan-400/50"
+              className="h-full rounded-full bg-primary transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
         </div>
 
         {/* Current Live Step */}
-        <div className="w-full px-3 py-2.5 rounded-xl bg-zinc-800/80 border border-zinc-700/60 flex items-center gap-2.5 text-left text-xs text-zinc-300 shadow-inner">
-          <span className="relative flex h-2 w-2 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
-          </span>
+        <div className="w-full px-3 py-2.5 rounded-lg bg-zinc-800/80 border border-zinc-700/60 flex items-center gap-2.5 text-left text-xs text-zinc-300">
+          <span className="inline-flex rounded-full h-2 w-2 bg-emerald-400 shrink-0" />
           <span className="truncate font-medium">{currentStep.text}</span>
         </div>
 
         {/* Trust Badge */}
-        <div className="mt-5 flex items-center gap-1.5 text-[10.5px] text-zinc-500">
+        <div className="mt-5 flex items-center gap-1.5 text-[11px] text-zinc-400">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
           <span>Clinical Correlation · Zero Data Loss · Vector Precision</span>
         </div>

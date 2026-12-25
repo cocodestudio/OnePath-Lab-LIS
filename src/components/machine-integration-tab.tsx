@@ -1,15 +1,42 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  Cpu, Radio, Activity, HardDrive, Terminal, Laptop,
-  CheckCircle2, RefreshCw, PlusCircle, Trash2, Sliders,
-  Play, Download, Eye, AlertCircle, ArrowRight, Check,
-  Zap, FileText, ChevronRight, Layers, Lock, ShieldCheck,
-  Server, Shield, Loader2, Sparkles, ExternalLink, Cable, Plus,
-  Search, CheckCircle, X, Copy
-} from "lucide-react";
+import Cpu from "@icons-d2/react/icons/cpu-linear";
+import Radio from "@icons-d2/react/icons/radio-linear";
+import Activity from "@icons-d2/react/vadivam/icons/activity";
+import HardDrive from "@icons-d2/react/vadivam/icons/hard-drive";
+import Terminal from "@icons-d2/react/vadivam/icons/terminal";
+import Laptop from "@icons-d2/react/icons/laptop-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import PlusCircle from "@icons-d2/react/icons/add-circle-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Sliders from "@icons-d2/react/icons/tuning-2-linear";
+import Play from "@icons-d2/react/icons/play-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Zap from "@icons-d2/react/vadivam/icons/zap";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Server from "@icons-d2/react/icons/server-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import Cable from "@icons-d2/react/vadivam/icons/cable";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import CheckCircle from "@icons-d2/react/icons/check-circle-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
 import { fetchFromLaravel, getStoredUser, getStoredToken } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -131,6 +158,8 @@ export function MachineIntegrationTab() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { success: toastSuccess, error: toastError } = useToast();
   const [copiedId, setCopiedId] = useState(false);
+  const [pendingDeleteInstrumentId, setPendingDeleteInstrumentId] = useState<string | null>(null);
+  const [isDeletingInstrument, setIsDeletingInstrument] = useState(false);
 
   const currentUser = typeof window !== "undefined" ? getStoredUser() : null;
   const currentLabId = currentUser?.lab_id || currentUser?.labId || "";
@@ -579,14 +608,22 @@ pause
     }
   };
 
-  const handleDeleteInstrument = async (id: string) => {
-    if (!confirm("Are you sure you want to remove this machine configuration?")) return;
+  const handleDeleteInstrument = (id: string) => {
+    setPendingDeleteInstrumentId(id);
+  };
+
+  const confirmDeleteInstrument = async () => {
+    if (!pendingDeleteInstrumentId) return;
+    setIsDeletingInstrument(true);
     try {
-      await fetchFromLaravel("/instruments/" + id, { method: "DELETE" });
-      setInstruments((prev) => prev.filter((i) => i.id !== id));
+      await fetchFromLaravel("/instruments/" + pendingDeleteInstrumentId, { method: "DELETE" });
+      setInstruments((prev) => prev.filter((i) => i.id !== pendingDeleteInstrumentId));
       showToast("Machine removed.", "success");
+      setPendingDeleteInstrumentId(null);
     } catch (err: any) {
       showToast(err.message || "Failed to delete machine.", "error");
+    } finally {
+      setIsDeletingInstrument(false);
     }
   };
 
@@ -615,14 +652,14 @@ pause
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-              <div className="h-9 w-9 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
-                <Radio className="h-5 w-5 animate-pulse" />
+              <div className="h-9 w-9 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                <Radio className="h-5 w-5" />
               </div>
               <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
                 <span>Machine Auto-Communication & Interfacing Hub</span>
               </h2>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] sm:text-[11px] font-bold shrink-0 whitespace-nowrap">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold shrink-0 whitespace-nowrap">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 LAN (PORT 5100) & SERIAL (RS-232) READY
               </span>
             </div>
@@ -636,7 +673,7 @@ pause
             <a
               href="/OnePath-Bridge.exe"
               download="OnePath-Bridge.exe"
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground text-xs font-bold transition-all shadow-md cursor-pointer hover:brightness-105 active:scale-98"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors shadow-xs cursor-pointer"
               title="Download Standalone Windows Machine Bridge (.exe)"
             >
               <Download className="h-4 w-4" />
@@ -645,7 +682,7 @@ pause
             <button
               type="button"
               onClick={handleDownloadSilentInstaller}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-md cursor-pointer hover:brightness-105 active:scale-98"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border text-xs font-bold transition-colors shadow-xs cursor-pointer"
               title="Download 1-Click Silent Background Service Installer - Auto starts on PC boot, 0 console windows"
             >
               <Zap className="h-4 w-4" />
@@ -687,11 +724,11 @@ pause
         <DialogContent className="w-[calc(100vw-2rem)] sm:w-[96vw] md:w-[94vw] lg:max-w-4xl xl:max-w-5xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-card border border-border rounded-2xl p-4 sm:p-6 lg:p-7 shadow-2xl">
           <DialogHeader className="pr-10 sm:pr-12 text-left w-full max-w-full min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="font-display font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
+              <DialogTitle className="font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
                 <Cpu className="h-5 w-5 text-primary shrink-0" />
                 <span>Configure Laboratory Instrument</span>
               </DialogTitle>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
                 <Sparkles className="h-3 w-3" />
                 {ANALYZER_CATALOG.length}+ Models Catalog
               </span>
@@ -710,16 +747,16 @@ pause
                   <span>Step 1: Choose Analyzer Model (200+ Master Presets)</span>
                 </label>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-muted-foreground font-semibold">
+                  <span className="text-[11px] text-muted-foreground font-semibold">
                     Showing {filteredAnalyzers.length} of {ANALYZER_CATALOG.length} models
                   </span>
                   {selectedPreset && (
                     <button
                       type="button"
                       onClick={() => setIsBrowsingCatalog((prev) => !prev)}
-                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1"
+                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1"
                     >
-                      <RefreshCw className="h-2.5 w-2.5" />
+                      <RefreshCw className="h-3 w-3" />
                       <span>{isBrowsingCatalog ? "Hide Catalog List" : "Browse All Models"}</span>
                     </button>
                   )}
@@ -734,7 +771,7 @@ pause
                       <div className="flex items-center gap-2 flex-wrap">
                         <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                         <span className="font-bold text-foreground text-sm truncate">{selectedPreset.brand} {selectedPreset.model}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getCategoryBadgeClass(selectedPreset.category)}`}>
+                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getCategoryBadgeClass(selectedPreset.category)}`}>
                           {selectedPreset.category}
                         </span>
                       </div>
@@ -746,23 +783,23 @@ pause
                       onClick={() => {
                         setIsBrowsingCatalog(true);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[10px] font-bold transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+                      className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 text-[11px] font-bold transition-all cursor-pointer shrink-0 self-start sm:self-auto"
                     >
                       Change Model
                     </button>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/60">
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border">
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border">
                       Protocol: {selectedPreset.protocol}
                     </span>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border">
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-muted text-foreground border border-border">
                       {selectedPreset.connection_type === "TCP_IP"
                         ? `Port ${selectedPreset.port} (LAN TCP)`
                         : `${selectedPreset.com_port || "COM3"} @ ${selectedPreset.baud_rate} baud`}
                     </span>
                     {selectedPreset.parameter_mappings && Object.keys(selectedPreset.parameter_mappings).length > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         ✓ {Object.keys(selectedPreset.parameter_mappings).length} Parameters Pre-Mapped
                       </span>
                     )}
@@ -770,12 +807,12 @@ pause
 
                   {selectedPreset.parameter_mappings && Object.keys(selectedPreset.parameter_mappings).length > 0 && (
                     <div className="space-y-1 pt-1 w-full max-w-full min-w-0 overflow-hidden">
-                      <div className="text-[10px] font-semibold text-muted-foreground">Auto-Mapped Parameters:</div>
+                      <div className="text-[11px] font-semibold text-muted-foreground">Auto-Mapped Parameters:</div>
                       <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 rounded-lg bg-muted/30 border border-border/40 scrollbar-thin w-full max-w-full">
                         {Object.entries(selectedPreset.parameter_mappings).map(([rawCode, mappedName]) => (
                           <span
                             key={rawCode}
-                            className="px-1.5 py-0.5 rounded bg-background text-[10px] font-mono text-foreground border border-border/60 shadow-2xs break-all"
+                            className="px-1.5 py-0.5 rounded bg-background text-[11px] font-mono text-foreground border border-border/60 shadow-2xs break-all"
                             title={`Machine code: ${rawCode} ➔ Report parameter: ${mappedName}`}
                           >
                             <span className="font-bold text-primary">{rawCode}</span>: {mappedName}
@@ -797,7 +834,7 @@ pause
                         key={cat.id}
                         type="button"
                         onClick={() => setCatalogCategory(cat.id)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${catalogCategory === cat.id
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${catalogCategory === cat.id
                           ? "bg-primary text-primary-foreground shadow-xs"
                           : "bg-background/90 text-muted-foreground hover:text-foreground border border-border/60 hover:bg-muted"
                           }`}
@@ -837,7 +874,7 @@ pause
                     {filteredAnalyzers.length === 0 ? (
                       <div className="py-6 text-center text-muted-foreground space-y-1">
                         <p className="text-xs font-bold">No analyzer preset matches &quot;{catalogSearch}&quot;</p>
-                        <p className="text-[10px]">You can still configure your machine manually in Step 2 below.</p>
+                        <p className="text-[11px]">You can still configure your machine manually in Step 2 below.</p>
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 w-full max-w-full min-w-0">
@@ -858,20 +895,20 @@ pause
                                   <span className="font-bold text-foreground text-xs truncate max-w-[180px] sm:max-w-[220px]" title={a.model}>
                                     {a.model}
                                   </span>
-                                  <span className="text-[10px] text-muted-foreground font-medium shrink-0">({a.brand})</span>
-                                  <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md border shrink-0 ${getCategoryBadgeClass(a.category)}`}>
+                                  <span className="text-[11px] text-muted-foreground font-medium shrink-0">({a.brand})</span>
+                                  <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${getCategoryBadgeClass(a.category)}`}>
                                     {a.category}
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground truncate">{a.description}</p>
+                                <p className="text-[11px] text-muted-foreground truncate">{a.description}</p>
                               </div>
 
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-muted text-foreground border border-border/50">
+                                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-muted text-foreground border border-border/50">
                                   {a.connection_type === "TCP_IP" ? `Port ${a.port}` : `${a.com_port || "COM3"}`}
                                 </span>
                                 {mappedCount > 0 && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                     ✓ {mappedCount}
                                   </span>
                                 )}
@@ -980,7 +1017,7 @@ pause
                     <div className="space-y-1 min-w-0">
                       <label className="text-xs font-bold text-foreground flex items-center justify-between">
                         <span>TCP Listener Port</span>
-                        <span className="text-[10px] text-muted-foreground font-mono">Standard: 5100</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">Standard: 5100</span>
                       </label>
                       <input
                         type="number"
@@ -992,7 +1029,7 @@ pause
                     <div className="space-y-1 min-w-0">
                       <label className="text-xs font-bold text-foreground flex items-center justify-between">
                         <span>Analyzer Local IP (LAN)</span>
-                        <span className="text-[10px] text-muted-foreground font-mono">e.g. 192.168.1.100</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">e.g. 192.168.1.100</span>
                       </label>
                       <input
                         type="text"
@@ -1025,7 +1062,7 @@ pause
                     <div className="space-y-1 min-w-0">
                       <label className="text-xs font-bold text-foreground flex items-center justify-between">
                         <span>Baud Rate</span>
-                        <span className="text-[10px] text-muted-foreground font-mono">Standard: 9600</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">Standard: 9600</span>
                       </label>
                       <select
                         value={newDevice.baud_rate}
@@ -1083,7 +1120,7 @@ pause
               </button>
               <button
                 type="submit"
-                className="w-full sm:w-auto h-10 gradient-primary text-primary-foreground font-bold text-xs px-7 rounded-xl shadow-xs cursor-pointer hover:brightness-105 active:scale-98 transition-all text-center flex items-center justify-center gap-2"
+                className="w-full sm:w-auto h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-7 rounded-lg shadow-xs cursor-pointer transition-colors text-center flex items-center justify-center gap-2"
               >
                 <Check className="h-4 w-4" />
                 <span>Save Machine Configuration</span>
@@ -1098,11 +1135,11 @@ pause
         <DialogContent className="w-[calc(100vw-2rem)] sm:w-[96vw] md:w-[94vw] lg:max-w-3xl xl:max-w-4xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-card border border-border rounded-2xl p-4 sm:p-6 shadow-2xl">
           <DialogHeader className="pr-10 sm:pr-12 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="font-display font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
+              <DialogTitle className="font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
                 <Play className="h-5 w-5 text-primary shrink-0" />
                 <span>Virtual Analyzer Test Studio</span>
               </DialogTitle>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                 Hardware-Free Simulation
               </span>
             </div>
@@ -1135,9 +1172,10 @@ pause
                   <button
                     type="button"
                     onClick={() => setSimSampleId(`SMP-${Math.floor(1000 + Math.random() * 9000)}`)}
-                    className="text-[10px] text-primary hover:underline font-bold cursor-pointer"
+                    className="text-[11px] text-primary hover:underline font-bold cursor-pointer inline-flex items-center gap-1"
                   >
-                    🎲 Random
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Random</span>
                   </button>
                 </label>
                 <input
@@ -1166,10 +1204,10 @@ pause
                   type="button"
                   onClick={handleRunSimulation}
                   disabled={simLoading}
-                  className="w-full sm:w-auto h-10 gradient-primary text-primary-foreground font-bold text-xs px-5 rounded-xl shadow-xs cursor-pointer hover:brightness-105 active:scale-98 flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-5 rounded-lg shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5"
                 >
                   {simLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                  <span>{simLoading ? "Simulating..." : "⚡ Fire Test Packet"}</span>
+                  <span>{simLoading ? "Simulating..." : "Fire Test Packet"}</span>
                 </button>
               </div>
             </div>
@@ -1187,7 +1225,7 @@ pause
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between text-xs font-bold text-foreground">
                   <span>Extracted Clinical Parameters ({Object.keys(simResult.parameters).length}):</span>
-                  <span className="text-[10px] text-muted-foreground font-mono">
+                  <span className="text-[11px] text-muted-foreground font-mono">
                     Category: {simResult.category} | Sample: {simResult.sampleId}
                   </span>
                 </div>
@@ -1195,9 +1233,9 @@ pause
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1 scrollbar-thin">
                   {Object.entries(simResult.parameters).map(([key, val]) => (
                     <div key={key} className="p-2 rounded-lg bg-background border border-border shadow-2xs space-y-0.5">
-                      <div className="text-[10px] font-bold text-primary font-mono">{key}</div>
-                      <div className="text-xs font-bold text-foreground font-mono">
-                        {val.value} <span className="text-[10px] font-normal text-muted-foreground">{val.unit}</span>
+                      <div className="text-[11px] font-bold text-primary font-mono">{key}</div>
+                      <div className="text-xs font-bold text-foreground font-mono tabular-nums">
+                        {val.value} <span className="text-[11px] font-normal text-muted-foreground">{val.unit}</span>
                       </div>
                     </div>
                   ))}
@@ -1206,7 +1244,7 @@ pause
                 {/* Raw Stream Preview */}
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold text-foreground">Raw Machine Stream (ASCII):</div>
-                  <pre className="p-2.5 rounded-xl bg-muted font-mono text-[10px] text-foreground max-h-28 overflow-y-auto whitespace-pre-wrap select-all border border-border/60">
+                  <pre className="p-2.5 rounded-xl bg-muted font-mono text-[11px] text-foreground max-h-28 overflow-y-auto whitespace-pre-wrap select-all border border-border/60">
                     {simResult.rawPacket}
                   </pre>
                 </div>
@@ -1231,11 +1269,11 @@ pause
         <DialogContent className="w-[calc(100vw-2rem)] sm:w-[96vw] md:w-[94vw] lg:max-w-3xl xl:max-w-4xl max-h-[92vh] overflow-y-auto overflow-x-hidden bg-card border border-border rounded-2xl p-4 sm:p-6 shadow-2xl">
           <DialogHeader className="pr-10 sm:pr-12 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="font-display font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
+              <DialogTitle className="font-bold text-base sm:text-lg text-foreground flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-primary shrink-0" />
                 <span>Parameter Mapping: {selectedMappingInstrument?.name}</span>
               </DialogTitle>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0">
                 {localMappings.length} Active Mappings
               </span>
             </div>
@@ -1253,7 +1291,7 @@ pause
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     <span>Self-Learning Alert: {unmappedList.length} Unmapped Code(s) Detected</span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground">Click a code chip to map it instantly</span>
+                  <span className="text-[11px] text-muted-foreground">Click a code chip to map it instantly</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {unmappedList.map((code) => (
@@ -1360,7 +1398,7 @@ pause
               {localMappings.length === 0 ? (
                 <div className="text-center py-6 border border-dashed border-border rounded-xl text-muted-foreground">
                   <p className="text-xs">No custom parameter mappings defined yet.</p>
-                  <p className="text-[10px] mt-1">Click &quot;Load Defaults&quot; above to import standard mappings from the catalog.</p>
+                  <p className="text-[11px] mt-1">Click &quot;Load Defaults&quot; above to import standard mappings from the catalog.</p>
                 </div>
               ) : (
                 <div className="max-h-60 overflow-y-auto space-y-1.5 p-1 border border-border/60 rounded-xl bg-background/50 scrollbar-thin">
@@ -1405,7 +1443,7 @@ pause
                 type="button"
                 onClick={handleSaveMappings}
                 disabled={isSavingMappings}
-                className="w-full sm:w-auto h-10 gradient-primary text-primary-foreground font-bold text-xs px-6 rounded-xl shadow-xs cursor-pointer hover:brightness-105 active:scale-98 flex items-center justify-center gap-1.5 transition-all text-center"
+                className="w-full sm:w-auto h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs px-6 rounded-lg shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center"
               >
                 {isSavingMappings ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 <span>{isSavingMappings ? "Saving..." : "Save Parameter Mappings"}</span>
@@ -1414,6 +1452,19 @@ pause
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingDeleteInstrumentId}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteInstrumentId(null);
+        }}
+        title="Remove Machine Configuration?"
+        description="Are you sure you want to remove this machine configuration? Live packet ingestion for this analyzer will stop."
+        confirmLabel="Remove Machine"
+        variant="destructive"
+        loading={isDeletingInstrument}
+        onConfirm={confirmDeleteInstrument}
+      />
     </div>
   );
 }

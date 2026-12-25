@@ -1,11 +1,22 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Shield, ShieldCheck, Smartphone, Mail, KeyRound, CheckCircle2,
-  AlertCircle, Loader2, Copy, Check, RefreshCw, X, ArrowRight,
-  ShieldAlert, Lock, SmartphoneNfc
-} from "lucide-react";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import KeyRound from "@icons-d2/react/vadivam/icons/key-round";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import ShieldAlert from "@icons-d2/react/icons/shield-warning-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import SmartphoneNfc from "@icons-d2/react/vadivam/icons/nfc";
 import { QRCodeSVG } from "qrcode.react";
 import { fetchFromLaravel } from "@/lib/api-client";
 import {
@@ -231,18 +242,18 @@ export function AccountTwoFactorTab({
     <div className="space-y-6 animate-fade-in">
       {/* ================= 2FA STATUS HERO BANNER ================= */}
       <div
-        className={`rounded-2xl border p-5 sm:p-6 transition-all duration-200 ${
+        className={`rounded-lg border p-5 sm:p-6 transition-colors ${
           is2FaActive
-            ? "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/30"
-            : "bg-gradient-to-br from-slate-500/10 via-slate-500/5 to-transparent border-border"
+            ? "bg-primary/[0.04] border-primary/30"
+            : "bg-card border-border"
         }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
             <div
-              className={`p-3 rounded-2xl shrink-0 ${
+              className={`p-3 rounded-lg shrink-0 ${
                 is2FaActive
-                  ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -262,7 +273,7 @@ export function AccountTwoFactorTab({
                 >
                   {is2FaActive ? (
                     <>
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       Active: {currentMethod.replace("_", " ")}
                     </>
                   ) : (
@@ -308,10 +319,13 @@ export function AccountTwoFactorTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div>
             <h4 className="text-sm font-bold text-foreground">Authentication Methods</h4>
-            <p className="text-xs text-muted-foreground">
-              {is2FaActive
-                ? "🔒 One 2FA method is currently active and protecting your account. To switch to a different authentication method, please disable 2FA first."
-                : "Select one authentication method to protect your account. Only one method can be active at a time."}
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              {is2FaActive && <Lock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+              <span>
+                {is2FaActive
+                  ? "One 2FA method is currently active and protecting your account. To switch to a different authentication method, please disable 2FA first."
+                  : "Select one authentication method to protect your account. Only one method can be active at a time."}
+              </span>
             </p>
           </div>
           {is2FaActive && (
@@ -344,7 +358,7 @@ export function AccountTwoFactorTab({
               >
                 {/* Top Accent Pill */}
                 <div className="flex items-center justify-between mb-3">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
                     Recommended
                   </span>
                   {isThisMethodActive ? (
@@ -353,7 +367,7 @@ export function AccountTwoFactorTab({
                       Active
                     </span>
                   ) : isThisMethodLocked ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
                       <Lock className="h-3 w-3" />
                       Locked
                     </span>
@@ -432,7 +446,7 @@ export function AccountTwoFactorTab({
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
                     Email Delivery
                   </span>
                   {isThisMethodActive ? (
@@ -441,7 +455,7 @@ export function AccountTwoFactorTab({
                       Active
                     </span>
                   ) : isThisMethodLocked ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
                       <Lock className="h-3 w-3" />
                       Locked
                     </span>
@@ -522,7 +536,7 @@ export function AccountTwoFactorTab({
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                     Meta WhatsApp
                   </span>
                   {isThisMethodActive ? (
@@ -531,7 +545,7 @@ export function AccountTwoFactorTab({
                       Active
                     </span>
                   ) : isThisMethodLocked ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border/70">
                       <Lock className="h-3 w-3" />
                       Locked
                     </span>

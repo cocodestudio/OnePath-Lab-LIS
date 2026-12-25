@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Download, Printer } from "lucide-react";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
 import { printInvoiceElement } from "@/lib/print-invoice";
 import { downloadSubscriptionTaxInvoicePdf } from "@/lib/download-invoice-pdf";
 import { QRCodeSVG } from "qrcode.react";

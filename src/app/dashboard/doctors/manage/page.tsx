@@ -3,13 +3,34 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  Stethoscope, Users, SlidersHorizontal, Plus, Search,
-  Save, RefreshCw, Trash2, Edit2, Check, X, Percent,
-  IndianRupee, ArrowLeft, CheckCircle2, AlertCircle, Building2,
-  Phone, Mail, MapPin, Sparkles, Filter, Layers, HelpCircle,
-  ChevronLeft, ChevronRight, Printer
-} from "lucide-react";
+import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
+import SlidersHorizontal from "@icons-d2/react/icons/tuning-2-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Save from "@icons-d2/react/vadivam/icons/save";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Edit2 from "@icons-d2/react/icons/pen-2-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import Phone from "@icons-d2/react/icons/phone-linear";
+import Mail from "@icons-d2/react/icons/letter-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import HelpCircle from "@icons-d2/react/icons/question-circle-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fetchFromLaravel } from "@/lib/api-client";
 import {
   type DoctorStatementPrintSettings,
@@ -499,17 +520,10 @@ export default function ManageDoctorsPage() {
     }
   };
 
+  const [docToDelete, setDocToDelete] = useState<Doctor | null>(null);
+
   // Delete doctor
-  const handleDeleteDoctor = async (doc: Doctor) => {
-    if (!doc.is_registered) {
-      toast.info("Historical Record", "This doctor was auto-detected from past patient records and cannot be deleted.");
-      return;
-    }
-
-    if (!confirm(`Are you sure you want to remove ${doc.name} from the registered directory?`)) {
-      return;
-    }
-
+  const executeDeleteDoctor = async (doc: Doctor) => {
     try {
       const res = await fetchFromLaravel(`/doctors/${doc.id}`, {
         method: "DELETE",
@@ -523,6 +537,14 @@ export default function ManageDoctorsPage() {
     } catch (err: any) {
       toast.error("Error", err.message || "Failed to delete doctor.");
     }
+  };
+
+  const handleDeleteDoctor = (doc: Doctor) => {
+    if (!doc.is_registered) {
+      toast.info("Historical Record", "This doctor was auto-detected from past patient records and cannot be deleted.");
+      return;
+    }
+    setDocToDelete(doc);
   };
 
   const selectedDoctorObj = useMemo(() => {
@@ -546,7 +568,7 @@ export default function ManageDoctorsPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Manage Doctors & Discounts
               </h1>
               <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
@@ -829,7 +851,7 @@ export default function ManageDoctorsPage() {
             <div className="table-responsive-container">
               <table className="w-full min-w-[780px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-border/70 bg-muted/40 text-[10.5px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     <th className="py-2.5 px-4 sm:px-6">Test Code & Name</th>
                     <th className="py-2.5 px-3">Department</th>
                     <th className="py-2.5 px-3 text-right">Standard Price</th>
@@ -842,7 +864,7 @@ export default function ManageDoctorsPage() {
                 <tbody className="divide-y divide-border/60">
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i} className="animate-pulse">
+                      <tr key={i}>
                         <td className="py-3 px-4 sm:px-6">
                           <Skeleton className="h-4 w-40 rounded mb-1" />
                           <Skeleton className="h-3 w-20 rounded" />
@@ -893,7 +915,7 @@ export default function ManageDoctorsPage() {
                           <td className="py-3 px-4 sm:px-6">
                             <span className="font-bold text-foreground block">{test.name}</span>
                             {test.test_code && (
-                              <span className="text-[10px] text-muted-foreground font-mono">
+                              <span className="text-[11px] text-muted-foreground font-mono">
                                 Code: {test.test_code}
                               </span>
                             )}
@@ -901,7 +923,7 @@ export default function ManageDoctorsPage() {
 
                           {/* Category */}
                           <td className="py-3 px-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-muted text-muted-foreground">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-muted text-muted-foreground">
                               {test.category || "General"}
                             </span>
                           </td>
@@ -948,13 +970,13 @@ export default function ManageDoctorsPage() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => handleClearTestCommission(test.id)}
-                                className="h-7 px-2 text-[10.5px] text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
+                                className="h-7 px-2 text-[11px] text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
                                 title="Reset to base rate"
                               >
                                 Reset
                               </Button>
                             ) : (
-                              <span className="text-[10px] text-muted-foreground/60 italic">Default</span>
+                              <span className="text-[11px] text-muted-foreground/60 italic">Default</span>
                             )}
                           </td>
                         </tr>
@@ -1051,7 +1073,7 @@ export default function ManageDoctorsPage() {
             <div className="table-responsive-container">
               <table className="w-full min-w-[780px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-border/70 bg-muted/40 text-[10.5px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     <th className="py-2.5 px-4 sm:px-6">Doctor Name</th>
                     <th className="py-2.5 px-3">Specialty</th>
                     <th className="py-2.5 px-3">Clinic / Hospital</th>
@@ -1064,7 +1086,7 @@ export default function ManageDoctorsPage() {
                 <tbody className="divide-y divide-border/60">
                   {isLoading ? (
                     Array.from({ length: 4 }).map((_, i) => (
-                      <tr key={i} className="animate-pulse">
+                      <tr key={i}>
                         <td className="py-3 px-4 sm:px-6">
                           <Skeleton className="h-4 w-36 rounded" />
                         </td>
@@ -1102,7 +1124,7 @@ export default function ManageDoctorsPage() {
                           <div className="flex items-center gap-2">
                             <span>{doc.name}</span>
                             {!doc.is_registered && (
-                              <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
                                 Historical
                               </span>
                             )}
@@ -1123,12 +1145,12 @@ export default function ManageDoctorsPage() {
                               {doc.default_commission_percent}%
                             </span>
                             {doc.is_using_global_rate && (
-                              <span className="text-[9px] text-muted-foreground mt-0.5">Global</span>
+                              <span className="text-[11px] text-muted-foreground mt-0.5">Global</span>
                             )}
                           </div>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 uppercase">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 uppercase">
                             Active
                           </span>
                         </td>
@@ -1494,7 +1516,7 @@ export default function ManageDoctorsPage() {
                         Show Lab Net Revenue & Margin Share
                       </p>
                       {!statementPrintSettings.show_lab_revenue && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
                           Hidden from Doctor (Private)
                         </span>
                       )}
@@ -1595,6 +1617,20 @@ export default function ManageDoctorsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(docToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setDocToDelete(null);
+        }}
+        title="Remove Doctor"
+        description={`Are you sure you want to remove ${docToDelete?.name || "this doctor"} from the registered directory?`}
+        confirmLabel="Remove Doctor"
+        variant="destructive"
+        onConfirm={() => {
+          if (docToDelete) return executeDeleteDoctor(docToDelete);
+        }}
+      />
     </div>
   );
 }

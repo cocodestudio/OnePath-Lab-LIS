@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Search, Plus, Check, Layers, X, FlaskConical } from "lucide-react";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -198,7 +203,7 @@ export function ExistingParameterPickerModal({
       <DialogContent className="max-w-3xl w-[95vw] p-0 gap-0 overflow-hidden rounded-2xl border-border/80 shadow-2xl bg-card" hideClose>
         <div className="p-4 sm:px-6 border-b border-border/80 bg-card flex items-center justify-between">
           <div>
-            <DialogTitle className="font-display text-base font-bold text-foreground flex items-center gap-2">
+            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <Layers className="h-4 w-4 text-primary" />
               <span>{title}</span>
             </DialogTitle>
@@ -278,7 +283,7 @@ export function ExistingParameterPickerModal({
                           {param.name}
                         </span>
                         {param.unit && (
-                          <span className="notranslate px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono text-foreground" translate="no">
+                          <span className="notranslate px-1.5 py-0.5 rounded bg-muted text-[11px] font-mono text-foreground" translate="no">
                             {param.unit}
                           </span>
                         )}

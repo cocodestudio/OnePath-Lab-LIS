@@ -4,72 +4,93 @@
 
 /*
   ════════════════════════════════════════════════════════════
-  OnePath Lab — "Clinical Apothecary" design system
-  Deep forest-emerald ink · warm bone paper · sharp gold accent
-  Display: Fraunces (serif) · Body: Geist · Data: Geist Mono
+  OnePath Lab — Clinical Workbench Design System (Option A)
+  Deep clinical emerald (#185e48) · neutral paper (#fbfbfa)
   ════════════════════════════════════════════════════════════
 */
 
 @layer base {
   :root {
-    --background: 42 30% 96%;
-    --foreground: 165 28% 10%;
+    --background: 60 11% 98%;
+    --foreground: 160 32% 9%;
 
-    --card: 40 42% 99%;
-    --card-foreground: 165 28% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 160 32% 9%;
 
-    --popover: 40 42% 99%;
-    --popover-foreground: 165 28% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 160 32% 9%;
 
-    --primary: 160 58% 23%;
-    --primary-foreground: 42 42% 97%;
+    --primary: 161 59% 23%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 160 42% 31%;
-    --secondary-foreground: 42 42% 97%;
+    --secondary: 161 45% 29%;
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 42 20% 91%;
-    --muted-foreground: 165 9% 42%;
+    --muted: 120 5% 96%;
+    --muted-foreground: 159 9% 35%;
 
-    --accent: 160 28% 91%;
-    --accent-foreground: 160 58% 20%;
+    --accent: 153 33% 95%;
+    --accent-foreground: 161 59% 19%;
 
     --gold: 36 72% 48%;
     --gold-foreground: 38 60% 8%;
 
-    --destructive: 4 68% 47%;
-    --destructive-foreground: 42 42% 97%;
+    --destructive: 0 74% 42%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 42 16% 85%;
-    --input: 42 16% 85%;
-    --ring: 160 58% 28%;
+    --border: 144 9% 88%;
+    --input: 144 9% 88%;
+    --ring: 175 77% 26%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    --shadow-card: 0 1px 2px hsl(165 20% 10% / 0.04), 0 4px 16px -6px hsl(165 20% 10% / 0.08);
-    --shadow-elevated: 0 4px 24px -8px hsl(165 25% 10% / 0.14), 0 1px 3px hsl(165 20% 10% / 0.05);
-    --shadow-overlay: 0 24px 50px -16px hsl(165 30% 8% / 0.22), 0 4px 10px hsl(165 20% 10% / 0.06);
-    --gradient-primary: linear-gradient(135deg, hsl(160 58% 27%), hsl(166 56% 17%));
-    --gradient-gold: linear-gradient(135deg, hsl(40 78% 56%), hsl(34 72% 46%));
+    /* Unified Cross-App Semantic Aliases */
+    --bg: #fbfbfa;
+    --surface: #ffffff;
+    --surface-2: #f4f5f4;
+    --text: #101f1a;
+    --muted-text: #52635d;
+    --focus: #0f766e;
+    --success: #166534;
+    --warning: #92400e;
+    --danger: #b91c1c;
+    --critical: #7f1d1d;
+    --info: #1e40af;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --z-sticky: 20;
+    --z-header: 30;
+    --z-sidebar: 40;
+    --z-dropdown: 50;
+    --z-modal: 60;
+    --z-toast: 70;
+
+    --shadow-card: none;
+    --shadow-elevated: 0 1px 2px rgba(16, 31, 26, 0.05);
+    --shadow-overlay: 0 12px 32px -8px rgba(16, 31, 26, 0.16), 0 2px 6px rgba(16, 31, 26, 0.06);
+    --gradient-primary: linear-gradient(135deg, #185e48, #134c3a);
+    --gradient-gold: linear-gradient(135deg, #d97706, #b45309);
   }
 
   .dark {
-    --background: 165 26% 6%;
-    --foreground: 42 24% 92%;
+    --background: 162 24% 7%;
+    --foreground: 60 12% 93%;
 
-    --card: 165 21% 9%;
-    --card-foreground: 42 24% 92%;
+    --card: 162 20% 10%;
+    --card-foreground: 60 12% 93%;
 
-    --popover: 165 21% 9%;
-    --popover-foreground: 42 24% 92%;
+    --popover: 162 20% 10%;
+    --popover-foreground: 60 12% 93%;
 
-    --primary: 158 50% 46%;
-    --primary-foreground: 165 40% 6%;
+    --primary: 158 50% 44%;
+    --primary-foreground: 162 40% 6%;
 
     --secondary: 158 38% 36%;
-    --secondary-foreground: 42 24% 95%;
+    --secondary-foreground: 60 12% 96%;
 
-    --muted: 165 16% 15%;
-    --muted-foreground: 42 11% 60%;
+    --muted: 162 15% 15%;
+    --muted-foreground: 155 10% 66%;
 
     --accent: 160 28% 16%;
     --accent-foreground: 158 50% 62%;
@@ -77,16 +98,23 @@
     --gold: 40 74% 58%;
     --gold-foreground: 40 50% 8%;
 
-    --destructive: 4 58% 50%;
-    --destructive-foreground: 42 24% 95%;
+    --destructive: 0 65% 52%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 165 14% 16%;
-    --input: 165 14% 16%;
+    --border: 162 14% 18%;
+    --input: 162 14% 18%;
     --ring: 158 50% 46%;
 
-    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.3), 0 4px 18px -6px hsl(0 0% 0% / 0.4);
-    --shadow-elevated: 0 6px 28px -8px hsl(0 0% 0% / 0.5), 0 1px 3px hsl(0 0% 0% / 0.3);
-    --shadow-overlay: 0 24px 56px -16px hsl(0 0% 0% / 0.6), 0 4px 10px hsl(0 0% 0% / 0.3);
+    --bg: #0e1614;
+    --surface: #141f1c;
+    --surface-2: #1b2824;
+    --text: #eeeeec;
+    --muted-text: #9fb0a9;
+    --focus: #3aa884;
+
+    --shadow-card: none;
+    --shadow-elevated: 0 2px 6px rgba(0, 0, 0, 0.35);
+    --shadow-overlay: 0 20px 44px -12px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.3);
     --gradient-primary: linear-gradient(135deg, hsl(158 50% 42%), hsl(166 48% 26%));
     --gradient-gold: linear-gradient(135deg, hsl(42 76% 60%), hsl(36 70% 48%));
   }
@@ -138,55 +166,39 @@
   .shadow-elevated { box-shadow: var(--shadow-elevated); }
   .shadow-overlay { box-shadow: var(--shadow-overlay); }
 
-  .gradient-primary { background-image: var(--gradient-primary); }
-  .gradient-gold { background-image: var(--gradient-gold); }
+  .gradient-primary { background-color: hsl(var(--primary)); }
+  .gradient-gold { background-color: hsl(var(--gold)); }
 
-  .text-gradient-primary {
-    background-image: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
+  .text-gradient-primary { color: hsl(var(--primary)); }
 
-  .glow-primary {
-    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.1), 0 8px 24px -8px hsl(var(--primary) / 0.45);
-  }
-  .ring-inset-top {
-    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.12);
-  }
+  .glow-primary { border-color: hsl(var(--primary) / 0.25); }
+  .ring-inset-top { }
 
-  .glass {
-    background: hsl(var(--card) / 0.72);
-    backdrop-filter: blur(16px) saturate(160%);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-  }
+  .glass { background: hsl(var(--card)); }
 
   /* Tabular figures for data/numbers */
   .tnum { font-variant-numeric: tabular-nums; }
 }
 
-/* ── Atmospheric login background ────────────────────────── */
+/* ── Calm clinical ground (legacy class kept neutral) ────── */
 .bg-apothecary {
-  background-color: hsl(42 30% 96%);
-  background-image:
-    radial-gradient(ellipse 80% 60% at 15% 10%, hsl(160 45% 88%) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 60% at 90% 90%, hsl(38 70% 88%) 0%, transparent 50%);
+  background-color: hsl(var(--background));
 }
 .dark .bg-apothecary {
-  background-color: hsl(165 26% 6%);
-  background-image:
-    radial-gradient(ellipse 80% 60% at 15% 10%, hsl(160 40% 12%) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 60% at 90% 90%, hsl(38 40% 12%) 0%, transparent 50%);
+  background-color: hsl(var(--background));
 }
 
-/* Subtle paper grain on cards is achieved via borders/shadows, kept clean */
+/* ── Animations & Reduced Motion ─────────────────────────── */
+.animate-fade-in { }
 
-/* ── Animations ──────────────────────────────────────────── */
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-.animate-fade-in { animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 /* ── Premium Gradient Shimmer Effect ─────────────────────── */
 @keyframes shimmer-sweep {
@@ -397,26 +409,7 @@
   }
 }
 
-/* Lenis Smooth Scrolling */
-html.lenis, html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-.lenis.lenis-scrolling iframe {
-  pointer-events: none;
-}
+/* Native smooth scrolling where enabled; Lenis removed per DESIGN.md */
 
 /* ════════════════════════════════════════════════════════════
    Mobile & Cross-Device Responsive Utilities

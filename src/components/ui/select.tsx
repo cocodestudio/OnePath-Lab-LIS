@@ -1,6 +1,8 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import CheckLinear from "@icons-d2/react/icons/check-linear";
+import AltArrowDownLinear from "@icons-d2/react/icons/alt-arrow-down-linear";
+import AltArrowUpLinear from "@icons-d2/react/icons/alt-arrow-up-linear";
 import { cn } from "@/lib/utils";
 
 const Select = SelectPrimitive.Root;
@@ -14,14 +16,14 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2 text-sm transition-all placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/20 hover:bg-card disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 select-none",
+      "flex h-10 w-full items-center justify-between rounded-md border border-border bg-background px-3.5 py-2 text-base md:text-sm transition-colors placeholder:text-muted-foreground/80 focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 hover:bg-card disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 select-none",
       className
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <AltArrowDownLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 text-muted-foreground shrink-0" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -32,7 +34,7 @@ const SelectScrollUpButton = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.ScrollUpButton>
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.ScrollUpButton ref={ref} className={cn("flex cursor-default items-center justify-center py-1", className)} {...props}>
-    <ChevronUp className="h-4 w-4" />
+    <AltArrowUpLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
   </SelectPrimitive.ScrollUpButton>
 ));
 SelectScrollUpButton.displayName = SelectPrimitive.ScrollUpButton.displayName;
@@ -42,7 +44,7 @@ const SelectScrollDownButton = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.ScrollDownButton>
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.ScrollDownButton ref={ref} className={cn("flex cursor-default items-center justify-center py-1", className)} {...props}>
-    <ChevronDown className="h-4 w-4" />
+    <AltArrowDownLinear strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
   </SelectPrimitive.ScrollDownButton>
 ));
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
@@ -96,7 +98,7 @@ const SelectItem = React.forwardRef<
   >
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-3.5 w-3.5 text-primary" />
+        <CheckLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

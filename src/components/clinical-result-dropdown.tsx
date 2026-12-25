@@ -2,9 +2,13 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import {
-  ChevronDown, Check, Plus, Search, X, Trash2, Pipette
-} from "lucide-react";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Pipette from "@icons-d2/react/icons/dropper-linear";
 import {
   getCompleteParameterOptions,
   saveCustomOption,
@@ -343,17 +347,17 @@ export function ClinicalResultDropdown({
             }
           }}
           translate="no"
-          className={`notranslate w-full h-9 text-xs font-semibold rounded-xl border transition-all outline-none ${
+          className={`notranslate w-full h-10 md:h-9 text-base md:text-xs font-semibold rounded-md border transition-colors outline-none ${
             activeColorSwatch ? "pl-8 pr-14" : "pl-3 pr-14"
           } ${
             isOpen
-              ? "border-primary ring-2 ring-primary/20 bg-background"
-              : "border-border/80 bg-background hover:border-primary/50"
+              ? "border-primary ring-2 ring-ring/25 bg-background"
+              : "border-border bg-background hover:border-primary/50"
           } ${
             isCalculated
               ? "bg-primary/5 border-primary/30 font-bold text-primary"
               : isForcedAbnormal || abnormal
-                ? "font-extrabold border-border/90 bg-muted/20 text-foreground"
+                ? "font-bold border-border bg-muted/25 text-foreground"
                 : "text-foreground"
           } ${className}`}
         />
@@ -411,16 +415,16 @@ export function ClinicalResultDropdown({
               zIndex: 99999,
             }}
             translate="no"
-            className="notranslate rounded-2xl bg-card/98 backdrop-blur-xl border border-border/90 shadow-2xl overflow-hidden animate-scale-in"
+            className="notranslate rounded-lg bg-card border border-border shadow-overlay overflow-hidden"
           >
             {/* Popover Header: Parameter Name & Options Count */}
-            <div className="p-2.5 border-b border-border/60 bg-muted/40 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
+            <div className="p-2.5 border-b border-border bg-muted/40 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
                 <span className="truncate flex items-center gap-1.5">
                   {isColorParam && <Pipette className="h-3 w-3 text-amber-500 shrink-0" />}
                   <span className="notranslate truncate" translate="no">{paramName}</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground font-mono shrink-0 ml-2">
+                <span className="text-[11px] text-muted-foreground font-mono shrink-0 ml-2 tabular-nums">
                   {filteredOptions.length} items
                 </span>
               </div>
@@ -474,9 +478,9 @@ export function ClinicalResultDropdown({
                       key={opt}
                       onClick={() => handleSelectOption(opt)}
                       onMouseEnter={() => setHighlightedIndex(idx)}
-                      className={`group flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
+                      className={`group flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                         isSelected
-                          ? "bg-primary text-primary-foreground font-bold shadow-2xs"
+                          ? "bg-primary text-primary-foreground font-semibold"
                           : highlightedIndex === idx
                             ? "bg-muted text-foreground"
                             : "text-foreground hover:bg-muted/70 hover:text-foreground"

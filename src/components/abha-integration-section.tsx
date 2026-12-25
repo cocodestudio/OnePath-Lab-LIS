@@ -1,42 +1,44 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Building2,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Coins,
-  TrendingUp,
-  FileText,
-  RefreshCw,
-  Sparkles,
-  Unlink,
-  Copy,
-  Check,
-  HelpCircle,
-  Info,
-  Calendar,
-  ArrowUpRight,
-  Shield,
-  Layers,
-  Edit3,
-  UserCheck,
-  Smartphone,
-  Lock,
-  ArrowRight,
-  RotateCcw,
-  CheckCircle,
-  MapPin,
-  Fingerprint,
-  Upload,
-  Image as ImageIcon,
-  X,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import Building2 from "@icons-d2/react/icons/buildings-2-linear";
+import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
+import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import Coins from "@icons-d2/react/vadivam/icons/coins";
+import TrendingUp from "@icons-d2/react/vadivam/icons/trending-up";
+import FileText from "@icons-d2/react/icons/file-text-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Unlink from "@icons-d2/react/icons/unlink-linear";
+import Copy from "@icons-d2/react/icons/copy-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import HelpCircle from "@icons-d2/react/icons/question-circle-linear";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
+import Shield from "@icons-d2/react/icons/shield-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Edit3 from "@icons-d2/react/icons/pen-linear";
+import UserCheck from "@icons-d2/react/icons/user-check-rounded-linear";
+import Smartphone from "@icons-d2/react/icons/smartphone-linear";
+import Lock from "@icons-d2/react/icons/lock-linear";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import RotateCcw from "@icons-d2/react/icons/restart-linear";
+import CheckCircle from "@icons-d2/react/icons/check-circle-linear";
+import MapPin from "@icons-d2/react/icons/map-point-linear";
+import Fingerprint from "@icons-d2/react/vadivam/icons/fingerprint-pattern";
+import Upload from "@icons-d2/react/icons/upload-linear";
+import ImageIcon from "@icons-d2/react/icons/gallery-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import EyeOff from "@icons-d2/react/icons/eye-closed-linear";
+import HospitalLinear from "@icons-d2/react/icons/hospital-linear";
+import CardLinear from "@icons-d2/react/icons/card-linear";
+import CupStarLinear from "@icons-d2/react/icons/cup-star-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -177,6 +179,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
 
   // Copy helper
   const [copiedHfr, setCopiedHfr] = useState(false);
+  const [showUnlinkConfirm, setShowUnlinkConfirm] = useState(false);
 
   // Timer for Onboarding OTP resend
   useEffect(() => {
@@ -514,8 +517,12 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
   };
 
   // Unlink
-  const handleUnlink = async () => {
-    if (!confirm("Are you sure you want to unlink your ABDM HFR/HPR configuration?")) return;
+  const handleUnlink = () => {
+    setShowUnlinkConfirm(true);
+  };
+
+  const confirmUnlink = async () => {
+    setShowUnlinkConfirm(false);
     try {
       setIsLoading(true);
       await fetchFromLaravel("/abha/unlink-hfr", { method: "POST" });
@@ -729,16 +736,16 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {/* ------------------------------------------------------------- */}
           {currentStep === 2 && (
             <div className="space-y-5 pt-1 text-center animate-fade-in">
-              <span className="inline-block px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+              <span className="inline-block px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                 Step 2 of 8
               </span>
 
               {/* National Emblem & Title */}
               <div className="flex flex-col items-center justify-center space-y-1.5">
-                <div className="h-14 w-14 rounded-full bg-gradient-to-br from-amber-500/15 via-blue-500/15 to-emerald-500/15 border border-border flex items-center justify-center text-2xl shadow-2xs">
-                  🏥
+                <div className="h-14 w-14 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center">
+                  <HospitalLinear className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Create your Healthcare Professional ID
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
@@ -748,7 +755,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
 
               {/* Aadhaar Tab */}
               <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-muted text-xs font-bold text-foreground border border-border/80 shadow-2xs">
-                <span>🪪</span>
+                <CardLinear className="h-3.5 w-3.5 text-primary" />
                 <span>Aadhaar</span>
               </div>
 
@@ -838,13 +845,13 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 3 && (
             <div className="space-y-5 pt-1 animate-fade-in">
               <div className="flex justify-center">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                   Step 3 of 8
                 </span>
               </div>
 
               <div className="space-y-1 text-center">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Verify OTP
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
@@ -916,7 +923,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                     className="w-full bg-transparent text-xs font-mono font-bold outline-none"
                   />
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   ⓘ Use the phone number linked with your Aadhaar- {maskedPhone}
                 </p>
               </div>
@@ -940,13 +947,13 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 4 && (
             <div className="space-y-5 pt-1 text-left animate-fade-in">
               <div className="flex justify-center">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                   Step 4 of 8
                 </span>
               </div>
 
               <div className="space-y-1 text-center">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Setup your HPR ID
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -1075,7 +1082,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {/* ------------------------------------------------------------- */}
           {currentStep === 5 && (
             <div className="space-y-6 pt-3 text-center animate-fade-in">
-              <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold uppercase tracking-wider border border-emerald-500/20">
+              <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-extrabold uppercase tracking-wider border border-emerald-500/20">
                 Step 5 of 8
               </span>
 
@@ -1085,19 +1092,20 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   You have successfully registered your HPR ID
                 </h3>
               </div>
 
               {/* Pill with HPR ID */}
-              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-mono font-black text-sm">
-                <span>✳</span>
+              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-sm">
+                <Sparkles className="h-4 w-4 shrink-0" />
                 <span>{registeredHprId || `${hprUsername}@hpr.abdm`}</span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 font-medium max-w-sm mx-auto">
-                ☑ Part 1 done — your professional identity is now on ABDM.
+              <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 font-medium max-w-sm mx-auto inline-flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Part 1 done — your professional identity is now on ABDM.</span>
               </div>
 
               <button
@@ -1116,13 +1124,13 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 6 && (
             <div className="space-y-5 pt-1 animate-fade-in text-left">
               <div className="flex justify-center">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                   Step 6 of 8
                 </span>
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Verify your facility details
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -1206,7 +1214,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                           <span className="text-xs font-bold text-foreground">
                             Click to upload or drag and drop
                           </span>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             png/jpeg/jpg/pdf format (max 5mb)
                           </span>
                         </>
@@ -1243,7 +1251,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                           <span className="text-xs font-bold text-foreground">
                             Click to upload or drag and drop
                           </span>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             png/jpeg/jpg/pdf format (max 5mb)
                           </span>
                         </>
@@ -1273,7 +1281,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 7 && (
             <div className="space-y-4 pt-1 animate-fade-in text-left">
               <div className="flex justify-center">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                   Step 7 of 8
                 </span>
               </div>
@@ -1285,7 +1293,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Enter facility details
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -1378,7 +1386,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 8 && (
             <div className="space-y-4 pt-1 animate-fade-in text-left">
               <div className="flex justify-center">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider border border-blue-500/20">
                   Step 8 of 8
                 </span>
               </div>
@@ -1390,7 +1398,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   Select facility type
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -1421,7 +1429,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-foreground flex items-center justify-between">
                     <span>Facility Type*</span>
-                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                       (₹20 DHIS Qualified)
                     </span>
                   </label>
@@ -1473,12 +1481,12 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           {currentStep === 9 && (
             <div className="space-y-6 pt-3 text-center animate-fade-in">
               {/* Big Celebration Icon */}
-              <div className="h-16 w-16 rounded-full bg-emerald-500/10 border-2 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto text-3xl shadow-sm">
-                🎉
+              <div className="h-16 w-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                <CupStarLinear className="h-7 w-7" />
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-foreground font-display">
+                <h3 className="text-lg font-bold text-foreground">
                   You're Onboarded on ABDM!
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
@@ -1487,13 +1495,13 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
               </div>
 
               {/* Official HFR Certificate Card */}
-              <div className="p-5 rounded-2xl bg-gradient-to-b from-card to-muted/30 border border-emerald-500/30 text-left space-y-4 shadow-sm">
+              <div className="p-5 rounded-lg bg-card border border-emerald-500/30 text-left space-y-4">
                 <div className="flex items-center justify-between border-b border-border/80 pb-3">
                   <div className="space-y-0.5">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
+                    <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider">
                       Health Facility Registry ID (HFR ID)
                     </span>
-                    <div className="text-base font-mono font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                    <div className="text-base font-mono font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
                       <span>{registeredHfrId || "IN0510011316"}</span>
                       <button
                         type="button"
@@ -1510,31 +1518,31 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                     </div>
                   </div>
 
-                  <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     <span>Active on Registry</span>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">Facility Name</span>
+                    <span className="text-[11px] text-muted-foreground block">Facility Name</span>
                     <span className="font-bold text-foreground">{facilityName}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">Facility Type</span>
+                    <span className="text-[11px] text-muted-foreground block">Facility Type</span>
                     <span className="font-bold text-foreground">{facilityType}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">System of Medicine</span>
+                    <span className="text-[11px] text-muted-foreground block">System of Medicine</span>
                     <span className="font-bold text-foreground">{facilityMedicineType}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">Authorized In-Charge</span>
+                    <span className="text-[11px] text-muted-foreground block">Authorized In-Charge</span>
                     <span className="font-bold text-foreground">{fullName || "Dr. Shivam Kanchole"}</span>
                   </div>
                   <div className="col-span-2">
-                    <span className="text-[10px] text-muted-foreground block">Linked HPR ID</span>
+                    <span className="text-[11px] text-muted-foreground block">Linked HPR ID</span>
                     <span className="font-mono font-bold text-primary">{registeredHprId || `${hprUsername}@hpr.abdm`}</span>
                   </div>
                 </div>
@@ -1544,7 +1552,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                     <Sparkles className="h-4 w-4" />
                     <span>DHIS ₹20 / Report DBT Incentive Active</span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground font-mono">
+                  <span className="text-[11px] text-muted-foreground font-mono">
                     LIS Status: LINKED
                   </span>
                 </div>
@@ -1613,7 +1621,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center justify-between">
                 <span>Health Facility Registry ID (HFR ID)*</span>
-                <span className="text-[10px] text-muted-foreground font-normal">e.g. IN0710001234 or IN0310013231</span>
+                <span className="text-[11px] text-muted-foreground font-normal">e.g. IN0710001234 or IN0310013231</span>
               </label>
               <input
                 type="text"
@@ -1650,7 +1658,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center justify-between">
                 <span>In-Charge Doctor HPR ID (Optional)</span>
-                <span className="text-[10px] text-muted-foreground font-normal">Optional</span>
+                <span className="text-[11px] text-muted-foreground font-normal">Optional</span>
               </label>
               <input
                 type="text"
@@ -1713,7 +1721,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
               <div className="space-y-0.5">
                 <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
                   <span>Manage on ABDM</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                     Live Onboarded
                   </span>
                 </DialogTitle>
@@ -1741,49 +1749,49 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
             <div className="space-y-6 pt-3">
               {/* 4 Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
+                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/70 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider block">
                     {summary.current_month_name} Reports
                   </span>
-                  <div className="text-2xl font-black text-foreground">
+                  <div className="text-2xl font-bold text-foreground tabular-nums">
                     {summary.metrics.current_month_linked_reports}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">{summary.metrics.total_linked_reports} all-time</span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">{summary.metrics.total_linked_reports} all-time</span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 tracking-wider block">
+                <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 tracking-wider block">
                     Estimated Incentive
                   </span>
-                  <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                  <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     ₹{summary.metrics.current_month_incentive_inr.toLocaleString("en-IN")}
                   </div>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-300">@ ₹20 / Report DBT</span>
+                  <span className="text-[11px] text-emerald-700 dark:text-emerald-300">@ ₹20 / Report DBT</span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
+                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/70 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider block">
                     ABHA Patients
                   </span>
-                  <div className="text-2xl font-black text-primary">
+                  <div className="text-2xl font-bold text-primary tabular-nums">
                     {summary.metrics.current_month_abha_patients}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">{summary.metrics.total_abha_patients} total</span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">{summary.metrics.total_abha_patients} total</span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/70 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
+                <div className="p-3.5 rounded-lg bg-muted/40 border border-border/70 space-y-1">
+                  <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider block">
                     Total Earnings
                   </span>
-                  <div className="text-2xl font-black text-foreground">
+                  <div className="text-2xl font-bold text-foreground tabular-nums">
                     ₹{summary.metrics.total_incentive_inr.toLocaleString("en-IN")}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">Cumulative DBT</span>
+                  <span className="text-[11px] text-muted-foreground">Cumulative DBT</span>
                 </div>
               </div>
 
               {/* Progress bar */}
-              <div className="p-4 rounded-2xl bg-card border border-border/80 space-y-2">
+              <div className="p-4 rounded-lg bg-card border border-border/80 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-foreground">
                     Monthly DBT Qualification ({summary.metrics.current_month_linked_reports} / {summary.metrics.dhis_monthly_threshold} reports)
@@ -1792,7 +1800,7 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                 </div>
                 <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all"
+                    className="h-full bg-primary rounded-full transition-all"
                     style={{ width: `${summary.metrics.threshold_progress_percent}%` }}
                   />
                 </div>
@@ -1819,14 +1827,14 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
                 </div>
 
                 {summary.recent_reports?.length > 0 ? (
-                  <div className="border border-border/80 rounded-2xl overflow-hidden bg-background divide-y divide-border/60 max-h-48 overflow-y-auto">
+                  <div className="border border-border/80 rounded-lg overflow-hidden bg-background divide-y divide-border/60 max-h-48 overflow-y-auto">
                     {summary.recent_reports.map((rep) => (
                       <div key={rep.id} className="p-3 flex items-center justify-between gap-3 text-xs">
                         <div>
                           <span className="font-bold text-foreground block">{rep.patient?.name || "Patient"}</span>
-                          <span className="font-mono text-[10px] text-muted-foreground">{rep.patient?.abha_address || rep.patient?.abha_number || "No ABHA"}</span>
+                          <span className="font-mono text-[11px] text-muted-foreground">{rep.patient?.abha_address || rep.patient?.abha_number || "No ABHA"}</span>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 uppercase">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 uppercase">
                           {rep.abdm_status}
                         </span>
                       </div>
@@ -1853,6 +1861,17 @@ export function AbhaIntegrationSection({ onHfrUpdated }: AbhaIntegrationSectionP
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={showUnlinkConfirm}
+        onOpenChange={setShowUnlinkConfirm}
+        title="Unlink ABDM Configuration?"
+        description="Are you sure you want to unlink your ABDM HFR/HPR configuration from this laboratory?"
+        confirmLabel="Unlink ABDM"
+        variant="destructive"
+        loading={isLoading}
+        onConfirm={confirmUnlink}
+      />
     </div>
   );
 }

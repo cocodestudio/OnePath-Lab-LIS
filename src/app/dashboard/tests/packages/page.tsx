@@ -2,12 +2,29 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import {
-  Boxes, Plus, Search, Check, Edit2, Trash2, Tag, IndianRupee,
-  FlaskConical, CheckCircle2, AlertCircle, X, ChevronRight,
-  ChevronLeft, ChevronsLeft, ChevronsRight, RefreshCw, Sparkles,
-  Layers, FileSpreadsheet, Percent, Info
-} from "lucide-react";
+import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Edit2 from "@icons-d2/react/icons/pen-2-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import Tag from "@icons-d2/react/icons/tag-linear";
+import IndianRupee from "@icons-d2/react/vadivam/icons/indian-rupee";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
+import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
+import ChevronsLeft from "@icons-d2/react/icons/double-alt-arrow-left-linear";
+import ChevronsRight from "@icons-d2/react/icons/double-alt-arrow-right-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import Percent from "@icons-d2/react/vadivam/icons/percent";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { isReadOnlyUser } from "@/lib/rbac-modules";
@@ -236,17 +253,21 @@ export default function PackagesPage() {
     }
   };
 
+  const [packageToDelete, setPackageToDelete] = useState<{ id: string; name: string } | null>(null);
+
   // Delete Package
-  const handleDeletePackage = async (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete the package "${name}"?`)) {
-      try {
-        await deletePackage(id);
-        toast.success("Deleted", `Package ${name} was removed.`);
-        await loadPackages();
-      } catch (err: any) {
-        toast.error("Delete Failed", err?.message || "Could not delete diagnostic package.");
-      }
+  const executeDeletePackage = async (id: string, name: string) => {
+    try {
+      await deletePackage(id);
+      toast.success("Deleted", `Package ${name} was removed.`);
+      await loadPackages();
+    } catch (err: any) {
+      toast.error("Delete Failed", err?.message || "Could not delete diagnostic package.");
     }
+  };
+
+  const handleDeletePackage = (id: string, name: string) => {
+    setPackageToDelete({ id, name });
   };
 
   // Filtered packages for display table
@@ -273,16 +294,10 @@ export default function PackagesPage() {
       {/* ── Top Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-              Clinical Bundles & Profiles
-            </p>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground mt-1 flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2 sm:gap-2.5">
             <Boxes className="h-6 w-6 sm:h-7 sm:w-7 text-primary shrink-0" />
             <span>Diagnostic Packages</span>
-            <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+            <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 tabular-nums">
               {packages.length} Configured
             </span>
           </h1>
@@ -295,7 +310,7 @@ export default function PackagesPage() {
           <button
             type="button"
             onClick={loadPackages}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-border bg-card hover:bg-accent text-xs font-semibold text-foreground transition-colors cursor-pointer"
           >
             <RefreshCw className="h-4 w-4 text-primary" />
             <span>Refresh</span>
@@ -305,7 +320,7 @@ export default function PackagesPage() {
             <button
               type="button"
               onClick={isInlineFormOpen ? handleCancelForm : handleOpenCreate}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:-translate-y-px transition-all cursor-pointer ring-inset-top"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors cursor-pointer"
             >
               {isInlineFormOpen ? (
                 <>
@@ -328,11 +343,11 @@ export default function PackagesPage() {
         <div className="bg-card border-2 border-primary/40 rounded-2xl p-3.5 sm:p-7 shadow-lg space-y-4 sm:space-y-6 animate-fade-in ring-4 ring-primary/5">
           <div className="flex items-center justify-between border-b border-border/80 pb-3 sm:pb-4 gap-2">
             <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl gradient-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
+              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <Boxes className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
               <div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-foreground">
+                <h2 className="text-sm sm:text-base font-bold text-foreground">
                   {editingPackageId ? "Edit Diagnostic Package" : "Create New Diagnostic Package"}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1">
@@ -427,16 +442,16 @@ export default function PackagesPage() {
             <div className="p-3 sm:p-4 rounded-xl bg-muted/40 border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-4 text-center sm:text-left">
                 <div className="bg-background/80 sm:bg-transparent p-2 sm:p-0 rounded-lg border border-border/50 sm:border-0">
-                  <span className="text-[10.5px] sm:text-xs text-muted-foreground block sm:inline">Tests: </span>
-                  <strong className="text-foreground font-mono">{selectedTestIds.length}</strong>
+                  <span className="text-[11px] sm:text-xs text-muted-foreground block sm:inline">Tests: </span>
+                  <strong className="text-foreground font-mono tabular-nums">{selectedTestIds.length}</strong>
                 </div>
                 <div className="bg-background/80 sm:bg-transparent p-2 sm:p-0 rounded-lg border border-border/50 sm:border-0">
-                  <span className="text-[10.5px] sm:text-xs text-muted-foreground block sm:inline">MRP: </span>
-                  <strong className="text-foreground font-mono">₹{regularSumTotal.toFixed(0)}</strong>
+                  <span className="text-[11px] sm:text-xs text-muted-foreground block sm:inline">MRP: </span>
+                  <strong className="text-foreground font-mono tabular-nums">₹{regularSumTotal.toFixed(0)}</strong>
                 </div>
                 <div className="bg-background/80 sm:bg-transparent p-2 sm:p-0 rounded-lg border border-border/50 sm:border-0">
-                  <span className="text-[10.5px] sm:text-xs text-muted-foreground block sm:inline">Tariff: </span>
-                  <strong className="text-primary font-mono font-bold">₹{parsedPackagePrice.toFixed(0)}</strong>
+                  <span className="text-[11px] sm:text-xs text-muted-foreground block sm:inline">Tariff: </span>
+                  <strong className="text-primary font-mono font-bold tabular-nums">₹{parsedPackagePrice.toFixed(0)}</strong>
                 </div>
               </div>
 
@@ -533,8 +548,8 @@ export default function PackagesPage() {
                           />
                           <div className="min-w-0">
                             <p className="notranslate font-bold text-foreground truncate" translate="no">{t.name}</p>
-                            <p className="text-[10px] text-muted-foreground truncate">{t.category || "Pathology"}</p>
-                            <span className="notranslate font-mono text-[9.5px] text-primary/80 font-semibold" translate="no">{code}</span>
+                            <p className="text-[11px] text-muted-foreground truncate">{t.category || "Pathology"}</p>
+                            <span className="notranslate font-mono text-[11px] text-primary/80 font-semibold" translate="no">{code}</span>
                           </div>
                         </div>
                         <span className="font-mono font-bold text-foreground text-xs shrink-0">
@@ -558,7 +573,7 @@ export default function PackagesPage() {
               </button>
               <button
                 type="submit"
-                className="w-full sm:w-auto h-10 px-6 py-2 rounded-xl gradient-primary text-primary-foreground font-bold text-xs shadow-md hover:-translate-y-px transition-all cursor-pointer ring-inset-top justify-center flex items-center"
+                className="w-full sm:w-auto h-10 px-6 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs transition-colors cursor-pointer justify-center flex items-center"
               >
                 {editingPackageId ? "Update Package" : "Save Package"}
               </button>
@@ -609,7 +624,7 @@ export default function PackagesPage() {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 mt-3 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 mt-3 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Create Package</span>
@@ -636,11 +651,11 @@ export default function PackagesPage() {
                             {pkg.code}
                           </span>
                           {discountPct > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 tabular-nums">
                               {discountPct}% OFF
                             </span>
                           ) : (
-                            <span className="text-muted-foreground text-[10px] bg-muted px-1.5 py-0.5 rounded">Standard</span>
+                            <span className="text-muted-foreground text-[11px] bg-muted px-1.5 py-0.5 rounded">Standard</span>
                           )}
                         </div>
 
@@ -679,13 +694,13 @@ export default function PackagesPage() {
                     {/* Pricing Pill Banner */}
                     <div className="p-2.5 rounded-lg bg-muted/40 border border-border/60 flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Package Rate</p>
+                        <p className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider">Package Rate</p>
                         <div className="flex items-baseline gap-2 mt-0.5">
-                          <span className="font-mono text-base font-extrabold text-primary">
+                          <span className="font-mono text-base font-extrabold text-primary tabular-nums">
                             ₹{pkg.price.toFixed(0)}
                           </span>
                           {regularSum > 0 && regularSum > pkg.price && (
-                            <span className="font-mono text-xs text-muted-foreground line-through">
+                            <span className="font-mono text-xs text-muted-foreground line-through tabular-nums">
                               ₹{regularSum.toFixed(0)}
                             </span>
                           )}
@@ -693,7 +708,7 @@ export default function PackagesPage() {
                       </div>
 
                       {discount > 0 && (
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 tabular-nums">
                           Save ₹{discount.toFixed(0)}
                         </span>
                       )}
@@ -703,20 +718,20 @@ export default function PackagesPage() {
                     <div className="pt-2 border-t border-border/60 text-xs">
                       <div className="flex items-center justify-between text-[11px] mb-1.5 text-muted-foreground">
                         <span className="font-semibold">Included Tests:</span>
-                        <span className="font-bold text-foreground">{testCount} Tests</span>
+                        <span className="font-bold text-foreground tabular-nums">{testCount} Tests</span>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {(pkg.tests || []).slice(0, 3).map((t, idx) => (
                           <span
                             key={idx}
-                            className="notranslate text-[9.5px] font-medium bg-muted text-foreground/85 px-2 py-0.5 rounded truncate max-w-[130px]"
+                            className="notranslate text-[11px] font-medium bg-muted text-foreground/85 px-2 py-0.5 rounded truncate max-w-[130px]"
                             translate="no"
                           >
                             {t.name}
                           </span>
                         ))}
                         {testCount > 3 && (
-                          <span className="text-[9.5px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                             +{testCount - 3} more
                           </span>
                         )}
@@ -733,7 +748,7 @@ export default function PackagesPage() {
         <div className="hidden md:block table-responsive-container">
           <table className="w-full min-w-[760px] text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border/80 bg-muted/40 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 <th className="py-3.5 px-5 whitespace-nowrap">Package Code</th>
                 <th className="py-3.5 px-4">Package Name</th>
                 <th className="py-3.5 px-4">Included Tests</th>
@@ -755,7 +770,7 @@ export default function PackagesPage() {
                     <button
                       type="button"
                       onClick={handleOpenCreate}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 mt-4 rounded-xl gradient-primary text-primary-foreground text-xs font-bold shadow-md hover:brightness-105 transition-all cursor-pointer ring-inset-top"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 mt-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Create First Package</span>
@@ -789,12 +804,12 @@ export default function PackagesPage() {
                       <td className="py-4 px-4 max-w-xs">
                         <div className="flex flex-wrap gap-1">
                           {(pkg.tests || []).slice(0, 3).map((t, idx) => (
-                            <span key={idx} className="notranslate text-[10px] font-semibold bg-muted px-2 py-0.5 rounded text-foreground truncate max-w-[140px]" translate="no">
+                            <span key={idx} className="notranslate text-[11px] font-semibold bg-muted px-2 py-0.5 rounded text-foreground truncate max-w-[140px]" translate="no">
                               {t.name}
                             </span>
                           ))}
                           {(pkg.tests?.length || 0) > 3 && (
-                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                               +{(pkg.tests?.length || 0) - 3} more
                             </span>
                           )}
@@ -802,19 +817,19 @@ export default function PackagesPage() {
                       </td>
 
                       {/* Regular MRP */}
-                      <td className="py-4 px-4 font-mono text-muted-foreground line-through whitespace-nowrap">
+                      <td className="py-4 px-4 font-mono text-muted-foreground line-through whitespace-nowrap tabular-nums">
                         ₹{regularSum > 0 ? regularSum.toFixed(2) : "—"}
                       </td>
 
                       {/* Package Tariff */}
-                      <td className="py-4 px-4 font-mono font-bold text-primary text-sm whitespace-nowrap">
+                      <td className="py-4 px-4 font-mono font-bold text-primary text-sm whitespace-nowrap tabular-nums">
                         ₹{pkg.price.toFixed(2)}
                       </td>
 
                       {/* Discount % */}
                       <td className="py-4 px-4 whitespace-nowrap">
                         {discountPct > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 tabular-nums">
                             {discountPct}% OFF
                           </span>
                         ) : (
@@ -926,9 +941,9 @@ export default function PackagesPage() {
                         key={pageNum}
                         type="button"
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`h-8 w-8 rounded-lg font-bold transition-all text-xs cursor-pointer ${
+                        className={`h-8 w-8 rounded-lg font-bold transition-colors text-xs cursor-pointer tabular-nums ${
                           safeCurrentPage === pageNum
-                            ? "gradient-primary text-primary-foreground shadow-xs ring-1 ring-primary/30"
+                            ? "bg-primary text-primary-foreground"
                             : "border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
                         }`}
                       >
@@ -961,6 +976,20 @@ export default function PackagesPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(packageToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPackageToDelete(null);
+        }}
+        title="Delete Diagnostic Package"
+        description={`Are you sure you want to delete the package "${packageToDelete?.name || ""}"?`}
+        confirmLabel="Delete Package"
+        variant="destructive"
+        onConfirm={() => {
+          if (packageToDelete) return executeDeletePackage(packageToDelete.id, packageToDelete.name);
+        }}
+      />
     </div>
   );
 }

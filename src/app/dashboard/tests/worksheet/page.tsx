@@ -2,28 +2,26 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Link from "next/link";
-import {
-  FileSpreadsheet,
-  Download,
-  Printer,
-  Search,
-  Filter,
-  Layers,
-  ChevronDown,
-  Check,
-  Loader2,
-  AlertCircle,
-  Sparkles,
-  RefreshCw,
-  Calendar,
-  X,
-  Zap,
-  Clock,
-  User,
-  CheckSquare,
-  Square,
-  Users
-} from "lucide-react";
+import FileSpreadsheet from "@icons-d2/react/icons/file-spreadsheet-linear";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Filter from "@icons-d2/react/icons/filter-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import RefreshCw from "@icons-d2/react/icons/refresh-linear";
+import Calendar from "@icons-d2/react/icons/calendar-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Zap from "@icons-d2/react/vadivam/icons/zap";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import User from "@icons-d2/react/icons/user-linear";
+import CheckSquare from "@icons-d2/react/icons/check-square-linear";
+import Square from "@icons-d2/react/vadivam/icons/square";
+import Users from "@icons-d2/react/icons/users-group-rounded-linear";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -317,9 +315,9 @@ export default function WorksheetPage() {
             <FileSpreadsheet className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span>Manual Laboratory Worksheet</span>
-              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                 1-Click Download
               </span>
             </h1>
@@ -352,7 +350,7 @@ export default function WorksheetPage() {
             size="sm"
             onClick={handleDownloadWorksheet}
             disabled={isDownloadingPdf || isDirectPrinting || selectedReportIds.size === 0}
-            className="h-10 px-3 sm:px-5 text-xs font-bold gap-1.5 sm:gap-2 gradient-primary text-primary-foreground cursor-pointer rounded-xl shadow-md hover:opacity-95 justify-center flex-1 sm:flex-none"
+            className="h-10 px-3 sm:px-5 text-xs font-bold gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer rounded-lg justify-center flex-1 sm:flex-none"
           >
             {isDownloadingPdf ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -438,11 +436,11 @@ export default function WorksheetPage() {
                 Department Filter
               </span>
               {selectedDepartments.length > 0 ? (
-                <span className="text-[10.5px] font-mono text-primary font-bold">
+                <span className="text-[11px] font-mono text-primary font-bold">
                   {selectedDepartments.length} Selected
                 </span>
               ) : (
-                <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-bold">
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
                   All Departments
                 </span>
               )}
@@ -614,13 +612,13 @@ export default function WorksheetPage() {
                       )}
                     </button>
                   </th>
-                  <th className="px-2.5 sm:px-3.5 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap">Patient</th>
-                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap hidden sm:table-cell">PID</th>
-                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap hidden md:table-cell">Report ID</th>
-                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap hidden sm:table-cell">Age/Gen</th>
-                  <th className="px-2.5 sm:px-3 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap">Tests</th>
-                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[10px] whitespace-nowrap hidden lg:table-cell">Time</th>
-                  <th className="px-2.5 sm:px-3.5 py-3 font-bold uppercase tracking-wider text-[10px] text-right whitespace-nowrap">Status</th>
+                  <th className="px-2.5 sm:px-3.5 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">Patient</th>
+                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap hidden sm:table-cell">PID</th>
+                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap hidden md:table-cell">Report ID</th>
+                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap hidden sm:table-cell">Age/Gen</th>
+                  <th className="px-2.5 sm:px-3 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">Tests</th>
+                  <th className="px-3 py-3 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap hidden lg:table-cell">Time</th>
+                  <th className="px-2.5 sm:px-3.5 py-3 font-bold uppercase tracking-wider text-[11px] text-right whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -687,7 +685,7 @@ export default function WorksheetPage() {
                             <span className="font-bold text-foreground text-xs truncate block" title={patName}>
                               {patName}
                             </span>
-                            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground sm:hidden">
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground sm:hidden">
                               <span className="font-mono">{patId}</span>
                               <span>·</span>
                               <span>{patAge}/{patGender}</span>
@@ -715,7 +713,7 @@ export default function WorksheetPage() {
                           {displayedTests.map((tn, tIdx) => (
                             <span
                               key={tIdx}
-                              className="notranslate text-[10px] sm:text-[10.5px] font-semibold bg-muted/90 text-foreground px-1.5 sm:px-2 py-0.5 rounded border border-border/70 whitespace-nowrap max-w-[90px] sm:max-w-none truncate"
+                              className="notranslate text-[11px] font-semibold bg-muted/90 text-foreground px-1.5 sm:px-2 py-0.5 rounded border border-border/70 whitespace-nowrap max-w-[90px] sm:max-w-none truncate"
                               title={tn}
                               translate="no"
                             >
@@ -724,14 +722,14 @@ export default function WorksheetPage() {
                           ))}
                           {remainingCount > 0 && (
                             <span
-                              className="text-[9.5px] sm:text-[10px] font-bold text-primary bg-primary/10 px-1 sm:px-1.5 py-0.5 rounded border border-primary/20 whitespace-nowrap"
+                              className="text-[11px] font-bold text-primary bg-primary/10 px-1 sm:px-1.5 py-0.5 rounded border border-primary/20 whitespace-nowrap"
                               title={`${remainingCount} more tests`}
                             >
                               +{remainingCount}
                             </span>
                           )}
                           {testNames.length === 0 && (
-                            <span className="text-muted-foreground text-[10px]">No tests</span>
+                            <span className="text-muted-foreground text-[11px]">No tests</span>
                           )}
                         </div>
                       </td>
@@ -742,7 +740,7 @@ export default function WorksheetPage() {
 
                       <td className="px-2.5 sm:px-3.5 py-2.5 text-right whitespace-nowrap">
                         <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap ${
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap ${
                             rep.status === "APPROVED" || rep.status === "COMPLETED"
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                               : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
@@ -789,7 +787,7 @@ export default function WorksheetPage() {
                 size="sm"
                 onClick={handleDownloadWorksheet}
                 disabled={isDownloadingPdf || isDirectPrinting || selectedReportIds.size === 0}
-                className="h-10 px-4 sm:px-6 text-xs font-bold gap-2 gradient-primary text-primary-foreground cursor-pointer rounded-xl shadow-md flex-1 sm:flex-none hover:opacity-95 justify-center"
+                className="h-10 px-4 sm:px-6 text-xs font-bold gap-2 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer rounded-lg flex-1 sm:flex-none justify-center"
               >
                 {isDownloadingPdf ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

@@ -7,23 +7,21 @@ import {
   DialogTitle,
   DialogDescription
 } from "@/components/ui/dialog";
-import {
-  Sparkles,
-  FlaskConical,
-  Search,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Layers,
-  Clock,
-  Check,
-  X,
-  Package,
-  ArrowRight,
-  Info,
-  Loader2
-} from "lucide-react";
+import Sparkles from "@icons-d2/react/icons/stars-linear";
+import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
+import Search from "@icons-d2/react/icons/magnifier-linear";
+import Plus from "@icons-d2/react/icons/add-linear";
+import Trash2 from "@icons-d2/react/icons/trash-bin-trash-linear";
+import CheckCircle2 from "@icons-d2/react/icons/check-circle-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
+import Layers from "@icons-d2/react/icons/layers-linear";
+import Clock from "@icons-d2/react/icons/clock-circle-linear";
+import Check from "@icons-d2/react/icons/check-linear";
+import X from "@icons-d2/react/icons/close-linear";
+import Package from "@icons-d2/react/vadivam/icons/package";
+import ArrowRight from "@icons-d2/react/icons/arrow-right-linear";
+import Info from "@icons-d2/react/icons/info-circle-linear";
+import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
 import { fetchFromLaravel } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { useToast } from "@/components/ui/toast";
@@ -335,7 +333,7 @@ export function InventoryTestMappingModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl p-0 overflow-hidden sm:max-h-[90vh] flex flex-col bg-card">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-border/60 bg-gradient-to-r from-card to-primary/5 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border/60 bg-muted/20 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <FlaskConical className="h-5 w-5" />
@@ -386,17 +384,17 @@ export function InventoryTestMappingModal({
                       <div className="text-xs font-semibold text-foreground truncate">
                         {t.name}
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
                         {t.category || "General"} {t.test_code ? `• ${t.test_code}` : ""}
                       </div>
                     </div>
 
                     {mappingCount > 0 ? (
-                      <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 tabular-nums">
                         {mappingCount} {mappingCount === 1 ? "Item" : "Items"}
                       </span>
                     ) : (
-                      <span className="shrink-0 text-[10px] text-muted-foreground/60 italic">
+                      <span className="shrink-0 text-[11px] text-muted-foreground/60 italic">
                         Unmapped
                       </span>
                     )}
@@ -416,7 +414,7 @@ export function InventoryTestMappingModal({
                     <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
                       {selectedTest.name}
                       {selectedTest.test_code && (
-                        <span className="text-[10px] font-mono rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
+                        <span className="text-[11px] font-mono rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
                           {selectedTest.test_code}
                         </span>
                       )}
@@ -484,7 +482,7 @@ export function InventoryTestMappingModal({
                             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                               Item #{idx + 1}
                               {row.isAiSuggested && (
-                                <span className="inline-flex items-center gap-1 rounded bg-indigo-500/15 px-1.5 py-0.2 text-[9px] font-bold text-indigo-600 dark:text-indigo-400">
+                                <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary">
                                   <Sparkles className="h-2.5 w-2.5" /> AI Recommended
                                 </span>
                               )}
@@ -502,7 +500,7 @@ export function InventoryTestMappingModal({
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
                             {/* Inventory Item Picker */}
                             <div className="sm:col-span-5">
-                              <label className="text-[10px] font-medium text-muted-foreground block mb-1">
+                              <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                                 Inventory Item
                               </label>
                               <select
@@ -520,7 +518,7 @@ export function InventoryTestMappingModal({
 
                             {/* Quantity */}
                             <div className="sm:col-span-2">
-                              <label className="text-[10px] font-medium text-muted-foreground block mb-1">
+                              <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                                 Qty per Test
                               </label>
                               <Input
@@ -537,7 +535,7 @@ export function InventoryTestMappingModal({
 
                             {/* Unit */}
                             <div className="sm:col-span-2">
-                              <label className="text-[10px] font-medium text-muted-foreground block mb-1">
+                              <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                                 Unit
                               </label>
                               <Input
@@ -551,7 +549,7 @@ export function InventoryTestMappingModal({
 
                             {/* Trigger Stage */}
                             <div className="sm:col-span-3">
-                              <label className="text-[10px] font-medium text-muted-foreground block mb-1">
+                              <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                                 Deduct When?
                               </label>
                               <select
