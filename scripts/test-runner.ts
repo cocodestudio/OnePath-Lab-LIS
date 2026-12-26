@@ -1836,8 +1836,8 @@ assert(
 );
 
 // 19.11 B2B Test Catalog Pricing Resolution & Revenue/Ledger Rate List Margin Audit
-const registerPageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf-8");
-const revenuePageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/revenue/page.tsx"), "utf-8");
+const registerPageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf-8").replace(/\r\n/g, "\n");
+const revenuePageSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/revenue/page.tsx"), "utf-8").replace(/\r\n/g, "\n");
 
 // Test 1: B2B Register Page fetches /rate-lists/my-rate-list in parallel
 assert(
@@ -8354,7 +8354,7 @@ const overviewPageSrc102 = fs.readFileSync(
 const registerPageSrc102 = fs.readFileSync(
   path.join(__dirname, "../src/app/dashboard/patients/register/page.tsx"),
   "utf-8"
-);
+).replace(/\r\n/g, "\n");
 const bookingCtrlSrc102 = fs.readFileSync(
   path.join(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/BookingController.php"),
   "utf-8"
