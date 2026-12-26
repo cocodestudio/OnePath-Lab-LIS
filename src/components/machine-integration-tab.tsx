@@ -35,7 +35,7 @@ import Search from "@icons-d2/react/icons/magnifier-linear";
 import CheckCircle from "@icons-d2/react/icons/check-circle-linear";
 import X from "@icons-d2/react/icons/close-linear";
 import Copy from "@icons-d2/react/icons/copy-linear";
-import { fetchFromLaravel, getStoredUser, getStoredToken } from "@/lib/api-client";
+import { fetchFromLaravel, getStoredUser, getStoredToken, getApiBaseUrl } from "@/lib/api-client";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
@@ -160,6 +160,7 @@ export function MachineIntegrationTab() {
   const [copiedId, setCopiedId] = useState(false);
   const [pendingDeleteInstrumentId, setPendingDeleteInstrumentId] = useState<string | null>(null);
   const [isDeletingInstrument, setIsDeletingInstrument] = useState(false);
+  const [isGeneratingInstaller, setIsGeneratingInstaller] = useState(false);
 
   const currentUser = typeof window !== "undefined" ? getStoredUser() : null;
   const currentLabId = currentUser?.lab_id || currentUser?.labId || "";
@@ -180,7 +181,7 @@ export function MachineIntegrationTab() {
       TCP_PORT: 5100,
       COM_PORT: "COM3",
       BAUD_RATE: 9600,
-      LIS_API_URL: "https://api.onepathlab.com/api/lis/instruments/webhook",
+      LIS_API_URL: `${getApiBaseUrl()}/instruments/webhook`,
       LAB_ID: currentLabId,
       LIS_TOKEN: currentToken || ""
     };
@@ -197,79 +198,141 @@ export function MachineIntegrationTab() {
     toastSuccess("Config Downloaded", "bridge-config.json downloaded! Place it in the same folder as OnePath-Bridge.exe.");
   };
 
-  const handleDownloadSilentInstaller = () => {
-    const batContent = `@echo off
-setlocal enabledelayedexpansion
-title OnePath Lab - Silent Background Service Installer
+  const handleDownloadSilentInstaller = async () => {
+    if (isGeneratingInstaller) return;
+    setIsGeneratingInstaller(true);
+
+    try {
+      const freshUser = typeof window !== "undefined" ? getStoredUser() : null;
+      let resolvedLabId = String(freshUser?.lab_id || freshUser?.labId || currentLabId || "").trim();
+      let resolvedToken = "";
+      let resolvedApiUrl = `${getApiBaseUrl()}/instruments/webhook`;
+
+      try {
+        const tokenRes = await fetchFromLaravel("/instruments/bridge-token", {
+          method: "POST",
+          skipCache: true,
+        });
+        if (tokenRes?.bridge_token) {
+          resolvedToken = String(tokenRes.bridge_token).trim();
+        }
+        if (tokenRes?.lab_id) {
+          resolvedLabId = String(tokenRes.lab_id).trim();
+        }
+        if (tokenRes?.api_url) {
+          resolvedApiUrl = String(tokenRes.api_url).trim();
+        }
+      } catch (err: any) {
+        const msg = String(err?.message || "");
+        if (err?.status === 404 || msg.includes("404") || msg.includes("could not be found")) {
+          resolvedToken = String((typeof window !== "undefined" ? getStoredToken() : "") || currentToken || "").trim();
+        } else {
+          toastError("Installer Generation Failed", msg || "Unable to provision service credentials. Please refresh and try again.");
+          return;
+        }
+      }
+
+      if (!resolvedLabId || resolvedLabId === "null" || resolvedLabId === "undefined") {
+        toastError("Laboratory ID Missing", "Could not resolve your active laboratory profile. Please log in again.");
+        return;
+      }
+
+      if (!resolvedToken || resolvedToken === "null" || resolvedToken === "undefined") {
+        toastError("Authentication Token Missing", "Your active session token is missing. Please log out and sign in again before downloading.");
+        return;
+      }
+
+      const batContent = `@echo off
+setlocal disabledelayedexpansion
+title OnePath Lab - Instrument Service Installer
 cls
 
 net session >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] Please right-click this file and select "Run as Administrator".
-    echo Admin privileges are required to register the Windows Background Service.
+    echo Administrator privileges are required to register the Windows background service and firewall port.
     echo.
     pause
     exit /b 1
 )
 
 echo ====================================================================
-echo      ONEPATH LIS - 1-CLICK SILENT BACKGROUND SERVICE INSTALLER
-echo   Auto-Sync for Biochemistry, Haematology & Electrolyte Analyzers
+echo          ONEPATH LAB - INSTRUMENT SERVICE SETUP
+echo   Automated Sync for Biochemistry, Haematology ^& Electrolyte Systems
 echo ====================================================================
 echo.
 
 set "TARGET_DIR=C:\\OnePathLab\\Bridge"
 if not exist "%TARGET_DIR%" mkdir "%TARGET_DIR%"
 
-:: 1. Copy or download OnePath-Bridge.exe
+:: Stop any previously running bridge instance before updating files
+echo [1/5] Stopping any existing OnePath-Bridge process...
+taskkill /f /im OnePath-Bridge.exe >nul 2>&1
+timeout /t 1 /nobreak >nul
+
+:: Copy or download OnePath-Bridge.exe
 if exist "%~dp0OnePath-Bridge.exe" (
-    echo [1/4] Copying OnePath-Bridge.exe to %TARGET_DIR%...
+    echo [2/5] Copying OnePath-Bridge.exe to %TARGET_DIR%...
     copy /y "%~dp0OnePath-Bridge.exe" "%TARGET_DIR%\\OnePath-Bridge.exe" >nul
 ) else (
-    echo [1/4] Downloading OnePath-Bridge.exe from Cloud LIS...
-    curl.exe -f -s -o "%TARGET_DIR%\\OnePath-Bridge.exe" "https://lis.onepathlab.com/OnePath-Bridge.exe"
+    echo [2/5] Downloading OnePath-Bridge.exe from OnePath Cloud...
+    curl.exe -f -L -s -o "%TARGET_DIR%\\OnePath-Bridge.exe" "https://lis.onepathlab.com/OnePath-Bridge.exe"
 )
 
-:: 2. Auto-generate bridge-config.json with lab credentials
-echo [2/4] Writing pre-configured bridge-config.json...
+if not exist "%TARGET_DIR%\\OnePath-Bridge.exe" (
+    echo [ERROR] OnePath-Bridge.exe could not be placed in %TARGET_DIR%.
+    echo Please download OnePath-Bridge.exe into the same folder as this installer and run again.
+    echo.
+    pause
+    exit /b 1
+)
+
+:: Generate bridge-config.json with dedicated non-expiring service token
+echo [3/5] Writing verified lab credentials to bridge-config.json...
 (
     echo {
     echo   "TCP_PORT": 5100,
     echo   "COM_PORT": "COM3",
     echo   "BAUD_RATE": 9600,
-    echo   "LIS_API_URL": "https://api.onepathlab.com/api/lis/instruments/webhook",
-    echo   "LAB_ID": "${currentLabId}",
-    echo   "LIS_TOKEN": "${currentToken || ""}"
+    echo   "LIS_API_URL": "${resolvedApiUrl}",
+    echo   "LAB_ID": "${resolvedLabId}",
+    echo   "LIS_TOKEN": "${resolvedToken}"
     echo }
 ) > "%TARGET_DIR%\\bridge-config.json"
 
-:: 3. Create invisible/silent launcher VBScript (0 console windows, totally hidden)
-echo [3/4] Creating silent invisible launcher...
+:: Open Windows Defender Firewall TCP port 5100 for LAN analyzers
+echo [4/5] Configuring Windows Firewall for Analyzer TCP Port 5100...
+netsh advfirewall firewall delete rule name="OnePath Instrument Service (Port 5100)" >nul 2>&1
+netsh advfirewall firewall add rule name="OnePath Instrument Service (Port 5100)" dir=in action=allow protocol=TCP localport=5100 >nul 2>&1
+
+:: Create silent launcher VBScript (runs cleanly with zero console window)
 (
     echo Set WshShell = CreateObject^("WScript.Shell"^)
     echo WshShell.Run chr^(34^) ^& "%TARGET_DIR%\\OnePath-Bridge.exe" ^& chr^(34^), 0, False
 ) > "%TARGET_DIR%\\run_silent.vbs"
 
-:: 4. Register in Windows Task Scheduler (Runs on boot, restarts on failure, hidden)
-echo [4/4] Registering Windows Scheduled Background Task (Auto-Start on Boot)...
+:: Register in Windows Task Scheduler (auto-starts on Windows logon)
+echo [5/5] Registering Windows Scheduled Task (Auto-Start on Boot)...
 schtasks /delete /tn "OnePathLabInstrumentBridge" /f >nul 2>&1
 schtasks /create /tn "OnePathLabInstrumentBridge" /tr "wscript.exe \\"%TARGET_DIR%\\run_silent.vbs\\"" /sc onlogon /rl highest /f >nul
 
-:: Create Desktop shortcut / helper to check status
+:: Create Desktop status & diagnostic utility
 (
     echo @echo off
-    echo title OnePath Bridge - Status Check
+    echo title OnePath Instrument Service - Status Check
     echo echo ====================================================================
-    echo echo               ONEPATH BRIDGE - BACKGROUND STATUS CHECK
+    echo echo             ONEPATH INSTRUMENT SERVICE - DIAGNOSTICS
     echo echo ====================================================================
     echo echo.
-    echo echo Checking OnePath-Bridge process...
+    echo echo Service Directory: %TARGET_DIR%
+    echo echo.
+    echo echo Active Process:
     echo tasklist /fi "imagename eq OnePath-Bridge.exe"
     echo echo.
-    echo echo Listening Port 5100 Check (TCP Ready):
+    echo echo Listening Port 5100 Check:
     echo netstat -ano ^| findstr :5100
     echo echo.
-    echo echo Log file location: %TARGET_DIR%\\machine_traffic.log
+    echo echo Traffic Log: %TARGET_DIR%\\machine_traffic.log
     echo echo.
     echo pause
 ) > "%USERPROFILE%\\Desktop\\Check-OnePath-Bridge-Status.bat"
@@ -277,41 +340,46 @@ schtasks /create /tn "OnePathLabInstrumentBridge" /tr "wscript.exe \\"%TARGET_DI
 :: Create Desktop uninstaller helper
 (
     echo @echo off
-    echo title OnePath Bridge - Uninstaller
-    echo echo Stopping and removing OnePath Bridge background service...
+    echo title OnePath Instrument Service - Uninstaller
+    echo echo Stopping and removing OnePath Instrument Service...
     echo schtasks /delete /tn "OnePathLabInstrumentBridge" /f >nul 2>&1
     echo taskkill /f /im OnePath-Bridge.exe >nul 2>&1
     echo.
-    echo [SUCCESS] OnePath Bridge background service removed.
+    echo [SUCCESS] OnePath Instrument Service stopped and removed.
     echo pause
 ) > "%USERPROFILE%\\Desktop\\Uninstall-OnePath-Bridge.bat"
 
-:: Terminate any previously running instance and start silent runner now
-taskkill /f /im OnePath-Bridge.exe >nul 2>&1
+:: Start silent background service immediately
 wscript.exe "%TARGET_DIR%\\run_silent.vbs"
 
 echo.
 echo ====================================================================
-echo [SUCCESS] OnePath Machine Bridge is now running silently in BACKGROUND!
+echo [SUCCESS] OnePath Instrument Service is active in the background!
 echo.
-echo  * Zero Console Windows (No window to accidentally close)
-echo  * Automatic Start on Windows boot or restart
-echo  * Desktop helper created: "Check-OnePath-Bridge-Status.bat"
+echo  * Install Folder : %TARGET_DIR%
+echo  * Listener Port  : TCP 5100 (Firewall Configured)
+echo  * Auto-Start     : Enabled on Windows Startup
+echo  * Diagnostics    : Desktop\\Check-OnePath-Bridge-Status.bat
+echo.
+echo  NOTE: Do NOT manually run old copies from C:\\LIS or Downloads.
 echo ====================================================================
 echo.
 pause
 `;
 
-    const blob = new Blob([batContent], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "INSTALL_SILENT_SERVICE.bat";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toastSuccess("Silent Installer Downloaded", "INSTALL_SILENT_SERVICE.bat downloaded! Run as Administrator on the machine PC for permanent background operation.");
+      const blob = new Blob([batContent], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "INSTALL_SILENT_SERVICE.bat";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toastSuccess("Service Installer Downloaded", "INSTALL_SILENT_SERVICE.bat downloaded with a dedicated non-expiring service token. Right-click and Run as Administrator on the machine PC.");
+    } finally {
+      setIsGeneratingInstaller(false);
+    }
   };
 
   // Modals
@@ -682,11 +750,12 @@ pause
             <button
               type="button"
               onClick={handleDownloadSilentInstaller}
-              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border text-xs font-bold transition-colors shadow-xs cursor-pointer"
-              title="Download 1-Click Silent Background Service Installer - Auto starts on PC boot, 0 console windows"
+              disabled={isGeneratingInstaller}
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border text-xs font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-60"
+              title="Download Silent Background Service Installer - Provisions a dedicated service token and configures Windows auto-start"
             >
-              <Zap className="h-4 w-4" />
-              <span>Silent Auto-Start (.bat)</span>
+              {isGeneratingInstaller ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+              <span>{isGeneratingInstaller ? "Generating Installer..." : "Silent Auto-Start (.bat)"}</span>
             </button>
           </div>
         </div>
@@ -697,11 +766,11 @@ pause
           <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 sm:p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-primary font-bold">
               <Server className="h-4 w-4 shrink-0" />
-              <span>Option A: LAN Ethernet Cable / Wi-Fi (Aveacon / Beacon)</span>
+              <span>Option A: LAN Ethernet Cable / Wi-Fi (Biochemistry &amp; Cell Counters)</span>
             </div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              1. In machine screen (LIS Tab), enter <strong className="text-foreground">LIS IP: 192.168.1.6</strong> and <strong className="text-foreground">Port: 5100</strong>.<br />
-              2. Check <strong className="text-foreground">[✔] Auto Communication</strong> and press Save. Tests stream automatically over LAN!
+              1. In machine screen (LIS Tab), enter <strong className="text-foreground">LIS IP: 127.0.0.1</strong> (if analyzer software runs on the same PC) or this PC&apos;s LAN IPv4 address, and <strong className="text-foreground">Port: 5100</strong>.<br />
+              2. Enable <strong className="text-foreground">Auto Communication / Send Results</strong>, Save, and Connect. Readings sync automatically!
             </p>
           </div>
 

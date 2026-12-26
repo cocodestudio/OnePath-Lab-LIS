@@ -10615,6 +10615,52 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[PHASE 4 OPTION A & HYDRATION SAFETY] Overview enforces tabular-nums, Settings drops shimmer-gradient, and SSR hydration hazards are eliminated"
   );
 
+  // Dedicated Instrument Service Token & Guard Assertions
+  const apiClientSrcBridge = fs.readFileSync(path.resolve(__dirname, "../src/lib/api-client.ts"), "utf-8");
+  const backendInstrumentSrcBridge = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/InstrumentController.php"),
+    "utf-8"
+  );
+  const backendAuthSrcBridge = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/AuthController.php"),
+    "utf-8"
+  );
+  const backendProfileSrcBridge = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ProfileController.php"),
+    "utf-8"
+  );
+
+  assert(
+    apiClientSrcBridge.includes('lsToken.trim() !== "null"') &&
+    apiClientSrcBridge.includes('decoded !== "null"'),
+    "[TOKEN NULL GUARD] api-client.ts rejects literal 'null'/'undefined' token strings"
+  );
+
+  assert(
+    machineTabSrc87.includes("/instruments/bridge-token") &&
+    machineTabSrc87.includes('setlocal disabledelayedexpansion') &&
+    machineTabSrc87.includes('netsh advfirewall firewall add rule name="OnePath Instrument Service (Port 5100)"') &&
+    machineTabSrc87.includes('Authentication Token Missing'),
+    "[DEDICATED BRIDGE SERVICE INSTALLER] machine-integration-tab.tsx provisions dedicated service token, blocks blank tokens, and configures Firewall Port 5100"
+  );
+
+  assert(
+    bridgeCode87.includes("require('node:sea')") &&
+    bridgeCode87.includes("AST(OT)") &&
+    bridgeCode87.includes("ALT(PT)") &&
+    bridgeCode87.includes("GLOBLIN") &&
+    !bridgeCode87.includes('LAB_ID: "01a05221-6f20-73b4-8107-2e68c7824c90"'),
+    "[STANDALONE BRIDGE SEA & BIOELAB SYNONYMS] onepath-bridge.js uses node:sea execPath resolution, omits hardcoded demo LAB_ID, and maps BIOELAB ES-200 test codes"
+  );
+
+  assert(
+    backendInstrumentSrcBridge.includes("issueBridgeToken") &&
+    backendInstrumentSrcBridge.includes("OnePath Instrument Service") &&
+    backendAuthSrcBridge.includes("BRIDGE_TOKEN_NAME") &&
+    backendProfileSrcBridge.includes("BRIDGE_TOKEN_NAME"),
+    "[BACKEND PERSISTENT BRIDGE TOKEN] Backend issues dedicated non-expiring service tokens preserved across login pruning and session revocation"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

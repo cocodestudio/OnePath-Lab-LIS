@@ -12,8 +12,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-// Detect standalone executable directory vs script directory
-const isPkg = typeof process.pkg !== 'undefined';
+// Detect standalone executable directory vs script directory (supports both pkg and Node.js SEA)
+let isSeaRuntime = false;
+try {
+    isSeaRuntime = Boolean(require('node:sea').isSea());
+} catch (_) {}
+const isPkg = typeof process.pkg !== 'undefined' || isSeaRuntime;
 const execDir = isPkg ? path.dirname(process.execPath) : __dirname;
 
 // ================= SMART CONFIGURATION RESOLUTION =================
@@ -25,13 +29,13 @@ try {
         const rawContent = fs.readFileSync(configFilePath, 'utf8');
         fileConfig = JSON.parse(rawContent);
     } else {
-        // Auto-create default config file for easy client modification
+        // Auto-create blank config template for explicit tenant provisioning
         const defaultConfig = {
             TCP_PORT: 5100,
             COM_PORT: "COM3",
             BAUD_RATE: 9600,
             LIS_API_URL: "https://api.onepathlab.com/api/lis/instruments/webhook",
-            LAB_ID: "01a05221-6f20-73b4-8107-2e68c7824c90",
+            LAB_ID: "",
             LIS_TOKEN: ""
         };
         fs.writeFileSync(configFilePath, JSON.stringify(defaultConfig, null, 2), 'utf8');
@@ -44,8 +48,8 @@ const TCP_PORT = parseInt(process.env.PORT || fileConfig.TCP_PORT || '5100', 10)
 const COM_PORT = process.env.COM_PORT || fileConfig.COM_PORT || ''; // e.g., 'COM1', 'COM3', '/dev/ttyUSB0'
 const BAUD_RATE = parseInt(process.env.BAUD_RATE || fileConfig.BAUD_RATE || '9600', 10);
 const LIS_API_URL = process.env.LIS_API_URL || fileConfig.LIS_API_URL || 'https://api.onepathlab.com/api/lis/instruments/webhook';
-const AUTH_TOKEN = process.env.LIS_TOKEN || fileConfig.LIS_TOKEN || ''; // Optional LIS Bearer Token or API Key
-const LAB_ID = process.env.LAB_ID || process.env.LIS_LAB_ID || fileConfig.LAB_ID || '01a05221-6f20-73b4-8107-2e68c7824c90';
+const AUTH_TOKEN = process.env.LIS_TOKEN || fileConfig.LIS_TOKEN || ''; // Dedicated OnePath Instrument Service token
+const LAB_ID = process.env.LAB_ID || process.env.LIS_LAB_ID || fileConfig.LAB_ID || '';
 
 // Live Traffic Logger for remote debugging & packet inspections
 function logMachineTraffic(text) {
@@ -79,8 +83,14 @@ console.log('================================================================');
 console.log(`   Mode 1: LAN / TCP-IP Socket Listening on Port: ${TCP_PORT}`);
 console.log(`   Mode 2: Serial RS-232 Cable: ${COM_PORT ? `${COM_PORT} @ ${BAUD_RATE} baud` : 'Auto / Ready'}`);
 console.log(`   Target LIS Cloud/Local: ${LIS_API_URL}`);
-console.log(`   Lab Tenant ID: ${LAB_ID}`);
+console.log(`   Lab Tenant ID: ${LAB_ID || '(NOT CONFIGURED)'}`);
+console.log(`   Service Auth Token: ${AUTH_TOKEN ? 'Configured' : 'MISSING - Run INSTALL_SILENT_SERVICE.bat'}`);
 console.log('----------------------------------------------------------------');
+if (!LAB_ID || !AUTH_TOKEN) {
+    console.log('   ⚠️  CONFIGURATION INCOMPLETE: Missing LAB_ID or LIS_TOKEN in bridge-config.json');
+    console.log('   👉 Open LIS > Settings > Machine Interfacing > Download & Run INSTALL_SILENT_SERVICE.bat as Administrator.');
+    console.log('----------------------------------------------------------------');
+}
 console.log('   🌐 LOCAL PC IP ADDRESS(ES) DETECTED FOR MACHINE SETUP:');
 if (localIps.length > 0) {
     localIps.forEach(item => {
@@ -170,8 +180,8 @@ const server = net.createServer((socket) => {
 
 server.listen(TCP_PORT, '0.0.0.0', () => {
     console.log(`[✅ TCP READY] Local LAN Server is ACTIVE on 0.0.0.0:${TCP_PORT}`);
-    console.log(`[👉 LAN Setup]: In Aveacon/Mindray Screen:`);
-    console.log(`   - LIS IP: Enter this PC's IPv4 Address (192.168.1.6)`);
+    console.log(`[👉 LAN Setup]: In Analyzer Screen (BIOELAB / Mindray / Aveacon):`);
+    console.log(`   - LIS IP: ${primaryIp} (or 127.0.0.1 if analyzer software runs on this PC)`);
     console.log(`   - Port: ${TCP_PORT}`);
     console.log(`   - Transmission Mode: Check [x] Auto Communication\n`);
 });
@@ -179,7 +189,12 @@ server.listen(TCP_PORT, '0.0.0.0', () => {
 // ── 2. RS-232 Serial Cable Listener (For Nihon Kohden, Erba, Sysmex DB9/USB) ──
 function initSerialPort() {
     try {
-        const { SerialPort } = require('serialport');
+        let localRequire = require;
+        if (isSeaRuntime) {
+            const { createRequire } = require('node:module');
+            localRequire = createRequire(path.join(execDir, 'package.json'));
+        }
+        const { SerialPort } = localRequire('serialport');
         const { ReadlineParser } = require('@serialport/parser-readline');
 
         const portToOpen = COM_PORT || 'COM3';
@@ -348,13 +363,15 @@ function parseAndSendToCloud(rawData, connectionType) {
                 else if (nameToken === 'LDLDI' || nameToken === 'LDL' || nameToken === 'LDL-C' || loinc === '13457-7') code = 'LDLdi';
                 else if (nameToken === 'GLU' || nameToken === 'GLUC' || loinc === '2345-7') code = 'GLU';
                 else if (nameToken === 'CREA' || nameToken === 'CREAT' || nameToken === 'CREA-E' || nameToken === 'CREAE' || loinc === '2160-0') code = 'CREAT';
-                else if (nameToken === 'UREA' || nameToken === 'BUN' || loinc === '3094-0') code = 'UREA';
+                else if (nameToken === 'UREA' || loinc === '3094-0') code = 'UREA';
+                else if (nameToken === 'BUN') code = 'BUN';
                 else if (nameToken === 'URIC' || nameToken === 'UA' || loinc === '3084-1') code = 'URIC';
-                else if (nameToken === 'SGOT' || nameToken === 'AST' || loinc === '1920-8') code = 'SGOT';
-                else if (nameToken === 'SGPT' || nameToken === 'ALT' || loinc === '1742-6') code = 'SGPT';
+                else if (nameToken === 'SGOT' || nameToken === 'AST' || nameToken === 'AST(OT)' || nameToken === 'GOT' || loinc === '1920-8') code = 'SGOT';
+                else if (nameToken === 'SGPT' || nameToken === 'ALT' || nameToken === 'ALT(PT)' || nameToken === 'GPT' || loinc === '1742-6') code = 'SGPT';
                 else if (nameToken === 'TP' || nameToken === 'PROT' || loinc === '2885-2') code = 'TP';
                 else if (nameToken === 'ALB' || loinc === '1751-7') code = 'ALB';
-                else if (nameToken === 'GLOB' || loinc === '2336-6') code = 'GLOB';
+                else if (nameToken === 'GLOB' || nameToken === 'GLOBLIN' || nameToken === 'GLOBULIN' || loinc === '2336-6') code = 'GLOB';
+                else if (nameToken === 'ID BIL' || nameToken === 'IDBIL' || nameToken === 'IBIL') code = 'BILI_INDIRECT';
                 else if (nameToken === 'TRIG' || nameToken === 'TG' || loinc === '2571-8') code = 'TRIG';
                 else if (nameToken === 'PHOS' || loinc === '2777-1') code = 'PHOS';
                 else if (nameToken === 'NA' || loinc === '2951-2') code = 'NA';
@@ -536,8 +553,8 @@ function sendToCloudLIS(payload) {
                 console.log(`[✨ SUCCESS] Auto-synced with OnePath Cloud LIS! (HTTP ${res.statusCode})\n`);
             } else if (res.statusCode === 401) {
                 console.log(`[❌ CLOUD RESPONSE 401]: Authentication Failed!`);
-                console.log(`   👉 Reason: The LAB_ID ("${LAB_ID}") or LIS_TOKEN is invalid or not registered in your LIS.`);
-                console.log(`   👉 Fix: Open lis.onepathlab.com > Settings > Machine Interfacing, click "Download Config (bridge-config.json)", and place it in this folder!\n`);
+                console.log(`   👉 Reason: The LAB_ID ("${LAB_ID}") or LIS_TOKEN is invalid, missing, or revoked in your LIS.`);
+                console.log(`   👉 Fix: Open lis.onepathlab.com > Settings > Machine Interfacing, download "Silent Auto-Start (.bat)", and run it as Administrator!\n`);
             } else {
                 console.log(`[⚠️ CLOUD RESPONSE ${res.statusCode}]:`, body);
             }

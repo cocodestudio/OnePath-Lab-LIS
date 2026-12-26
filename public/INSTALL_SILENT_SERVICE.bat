@@ -22,13 +22,17 @@ echo.
 set "TARGET_DIR=C:\OnePathLab\Bridge"
 if not exist "%TARGET_DIR%" mkdir "%TARGET_DIR%"
 
+:: Stop any running instance before replacing executable
+taskkill /f /im OnePath-Bridge.exe >nul 2>&1
+timeout /t 1 /nobreak >nul
+
 :: 1. Copy or download OnePath-Bridge.exe
 if exist "%~dp0OnePath-Bridge.exe" (
     echo [1/4] Copying OnePath-Bridge.exe to %TARGET_DIR%...
     copy /y "%~dp0OnePath-Bridge.exe" "%TARGET_DIR%\OnePath-Bridge.exe" >nul
 ) else (
     echo [1/4] Downloading OnePath-Bridge.exe from Cloud LIS...
-    curl.exe -f -s -o "%TARGET_DIR%\OnePath-Bridge.exe" "https://lis.onepathlab.com/OnePath-Bridge.exe"
+    curl.exe -f -L -s -o "%TARGET_DIR%\OnePath-Bridge.exe" "https://lis.onepathlab.com/OnePath-Bridge.exe"
 )
 
 :: 2. Auto-generate bridge-config.json if not present or copy from local
@@ -56,8 +60,10 @@ echo [3/4] Creating silent invisible launcher...
     echo WshShell.Run chr^(34^) ^& "%TARGET_DIR%\OnePath-Bridge.exe" ^& chr^(34^), 0, False
 ) > "%TARGET_DIR%\run_silent.vbs"
 
-:: 4. Register in Windows Task Scheduler (Runs on boot, restarts on failure, hidden)
+:: 4. Register in Windows Task Scheduler & allow Firewall TCP 5100
 echo [4/4] Registering Windows Scheduled Background Task (Auto-Start on Boot)...
+netsh advfirewall firewall delete rule name="OnePath Instrument Service (Port 5100)" >nul 2>&1
+netsh advfirewall firewall add rule name="OnePath Instrument Service (Port 5100)" dir=in action=allow protocol=TCP localport=5100 >nul 2>&1
 schtasks /delete /tn "OnePathLabInstrumentBridge" /f >nul 2>&1
 schtasks /create /tn "OnePathLabInstrumentBridge" /tr "wscript.exe \"%TARGET_DIR%\run_silent.vbs\"" /sc onlogon /rl highest /f >nul
 

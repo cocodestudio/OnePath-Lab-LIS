@@ -38,7 +38,7 @@ export function getStoredUser() {
 export function getStoredToken() {
   if (typeof window === "undefined") return null;
   const lsToken = localStorage.getItem("lis_token");
-  if (lsToken && lsToken.trim()) {
+  if (lsToken && lsToken.trim() && lsToken.trim() !== "null" && lsToken.trim() !== "undefined") {
     const trimmed = lsToken.trim();
     // Keep cookie synchronized so server-side middleware matches client storage
     try {
@@ -55,7 +55,7 @@ export function getStoredToken() {
     const match = document.cookie.match(/(?:^|;\s*)lis_token=([^;]+)/);
     if (match && match[1]) {
       const decoded = decodeURIComponent(match[1]).trim();
-      if (decoded) {
+      if (decoded && decoded !== "null" && decoded !== "undefined") {
         localStorage.setItem("lis_token", decoded);
         return decoded;
       }
