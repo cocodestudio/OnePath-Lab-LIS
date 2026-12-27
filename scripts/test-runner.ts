@@ -20,6 +20,7 @@ import {
 import { clearApiCache } from "../src/lib/api-client";
 import { sanitizeHtml } from "../src/lib/sanitize";
 import { getTodayStr, getYesterdayStr, getDaysAgoStr, getStartOfMonthStr, getRecordLocalDate } from "../src/lib/date-utils";
+import { matchMachineParamToTest, normalizeMachineParamValue } from "../src/lib/machine-param-matcher";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "../src/lib/test-catalog-search";
 import {
   getTrueTestBaseMrp,
@@ -10664,6 +10665,28 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     backendAuthSrcBridge.includes("BRIDGE_TOKEN_NAME") &&
     backendProfileSrcBridge.includes("BRIDGE_TOKEN_NAME"),
     "[BACKEND PERSISTENT BRIDGE TOKEN] Backend issues dedicated non-expiring service tokens preserved across login pruning and session revocation"
+  );
+
+  console.log("\n🧪 MODULE 132: 5-Part Hematology Analyzer Parameter Matching (*MENTZR, *RDWI, PDW-CV, PLT Units)");
+
+  assert(
+    matchMachineParamToTest("*MENTZR", "Mentzer Index (Mentzr)") === true &&
+    matchMachineParamToTest("*MENTZR", "Mentzer Index (*Mentzr)") === true &&
+    matchMachineParamToTest("*RDWI", "RDWI") === true &&
+    matchMachineParamToTest("RDW-CV", "RDWI") === false &&
+    matchMachineParamToTest("RDW-CV", "RDW-CV") === true &&
+    matchMachineParamToTest("PDW", "PDW-CV") === false &&
+    matchMachineParamToTest("PDW", "PDW-SD") === true &&
+    matchMachineParamToTest("PDW-CV", "PDW-CV") === true &&
+    matchMachineParamToTest("PLT", "P-LCR (Large Cell Ratio)") === false &&
+    matchMachineParamToTest("PLT", "P-LCC (Large Cell Count)") === false &&
+    matchMachineParamToTest("P-LCR", "P-LCR (Large Cell Ratio)") === true &&
+    matchMachineParamToTest("P-LCC", "P-LCC (Large Cell Count)") === true &&
+    normalizeMachineParamValue("PLT", "124", "Platelet Count (PLT)", "10^3/µL", 450) === "124" &&
+    normalizeMachineParamValue("PLT", "124", "Platelet Count", "Lakhs/cumm", 4.5) === "1.24" &&
+    normalizeMachineParamValue("WBC", "10320", "WBC (Total Leucocyte Count)", "10^3/µL", 11) === "10.32" &&
+    normalizeMachineParamValue("WBC", "8.05", "Total Leucocyte Count (TLC)", "/cumm", 11000) === "8050",
+    "[5-PART HEMATOLOGY MATCHER] Strips leading * on *MENTZR/*RDWI, isolates RDW-CV vs RDWI & PDW vs PDW-CV, and preserves 10^3/uL vs Lakhs/cumm & /cumm units"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

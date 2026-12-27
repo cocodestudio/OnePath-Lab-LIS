@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
+import { matchMachineParamToTest, normalizeMachineParamValue } from "@/lib/machine-param-matcher";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
 import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
@@ -291,219 +292,11 @@ function ResultEntryContent() {
     const params = run.parsed_parameters;
     let filledCount = 0;
 
-    const matchMachineParamToTest = (paramKey: string, testName: string): boolean => {
-      const param = paramKey.trim().toUpperCase();
-      const name = (testName || "").toLowerCase().trim();
-
-      // Negative Exclusions to prevent false matches
-      if (param === "HGB") {
-        if (name.includes("mean corpuscular") || name.includes("mch") || name.includes("mchc") || name.includes("hba1c") || name.includes("glycated")) {
-          return false;
-        }
-        return name.includes("haemoglobin") || name.includes("hemoglobin") || /\b(hgb|hb)\b/.test(name);
-      }
-
-      if (param === "PLT") {
-        if (name.includes("volume") || name.includes("mpv") || name.includes("distribution") || name.includes("pdw") || name.includes("pct")) {
-          return false;
-        }
-        return name.includes("platelet") || /\b(plt)\b/.test(name);
-      }
-
-      if (param === "MPV") {
-        return name.includes("mpv") || (name.includes("mean platelet") && name.includes("volume"));
-      }
-
-      if (param === "MCH") {
-        if (name.includes("mchc") || name.includes("concentration")) return false;
-        return name.includes("mch") || (name.includes("mean corpuscular") && name.includes("hemoglobin"));
-      }
-
-      if (param === "MCHC") {
-        return name.includes("mchc") || name.includes("corpuscular hb concentration") || name.includes("hemoglobin concentration");
-      }
-
-      if (param === "MCV") {
-        return name.includes("mcv") || name.includes("mean corpuscular volume");
-      }
-
-      if (param === "WBC") {
-        return name.includes("wbc") || name.includes("leucocyte") || name.includes("leukocyte") || name.includes("tlc") || name.includes("white blood cell");
-      }
-
-      if (param === "RBC") {
-        if (name.includes("wbc") || name.includes("distribution") || name.includes("rdw")) return false;
-        return name.includes("rbc") || name.includes("red blood cell") || name.includes("erythrocyte");
-      }
-
-      if (param === "HCT") {
-        return name.includes("hct") || name.includes("pcv") || name.includes("packed cell") || name.includes("hematocrit");
-      }
-
-      if (param === "NEU%") {
-        if (name.includes("absolute") || name.includes("anc") || name.includes("ratio") || name.includes("nlr")) return false;
-        return name.includes("neutrophil") || name.includes("granulocyte") || name.includes("polymorph");
-      }
-
-      if (param === "LYM%") {
-        if (name.includes("absolute") || name.includes("alc") || name.includes("ratio") || name.includes("nlr")) return false;
-        return name.includes("lymphocyte");
-      }
-
-      if (param === "MON%") {
-        if (name.includes("absolute") || name.includes("amc")) return false;
-        return name.includes("monocyte");
-      }
-
-      if (param === "EOS%") {
-        if (name.includes("absolute") || name.includes("aec")) return false;
-        return name.includes("eosinophil");
-      }
-
-      if (param === "BAS%") {
-        if (name.includes("absolute") || name.includes("abc")) return false;
-        return name.includes("basophil");
-      }
-
-      if (param === "NEU#" || param === "ANC") {
-        return name.includes("absolute") && (name.includes("neutrophil") || name.includes("granulocyte") || name.includes("anc"));
-      }
-
-      if (param === "LYM#" || param === "ALC") {
-        return name.includes("absolute") && (name.includes("lymphocyte") || name.includes("alc"));
-      }
-
-      if (param === "MON#" || param === "AMC") {
-        return name.includes("absolute") && (name.includes("monocyte") || name.includes("amc"));
-      }
-
-      if (param === "RDW-CV") {
-        return name.includes("rdw-cv") || (name.includes("rdw") && !name.includes("sd")) || name.includes("red cell distribution");
-      }
-
-      if (param === "RDW-SD") {
-        return name.includes("rdw-sd");
-      }
-
-      if (param === "GLU" || param === "GLUC") {
-        return name.includes("glucose") || name.includes("sugar") || name.includes("fbs") || name.includes("rbs") || name.includes("ppbs");
-      }
-
-      if (param === "SGPT" || param === "ALT") {
-        return name.includes("sgpt") || name.includes("alt") || name.includes("alanine amino");
-      }
-
-      if (param === "SGOT" || param === "AST") {
-        return name.includes("sgot") || name.includes("ast") || name.includes("aspartate amino");
-      }
-
-      if (param === "BILI_TOTAL" || param === "BILT" || param === "TBIL") {
-        return (name.includes("bilirubin") && name.includes("total")) || (name.includes("total") && name.includes("bilirubin")) || name.includes("bilt");
-      }
-
-      if (param === "BILI_DIRECT" || param === "BILD" || param === "DBIL") {
-        return (name.includes("bilirubin") && name.includes("direct")) || (name.includes("direct") && name.includes("bilirubin")) || name.includes("bild");
-      }
-
-      if (param === "UREA" || param === "BUN") {
-        return name.includes("urea") && !name.includes("uric");
-      }
-
-      if (param === "CREAT" || param === "CREA") {
-        return name.includes("creatinine") || name.includes("serum creat");
-      }
-
-      if (param === "URIC" || param === "UA") {
-        return name.includes("uric acid") || name.includes("serum uric") || name.includes("urate");
-      }
-
-      if (param === "CHOL" || param === "TCHOL") {
-        if (name.includes("hdl") || name.includes("ldl") || name.includes("vldl")) return false;
-        return name.includes("cholesterol") || name.includes("total chol");
-      }
-
-      if (param === "ALP") {
-        return name.includes("alkaline phosphatase") || name.includes("alp") || name.includes("alk phos");
-      }
-
-      if (param === "AMY") {
-        return name.includes("amylase") || name.includes("serum amylase");
-      }
-
-      if (param === "CAL") {
-        return name.includes("calcium") || name.includes("serum calcium");
-      }
-
-      if (param === "HDLDI" || param === "HDL" || param === "HDL-C") {
-        return name.includes("hdl") || name.includes("high density");
-      }
-
-      if (param === "LDLDI" || param === "LDL" || param === "LDL-C") {
-        return name.includes("ldl") || name.includes("low density");
-      }
-
-      if (param === "TRIG" || param === "TG") {
-        return name.includes("triglyceride") || name.includes("trig");
-      }
-
-      if (param === "TP" || param === "PROT") {
-        return (name.includes("total") && name.includes("protein")) || name.includes("serum protein");
-      }
-
-      if (param === "ALB") {
-        return name.includes("albumin") || name.includes("serum albumin");
-      }
-
-      if (param === "GLOB") {
-        return name.includes("globulin") || name.includes("serum globulin");
-      }
-
-      if (param === "PHOS") {
-        return name.includes("phosphorus") || name.includes("phosphate");
-      }
-
-      if (param === "NA") {
-        return name.includes("sodium") || name.includes("serum sodium");
-      }
-
-      if (param === "K") {
-        return name.includes("potassium") || name.includes("serum potassium");
-      }
-
-      if (param === "CL") {
-        return name.includes("chloride") || name.includes("serum chloride");
-      }
-
-      return name.includes(param.toLowerCase());
-    };
-
-    const findMatchingValue = (testName: string, testUnit?: string) => {
+    const findMatchingValue = (testName: string, testUnit?: string, refRangeMax?: number | string | null) => {
       for (const [key, paramData] of Object.entries(params)) {
         const val = typeof paramData === "object" && paramData !== null ? (paramData as any).value : String(paramData);
         if (matchMachineParamToTest(key, testName) && val !== undefined && val !== null && String(val).trim() !== "") {
-          let cleanVal = String(val).trim();
-          const keyUpper = key.trim().toUpperCase();
-          const nameLower = (testName || "").toLowerCase();
-
-          // Platelet Lakhs/cumm normalization:
-          // If machine sends PLT e.g. 345 or 245, format as 3.45 (Lakhs/cumm)
-          if ((keyUpper === "PLT" || nameLower.includes("platelet")) && !nameLower.includes("volume") && !nameLower.includes("pdw")) {
-            const numPlt = parseFloat(cleanVal);
-            if (!isNaN(numPlt) && numPlt > 20) {
-              cleanVal = (numPlt / 100).toFixed(2);
-            }
-          }
-
-          // Total Leucocyte Count (WBC / TLC) normalization for Indian pathology standards:
-          // If machine sends WBC as e.g. 4.6 or 8.6, format as 4600 or 8600 (/cumm)
-          if (keyUpper === "WBC" || nameLower.includes("tlc") || (nameLower.includes("white blood") && !nameLower.includes("percent"))) {
-            const numWbc = parseFloat(cleanVal);
-            if (!isNaN(numWbc) && numWbc > 0 && numWbc < 100) {
-              cleanVal = String(Math.round(numWbc * 1000));
-            }
-          }
-
-          return cleanVal;
+          return normalizeMachineParamValue(key, val, testName, testUnit, refRangeMax);
         }
       }
       return null;
@@ -530,8 +323,8 @@ function ResultEntryContent() {
       const test = item.test || item;
       if (!test || !test.name) continue;
 
-      const matchedVal = findMatchingValue(test.name, test.unit);
-      if (matchedVal !== null) {
+      const matchedVal = findMatchingValue(test.name, test.unit, test.refRangeMax ?? test.ref_range_max);
+      if (matchedVal !== null && matchedVal !== "") {
         newValues[item.id] = matchedVal;
         machineFilledIds.add(item.id);
         filledCount++;
@@ -570,12 +363,13 @@ function ResultEntryContent() {
       const nlSum = neuVal + lymVal;
       const remainder = Math.max(0, Math.round((100 - nlSum) * 10) / 10);
 
-      // Check if machine explicitly supplied separate EOS and BAS
-      const hasMachineEos = !!params["EOS%"] && parseFloat(String((params["EOS%"] as any)?.value || params["EOS%"])) > 0;
-      const hasMachineBas = !!params["BAS%"] && parseFloat(String((params["BAS%"] as any)?.value || params["BAS%"])) >= 0;
+      // Check if machine explicitly supplied separate EOS, BAS, and MON
+      const hasMachineEos = params["EOS%"] !== undefined && parseFloat(String((params["EOS%"] as any)?.value ?? params["EOS%"])) >= 0;
+      const hasMachineBas = params["BAS%"] !== undefined && parseFloat(String((params["BAS%"] as any)?.value ?? params["BAS%"])) >= 0;
+      const hasMachineMon = params["MON%"] !== undefined && parseFloat(String((params["MON%"] as any)?.value ?? params["MON%"])) >= 0;
 
-      let eosVal = hasMachineEos ? parseFloat(String((params["EOS%"] as any)?.value || params["EOS%"])) : 0;
-      let basVal = hasMachineBas ? parseFloat(String((params["BAS%"] as any)?.value || params["BAS%"])) : 0;
+      let eosVal = hasMachineEos ? parseFloat(String((params["EOS%"] as any)?.value ?? params["EOS%"])) : 0;
+      let basVal = hasMachineBas ? parseFloat(String((params["BAS%"] as any)?.value ?? params["BAS%"])) : 0;
 
       if (!hasMachineEos && eosItem) {
         if (remainder >= 6) {
@@ -599,7 +393,7 @@ function ResultEntryContent() {
         filledCount++;
       }
 
-      if (monItem) {
+      if (!hasMachineMon && monItem) {
         const monVal = Math.max(0, Math.round((remainder - eosVal - basVal) * 10) / 10);
         newValues[monItem.id] = monVal.toFixed(1);
         machineFilledIds.add(monItem.id);
