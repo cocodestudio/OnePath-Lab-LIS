@@ -9219,12 +9219,17 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[CATALOG SYNC BACKEND] SyncCatalogCommand supports selective --price-codes & custom_layout, and TestController::syncMyLabCatalog enforces RBAC + lab_id isolation before apiResource"
   );
 
+  const adminCtrlSrc116 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/AdminController.php"),
+    "utf8"
+  );
   assert(
-    testsPageSrc116.includes("handleSyncLabCatalog") &&
-    testsPageSrc116.includes('fetchFromLaravel("/tests/sync-catalog"') &&
-    testsPageSrc116.includes("Sync New Tests") &&
-    testsPageSrc116.includes('clearApiCache("/tests")'),
-    "[CATALOG SYNC FRONTEND] Test Master page exposes Sync New Tests action for Admin (non-read-only) with cache invalidation"
+    !testsPageSrc116.includes("Sync New Tests") &&
+    !testsPageSrc116.includes("handleSyncLabCatalog") &&
+    testsPageSrc116.includes("visibilitychange") &&
+    testsPageSrc116.includes("60_000") &&
+    adminCtrlSrc116.includes("syncMissingTestsForLab"),
+    "[CATALOG AUTO-SYNC] Manual 'Sync New Tests' button removed from LIS Test Master; Super Admin department assignment auto-syncs missing tests and LIS revalidates silently on focus (>= 60s)"
   );
 
   console.log("\n🧪 MODULE 117: Tests Rate Lists (Self/Centre/Receptionist 1-Click Assign + Excel) & B2B Rate List Move");

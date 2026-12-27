@@ -27,7 +27,6 @@ import CornerDownRight from "@icons-d2/react/vadivam/icons/corner-down-right";
 import Eye from "@icons-d2/react/icons/eye-linear";
 import X from "@icons-d2/react/icons/close-linear";
 import MoreVertical from "@icons-d2/react/icons/menu-dots-vertical-linear";
-import RefreshCw from "@icons-d2/react/icons/refresh-linear";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -239,7 +238,6 @@ export default function TestMasterPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [isReadOnly, setIsReadOnly] = useState(false);
-  const [syncingCatalog, setSyncingCatalog] = useState(false);
 
   // Main Test Form State
   const [name, setName] = useState("");
@@ -443,11 +441,24 @@ export default function TestMasterPage() {
     // 2. Silent revalidation from server in background (no Ctrl+F5 needed)
     fetchTests(false); 
 
+    // Throttled (>= 60s) automatic revalidation on tab focus to reflect Admin department assignments/updates
+    let lastAutoRevalidateAt = Date.now();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastAutoRevalidateAt >= 60_000) {
+        lastAutoRevalidateAt = Date.now();
+        fetchTests(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     fetchFromLaravel("/lab")
       .then(data => setLabProfile(data))
       .catch(() => {});
 
-    return () => window.removeEventListener("user-updated", onUserUpdated);
+    return () => {
+      window.removeEventListener("user-updated", onUserUpdated);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   const fetchTests = async (forceRefresh?: boolean | any) => {
@@ -1612,33 +1623,6 @@ export default function TestMasterPage() {
     return filteredTests.slice(start, start + pageSize);
   }, [filteredTests, currentPage, pageSize]);
 
-  const handleSyncLabCatalog = async () => {
-    if (syncingCatalog) return;
-    try {
-      setSyncingCatalog(true);
-      const res = await fetchFromLaravel("/tests/sync-catalog", {
-        method: "POST",
-        timeoutMs: 60000,
-      });
-      try {
-        localStorage.removeItem("lis_cached_tests");
-      } catch {}
-      clearApiCache("/tests");
-      await fetchTests(true);
-      toast.success(
-        "Catalog Synchronized",
-        res?.message || "Default catalog tests & parameters synced for your lab."
-      );
-    } catch (err: any) {
-      toast.error(
-        "Sync Failed",
-        err?.message || "Could not synchronize default test catalog."
-      );
-    } finally {
-      setSyncingCatalog(false);
-    }
-  };
-
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in" suppressHydrationWarning>
       {/* Top Header */}
@@ -1655,19 +1639,6 @@ export default function TestMasterPage() {
 
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
           <TestPriceExcelActions onPricesUpdated={() => fetchTests(true)} />
-          {!isReadOnly && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSyncLabCatalog}
-              disabled={syncingCatalog}
-              className="h-9 sm:h-9.5 w-full sm:w-auto justify-center rounded-xl px-3 sm:px-3.5 text-xs font-bold border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 transition-all shadow-2xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-              title="Add any new standard tests & parameters from the default catalog without changing your existing prices"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${syncingCatalog ? "animate-spin" : ""}`} />
-              <span>{syncingCatalog ? "Syncing..." : "Sync New Tests"}</span>
-            </Button>
-          )}
           {!isReadOnly && (
             <Button
               onClick={handleOpenAddDialog}
