@@ -10689,6 +10689,56 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[5-PART HEMATOLOGY MATCHER] Strips leading * on *MENTZR/*RDWI, isolates RDW-CV vs RDWI & PDW vs PDW-CV, and preserves 10^3/uL vs Lakhs/cumm & /cumm units"
   );
 
+  console.log("\n🧪 MODULE 133: NABL Sample Accession, 4 Default Patient Timestamps, Print UI & Zero-Conflict Split Machine Fetch");
+
+  const normDefault133 = normalizeReportSettings(null);
+  const reportSheetSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/components/report-sheet.tsx"), "utf-8");
+  const printModalSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/components/fullscreen-print-report-modal.tsx"), "utf-8");
+  const sidebarSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf-8");
+  const editPageSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/[id]/edit/page.tsx"), "utf-8");
+  const accessionSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/accession/page.tsx"), "utf-8");
+  const todaySamplesSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/today-samples/page.tsx"), "utf-8");
+  const trackSamplesSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/track-samples/page.tsx"), "utf-8");
+  const registerSrc133 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf-8");
+
+  assert(
+    normDefault133.patientDetailsOrder.includes("Registration Date") &&
+    normDefault133.patientDetailsOrder.includes("Collection Date") &&
+    normDefault133.patientDetailsOrder.includes("Received Date") &&
+    normDefault133.patientDetailsOrder.includes("Report Date") &&
+    reportSheetSrc133.includes("Registered on:") &&
+    reportSheetSrc133.includes("Collected on:") &&
+    reportSheetSrc133.includes("Received on:") &&
+    reportSheetSrc133.includes("Reported on:"),
+    "[NABL PATIENT BOX TIMESTAMPS] All 4 NABL timestamps (Registered, Collected, Received, Reported) enabled by default in PatientInfoBlock"
+  );
+
+  assert(
+    sidebarSrc133.includes('{ name: "Sample Accession", href: "/dashboard/accession"') &&
+    accessionSrc133.includes("/accession/${statusModalPatient.id}/status") &&
+    accessionSrc133.includes("AccessionTableSkeleton") &&
+    accessionSrc133.includes("hideModeToggle={true}") &&
+    accessionSrc133.includes('dateMode="range"') &&
+    accessionSrc133.includes(">Timestamps<") &&
+    !accessionSrc133.includes("NABL Chain Timestamps") &&
+    accessionSrc133.includes("formatTransitTat") &&
+    accessionSrc133.includes("sample_audit_log") &&
+    accessionSrc133.includes("audit_note") &&
+    accessionSrc133.includes("Update Status") &&
+    !accessionSrc133.includes("Loader2") &&
+    printModalSrc133.includes("NABL Timestamps") &&
+    printModalSrc133.includes("Invalid Timestamp") &&
+    printModalSrc133.includes("/reports/${report.id}/timestamps") &&
+    editPageSrc133.includes("handleInstantAutoFetchFromMachine") &&
+    editPageSrc133.includes("mode=matched") &&
+    editPageSrc133.includes("unmatched_only=1") &&
+    editPageSrc133.includes("Received Date:") &&
+    todaySamplesSrc133.includes("resolveCollectionTimeDisplay") &&
+    trackSamplesSrc133.includes("collectedDateStr") &&
+    registerSrc133.includes("firstReport?.collected_at_time"),
+    "[NABL ACCESSION & SPLIT MACHINE FETCH] Sample Accession, Enter Results, Today Samples, Track Samples, and Edit Patient all prioritize authoritative NABL timestamps without stale camelCase drift"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 

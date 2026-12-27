@@ -567,6 +567,29 @@ export default function TodaySamplesPage() {
     !isReportTransit(r) &&
     !isReportCollected(r);
 
+  const resolveCollectionTimeDisplay = (item: any): string => {
+    const rawCol =
+      item?.collected_at_time ||
+      item?.collectedAtTime ||
+      item?.meta?.collected_at_time ||
+      item?.meta?.collectedAtTime ||
+      item?.patient?.meta?.collected_at_time ||
+      item?.patient?.meta?.collectedAtTime ||
+      item?.meta?.collection_date_time ||
+      item?.meta?.collectionDateTime ||
+      item?.patient?.meta?.collection_date_time ||
+      item?.patient?.meta?.collectionDateTime ||
+      item?.created_at ||
+      item?.createdAt;
+    if (!rawCol) return "Just now";
+    const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(String(rawCol).trim())
+      ? String(rawCol).trim().replace(" ", "T")
+      : String(rawCol).trim();
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return "Just now";
+    return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  };
+
   // Counts
   const totalCount = reports.length;
   const registeredCount = reports.filter(isReportRegistered).length;
@@ -1132,9 +1155,7 @@ export default function TodaySamplesPage() {
               const isB2bCleared = Boolean(item.is_b2b_paid || item.isB2bPaid || isPaid);
               const displayB2bAmount = rawB2bPrice !== null ? rawB2bPrice : billTotal;
 
-              const colTime = item.created_at || item.createdAt
-                ? new Date(item.created_at || item.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-                : "Just now";
+              const colTime = resolveCollectionTimeDisplay(item);
 
               return (
                 <div key={item.id || idx} className="p-4 space-y-3 hover:bg-muted/30 transition-colors">
@@ -1312,9 +1333,7 @@ export default function TodaySamplesPage() {
                   const isB2bCleared = Boolean(item.is_b2b_paid || item.isB2bPaid || isPaid);
                   const displayB2bAmount = rawB2bPrice !== null ? rawB2bPrice : billTotal;
 
-                  const colTime = item.created_at || item.createdAt
-                    ? new Date(item.created_at || item.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-                    : "Just now";
+                  const colTime = resolveCollectionTimeDisplay(item);
 
                   return (
                     <tr key={item.id || idx} className="hover:bg-muted/30 transition-colors">

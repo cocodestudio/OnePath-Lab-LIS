@@ -26,6 +26,7 @@ import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
 import PanelLeftClose from "@icons-d2/react/icons/panel-left-close-linear";
 import PanelLeftOpen from "@icons-d2/react/icons/panel-left-open-linear";
 import Plus from "@icons-d2/react/icons/add-linear";
+import TestTube2 from "@icons-d2/react/vadivam/icons/test-tube";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
 import { resolveWhiteLabelBranding } from "@/lib/white-label";
 import { isSubscriptionExpired } from "@/lib/subscription";
@@ -59,6 +60,7 @@ interface NavItem {
 const navigation: NavItem[] = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "Patients", href: "/dashboard/patients", icon: Users },
+  { name: "Sample Accession", href: "/dashboard/accession", icon: TestTube2 },
   { name: "Reports", href: "/dashboard/reports", icon: FileText },
   {
     name: "Financial Analytics",
@@ -498,6 +500,7 @@ export default function Sidebar() {
       href === "/dashboard/doctors" ||
       href === "/dashboard/inventory" ||
       href === "/dashboard/b2b" ||
+      href === "/dashboard/accession" ||
       href === "/dashboard/today-samples" ||
       href === "/dashboard/track-samples" ||
       href === "/dashboard/wallet" ||

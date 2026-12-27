@@ -236,32 +236,82 @@ function ResultEntryContent() {
   // Machine Integration / Auto-Communication state
   const [isMachineModalOpen, setIsMachineModalOpen] = useState(false);
   const [machineResults, setMachineResults] = useState<any[]>([]);
+  const [machineQueueTab, setMachineQueueTab] = useState<"matched" | "unmatched">("matched");
   const [loadingMachineResults, setLoadingMachineResults] = useState(false);
+  const [autoFetchingMachine, setAutoFetchingMachine] = useState(false);
   const [isSimulatingMachine, setIsSimulatingMachine] = useState(false);
 
-  const fetchMachineResults = async () => {
+  const filterSameLabRows = (data: any, activeReport: any): any[] => {
+    const rawRows = data?.data || (Array.isArray(data) ? data : []);
+    const currentUser = getStoredUser();
+    const expectedLabId = String(
+      currentUser?.lab_id || currentUser?.labId || activeReport?.labId || activeReport?.lab_id || activeReport?.lab?.id || ""
+    ).trim();
+    return expectedLabId
+      ? rawRows.filter((run: any) => String(run?.lab_id || run?.labId || "").trim() === expectedLabId)
+      : rawRows;
+  };
+
+  const fetchMachineResults = async (mode: "matched" | "unmatched" = machineQueueTab) => {
     try {
       setLoadingMachineResults(true);
       setMachineResults([]);
       const activeReport = reportRef.current || report;
       const reportQuery = activeReport?.id ? `&report_id=${encodeURIComponent(String(activeReport.id))}` : "";
-      const data = await fetchFromLaravel(`/instruments/results?per_page=20${reportQuery}`, { skipCache: true });
-      if (data) {
-        const rawRows = data.data || (Array.isArray(data) ? data : []);
-        const currentUser = getStoredUser();
-        const expectedLabId = String(
-          currentUser?.lab_id || currentUser?.labId || (activeReport as any)?.labId || (activeReport as any)?.lab_id || activeReport?.lab?.id || ""
-        ).trim();
-        const isolatedRows = expectedLabId
-          ? rawRows.filter((run: any) => String(run?.lab_id || run?.labId || "").trim() === expectedLabId)
-          : [];
-        setMachineResults(isolatedRows);
-      }
+      const modeQuery = mode === "matched" ? "&mode=matched" : "&unmatched_only=1";
+      const data = await fetchFromLaravel(`/instruments/results?per_page=20${reportQuery}${modeQuery}`, { skipCache: true });
+      setMachineResults(filterSameLabRows(data, activeReport));
     } catch (err: any) {
       console.error("Failed to load machine results:", err);
       setMachineResults([]);
     } finally {
       setLoadingMachineResults(false);
+    }
+  };
+
+  const handleInstantAutoFetchFromMachine = async () => {
+    if (autoFetchingMachine) return;
+    const activeReport = reportRef.current || report;
+    if (!activeReport?.id) return;
+
+    setAutoFetchingMachine(true);
+    try {
+      const data = await fetchFromLaravel(
+        `/instruments/results?per_page=10&report_id=${encodeURIComponent(String(activeReport.id))}&mode=matched`,
+        { skipCache: true }
+      );
+      const matchedRuns = filterSameLabRows(data, activeReport);
+      if (matchedRuns.length > 0) {
+        // Group latest run per instrument/category so CBC + Biochem merge without conflict
+        const latestByInstr = new Map<string, any>();
+        for (const r of matchedRuns) {
+          const k = `${String(r.instrument_id || r.instrument_name || "default")}||${String(r.category || "")}`;
+          if (!latestByInstr.has(k)) latestByInstr.set(k, r);
+        }
+        const mergedParams: Record<string, any> = {};
+        for (const r of Array.from(latestByInstr.values())) {
+          Object.assign(mergedParams, r.parsed_parameters || {});
+        }
+        const syntheticMergedRun = {
+          ...matchedRuns[0],
+          parsed_parameters: mergedParams,
+        };
+        await applyMachineRunToReport(syntheticMergedRun);
+        return;
+      }
+
+      // No exact barcode/PID match found -> fallback smoothly to manual queue drawer
+      toast.info(
+        "No Exact Barcode Match Yet",
+        "Showing unmatched lab runs — pick the sample manually or check tube barcode."
+      );
+      setMachineQueueTab("unmatched");
+      setIsMachineModalOpen(true);
+      await fetchMachineResults("unmatched");
+    } catch (err: any) {
+      toast.error("Machine Fetch Failed", err?.message || "Could not query analyzer queue.");
+    } finally {
+      setAutoFetchingMachine(false);
     }
   };
 
@@ -1755,9 +1805,12 @@ function ResultEntryContent() {
   const formatClinicalDateTime = (val: any) => {
     if (!val) return "—";
     try {
-      const d = new Date(val);
-      if (isNaN(d.getTime())) return String(val);
-      const strVal = String(val);
+      const strVal = String(val).trim();
+      const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(strVal)
+        ? strVal.replace(" ", "T")
+        : strVal;
+      const d = new Date(normalized);
+      if (isNaN(d.getTime())) return strVal;
       const hasTime = strVal.includes("T") || strVal.includes(":") || (strVal.includes(" ") && /\d{1,2}:\d{2}/.test(strVal));
       if (hasTime) {
         return d.toLocaleString("en-IN", {
@@ -1779,6 +1832,14 @@ function ResultEntryContent() {
   };
 
   const rawRegDate =
+    (report as any)?.registeredAtTime ||
+    (report as any)?.registered_at_time ||
+    reportMeta.registered_at_time ||
+    reportMeta.registeredAtTime ||
+    patientData.registered_at_time ||
+    patientData.registeredAtTime ||
+    patientMeta.registered_at_time ||
+    patientMeta.registeredAtTime ||
     patientData.registrationDate ||
     patientData.registration_date ||
     patientMeta.registrationDate ||
@@ -1793,12 +1854,21 @@ function ResultEntryContent() {
   const displayRegDate = formatClinicalDateTime(rawRegDate);
 
   const rawCollDate =
-    patientData.collectionDateTime ||
+    (report as any)?.collectedAtTime ||
+    (report as any)?.collected_at_time ||
+    reportMeta.collected_at_time ||
+    reportMeta.collectedAtTime ||
+    patientData.collectedAtTime ||
+    patientData.collected_at_time ||
+    patientMeta.collected_at_time ||
+    patientMeta.collectedAtTime ||
+    reportMeta.collection_date_time ||
+    patientMeta.collection_date_time ||
     patientData.collection_date_time ||
+    patientData.collectionDateTime ||
+    patientMeta.collectionDateTime ||
     patientData.collectionDate ||
     patientData.collection_date ||
-    patientMeta.collectionDateTime ||
-    patientMeta.collection_date_time ||
     patientMeta.collectionDate ||
     patientMeta.collection_date ||
     (report as any)?.collectionDateTime ||
@@ -1806,10 +1876,26 @@ function ResultEntryContent() {
     (report as any)?.collectionDate ||
     (report as any)?.collection_date ||
     reportMeta.collectionDateTime ||
-    reportMeta.collection_date_time ||
     rawRegDate;
 
   const displayCollDate = formatClinicalDateTime(rawCollDate);
+
+  const rawRecDate =
+    (report as any)?.receivedAtTime ||
+    (report as any)?.received_at_time ||
+    reportMeta.received_at_time ||
+    reportMeta.receivedAtTime ||
+    reportMeta.received_date_time ||
+    reportMeta.receivedDateTime ||
+    patientData.receivedAtTime ||
+    patientData.received_at_time ||
+    patientMeta.received_at_time ||
+    patientMeta.receivedAtTime ||
+    patientMeta.received_date_time ||
+    patientMeta.receivedDateTime ||
+    null;
+
+  const displayRecDate = rawRecDate ? formatClinicalDateTime(rawRecDate) : null;
 
   const rawRefDoctor =
     patientData.refDoctor ||
@@ -1855,20 +1941,36 @@ function ResultEntryContent() {
             </div>
           </div>
 
-          {/* Action Buttons: Fetch from Machine */}
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          {/* Split Action Button: Instant Patient Fetch | Manual Queue Dropdown */}
+          <div className="inline-flex items-center rounded-md border border-primary/35 bg-primary/5 overflow-hidden shadow-2xs shrink-0">
             <Button
               type="button"
-              variant="outline"
-              onClick={() => {
-                setIsMachineModalOpen(true);
-                fetchMachineResults();
-              }}
-              className="h-10 px-4 gap-2 font-semibold cursor-pointer border-primary/35 bg-primary/5 hover:bg-primary/10 text-primary rounded-md"
-              title="Import and auto-populate results from connected Cell Counter or Biochemistry Analyzer"
+              variant="ghost"
+              disabled={autoFetchingMachine}
+              onClick={handleInstantAutoFetchFromMachine}
+              className="h-10 px-4 gap-2 font-semibold cursor-pointer hover:bg-primary/10 text-primary rounded-none border-r border-primary/25"
+              title="Auto-fetch & populate machine readings matched specifically to this patient's barcode/PID"
             >
-              <Cpu className="h-4 w-4 text-primary" />
-              <span>Fetch from Machine</span>
+              {autoFetchingMachine ? (
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              ) : (
+                <Cpu className="h-4 w-4 text-primary" />
+              )}
+              <span>{autoFetchingMachine ? "Fetching..." : "Fetch from Machine"}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setMachineQueueTab("matched");
+                setIsMachineModalOpen(true);
+                void fetchMachineResults("matched");
+              }}
+              aria-label="Open analyzer readings queue"
+              title="Open Analyzer Readings Queue (Matched & Unmatched runs)"
+              className="h-10 px-2.5 cursor-pointer hover:bg-primary/15 text-primary rounded-none"
+            >
+              <ChevronDown className="h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -1950,6 +2052,15 @@ function ResultEntryContent() {
                   <Clock className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                   <span><strong>Collection Date:</strong> {displayCollDate}</span>
                 </span>
+                {displayRecDate && (
+                  <>
+                    <span className="text-muted-foreground/40 hidden sm:inline">·</span>
+                    <span className="inline-flex items-center gap-1.5 text-foreground/90 font-medium">
+                      <Clock className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      <span><strong>Received Date:</strong> {displayRecDate}</span>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -2947,6 +3058,15 @@ function ResultEntryContent() {
                     </p>
                   </div>
 
+                  {displayRecDate && (
+                    <div className="p-2.5 rounded-xl bg-muted/40 border border-border/60 sm:col-span-2">
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Received in Lab Date</p>
+                      <p className="font-mono text-xs font-semibold text-foreground mt-0.5">
+                        {displayRecDate}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="p-2.5 rounded-xl bg-muted/40 border border-border/60 sm:col-span-2">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Collection Center</p>
                     <p className="font-semibold text-foreground text-xs mt-0.5 flex items-center gap-1.5 truncate">
@@ -3487,13 +3607,13 @@ function ResultEntryContent() {
                     <DialogTitle className="font-display font-bold text-base text-foreground">
                       Direct Machine Analyzer Readings
                     </DialogTitle>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
-                      Live Sync Ready
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                      Zero-Conflict Sync Ready
                     </span>
                   </div>
                   <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                    Select any live test run from your connected analyzer to auto-populate parameters directly into this report.
+                    Matched readings belong strictly to this patient&apos;s barcode/PID; check Unmatched Queue if an analyzer sent a cup number without scanning.
                   </DialogDescription>
                 </div>
               </div>
@@ -3503,7 +3623,7 @@ function ResultEntryContent() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={fetchMachineResults}
+                  onClick={() => fetchMachineResults(machineQueueTab)}
                   disabled={loadingMachineResults}
                   className="h-9 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer bg-card hover:bg-muted border-border shadow-xs active:scale-98 transition-all"
                 >
@@ -3520,6 +3640,37 @@ function ResultEntryContent() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMachineQueueTab("matched");
+                  void fetchMachineResults("matched");
+                }}
+                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                  machineQueueTab === "matched"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                }`}
+              >
+                Matched for This Patient
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMachineQueueTab("unmatched");
+                  void fetchMachineResults("unmatched");
+                }}
+                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                  machineQueueTab === "unmatched"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                }`}
+              >
+                Unmatched / Manual Queue
+              </button>
             </div>
           </DialogHeader>
 

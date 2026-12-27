@@ -141,40 +141,60 @@ export function PatientInfoBlock({ report }: { report: ReportSheetData }) {
     }
   };
 
-  // 1. Collection Date & Time:
-  // Strictly reflects the exact registration / sample collection date & time from Add Patient
-  const rawCollectionDate =
-    patient.collection_date_time ||
-    patient.collectionDateTime ||
-    patMeta.collection_date_time ||
-    patMeta.collectionDateTime ||
-    (report as any).collection_date_time ||
-    (report as any).collectionDateTime ||
-    (report as any).meta?.collection_date_time ||
-    (report as any).meta?.collectionDateTime ||
+  // 1. Registered Date & Time
+  const rawRegDate =
+    (report as any).registeredAtTime ||
+    (report as any).registered_at_time ||
+    (report as any).meta?.registered_at_time ||
+    patMeta.registered_at_time ||
     patient.created_at ||
     patient.createdAt ||
     report.createdAt ||
     (report as any).created_at;
 
-  const collDateStr = formatDateTime(rawCollectionDate) || formatDateTime(new Date());
+  const regDateStr = formatDateTime(rawRegDate) || formatDateTime(new Date());
 
-  // 2. Registration Date
-  const rawRegDate =
-    patient.created_at ||
-    patient.createdAt ||
-    report.createdAt ||
-    (report as any).created_at ||
+  // 2. Collection Date & Time
+  const rawCollectionDate =
+    (report as any).collectedAtTime ||
+    (report as any).collected_at_time ||
+    (report as any).meta?.collected_at_time ||
+    (report as any).meta?.collection_date_time ||
+    (report as any).collection_date_time ||
+    (report as any).collectionDateTime ||
+    patMeta.collected_at_time ||
+    patMeta.collection_date_time ||
+    patMeta.collectionDateTime ||
+    patient.collection_date_time ||
+    patient.collectionDateTime ||
+    rawRegDate;
+
+  const collDateStr = formatDateTime(rawCollectionDate) || regDateStr;
+
+  // 3. Received Date & Time
+  const rawReceivedDate =
+    (report as any).receivedAtTime ||
+    (report as any).received_at_time ||
+    (report as any).meta?.received_at_time ||
+    (report as any).meta?.received_date_time ||
+    (report as any).receivedDateTime ||
+    (report as any).received_date_time ||
+    patMeta.received_at_time ||
+    patMeta.received_date_time ||
+    patient.received_date_time ||
+    patient.receivedDateTime ||
     rawCollectionDate;
 
-  const regDateStr = formatDateTime(rawRegDate) || collDateStr;
+  const recDateStr = formatDateTime(rawReceivedDate) || collDateStr || regDateStr;
 
-  // 3. Report Date & Time:
-  // Strictly reflects the real-time timestamp when report is printed, downloaded, or reported
+  // 4. Reported Date & Time
   const rawReportDate = (() => {
     if (report.reportDate && String(report.reportDate).trim() !== "" && report.reportDate !== report.createdAt) {
       return report.reportDate;
     }
+    if ((report as any).reportedAtTime) return (report as any).reportedAtTime;
+    if ((report as any).reported_at_time) return (report as any).reported_at_time;
+    if ((report as any).meta?.reported_at_time) return (report as any).meta.reported_at_time;
     if ((report as any).reportedAt) return (report as any).reportedAt;
     if ((report as any).reported_at) return (report as any).reported_at;
     return new Date();
@@ -205,10 +225,10 @@ export function PatientInfoBlock({ report }: { report: ReportSheetData }) {
     "Email ID": { label: "Email ID:", value: <span className="font-mono text-[10px]">{patient.email || (report as any).patient?.email || patMeta.email || "—"}</span> },
     "Insurance No.": { label: "Insurance No:", value: <span className="font-mono">{patient.insuranceNo || patient.insurance_no || patMeta.insuranceNo || patMeta.insurance_no || "—"}</span> },
     "Report ID": { label: "Report ID:", value: <span className="font-bold text-black font-mono">{report.customId || "—"}</span> },
-    "Report Date": { label: "Report Date:", value: <span>{reportDateStr}</span> },
-    "Report Date & Time": { label: "Report Date:", value: <span>{reportDateStr}</span> },
-    "Reported Date": { label: "Report Date:", value: <span>{reportDateStr}</span> },
-    "Registration Date": { label: "Reg. Date:", value: <span>{regDateStr}</span> },
+    "Report Date": { label: "Reported on:", value: <span>{reportDateStr}</span> },
+    "Report Date & Time": { label: "Reported on:", value: <span>{reportDateStr}</span> },
+    "Reported Date": { label: "Reported on:", value: <span>{reportDateStr}</span> },
+    "Registration Date": { label: "Registered on:", value: <span>{regDateStr}</span> },
     "Phone No.": { label: "Contact No:", value: <span className="font-mono">{reportSettings.fieldsToShow.phoneNumber ? (patient.phone || patMeta.phone || "—") : "—"}</span> },
     "Aadhaar No.": { label: "Aadhaar No:", value: <span className="font-mono">{patient.aadhaarNo || patient.aadhaar_no || patMeta.aadhaarNo || patMeta.aadhaar_no || "—"}</span> },
     "Patient ID": { label: "Patient ID (PID):", value: <span className="font-bold text-black font-mono">{patient.customId || "—"}</span> },
@@ -220,16 +240,16 @@ export function PatientInfoBlock({ report }: { report: ReportSheetData }) {
     "Breed": { label: "Breed:", value: <span>{patient.breed || patMeta.breed || "—"}</span> },
     "Species": { label: "Species:", value: <span>{patient.species || patMeta.species || "—"}</span> },
     "Referring Lab": { label: "Referring Lab:", value: <span>{(report as any).referringLab || patMeta.referringLab || "—"}</span> },
-    "Received Date": { label: "Received Date:", value: <span>{collDateStr || regDateStr}</span> },
+    "Received Date": { label: "Received on:", value: <span>{recDateStr}</span> },
     "Company": { label: "Company:", value: <span>{(report as any).company || lab.name || "—"}</span> },
     "Report Status": { label: "Status:", value: <span className="font-bold uppercase text-emerald-700 text-[10px]">{report.status || "COMPLETED"}</span> },
     "Barcode": { label: "Barcode:", value: <BarcodeSVG value={patient.vialBarcode || patient.vial_barcode || patMeta.vial_barcode || report.customId || report.id} width={0.9} height={18} fontSize={7} /> },
     "Referring Hospital": { label: "Referring Hosp:", value: <span>{(report as any).referringHospital || patMeta.referringHospital || "—"}</span> },
     "Second Referral": { label: "2nd Referral:", value: <span>{patient.secondReferral || patient.second_referral || patMeta.secondReferral || patMeta.second_referral || (report as any).secondReferral || "—"}</span> },
     "Government Panel": { label: "Govt Panel:", value: <span>{patient.govPanel || patient.gov_panel || patMeta.govPanel || patMeta.gov_panel || (report as any).govPanel || "—"}</span> },
-    "Collection Date": { label: "Collection Date:", value: <span>{collDateStr}</span> },
-    "Collection Date & Time": { label: "Collection Date:", value: <span>{collDateStr}</span> },
-    "Collected Date": { label: "Collection Date:", value: <span>{collDateStr}</span> },
+    "Collection Date": { label: "Collected on:", value: <span>{collDateStr}</span> },
+    "Collection Date & Time": { label: "Collected on:", value: <span>{collDateStr}</span> },
+    "Collected Date": { label: "Collected on:", value: <span>{collDateStr}</span> },
     "B2B Address": { label: "B2B Address:", value: <span>{lab.address || "—"}</span> },
     "Custom ID": { label: "Custom ID:", value: <span className="font-mono">{report.customId || "—"}</span> },
     "B2B Phone Number": { label: "Lab Phone:", value: <span className="font-mono">{lab.phone || "—"}</span> },
@@ -267,10 +287,26 @@ export function PatientInfoBlock({ report }: { report: ReportSheetData }) {
     });
   }
 
-  // Determine active display order
+  // Determine active display order (ensure all 4 NABL timestamps appear by default unless explicitly disabled)
   const baseOrder = reportSettings.patientDetailsOrder && reportSettings.patientDetailsOrder.length > 0
     ? [...reportSettings.patientDetailsOrder]
-    : ["Name", "Patient ID", "Age/Gender", "Report ID", "Phone No.", "Referred By", "Address", "Report Date"];
+    : ["Name", "Patient ID", "Age/Gender", "Report ID", "Phone No.", "Referred By", "Address", "Registration Date", "Collection Date", "Received Date", "Report Date"];
+
+  const hasCollectionKey = baseOrder.some((k) => ["Collection Date", "Collection Date & Time", "Collected Date"].includes(k));
+  const hasReportKey = baseOrder.some((k) => ["Report Date", "Report Date & Time", "Reported Date"].includes(k));
+
+  if (!baseOrder.includes("Registration Date") && !disabledIntakeSet.has("Registration Date")) {
+    baseOrder.push("Registration Date");
+  }
+  if (!hasCollectionKey && !disabledIntakeSet.has("Collection Date") && !disabledIntakeSet.has("Collected Date")) {
+    baseOrder.push("Collection Date");
+  }
+  if (!baseOrder.includes("Received Date") && !disabledIntakeSet.has("Received Date")) {
+    baseOrder.push("Received Date");
+  }
+  if (!hasReportKey && !disabledIntakeSet.has("Report Date") && !disabledIntakeSet.has("Reported Date")) {
+    baseOrder.push("Report Date");
+  }
 
   // If user enabled an intake field with showOnReport: true, ensure it is added to the report order
   if (Array.isArray(reportSettings.intakeFields)) {

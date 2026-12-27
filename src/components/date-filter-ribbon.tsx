@@ -19,6 +19,7 @@ export interface DateFilterRibbonProps {
   onEndDateChange: (date: string) => void;
   onShiftSingleDate?: (days: number) => void;
   hide30Days?: boolean;
+  hideModeToggle?: boolean;
   label?: string;
   className?: string;
 }
@@ -34,6 +35,7 @@ export function DateFilterRibbon({
   onEndDateChange,
   onShiftSingleDate,
   hide30Days = false,
+  hideModeToggle = false,
   label = "Filter Date",
   className = "",
 }: DateFilterRibbonProps) {
@@ -75,33 +77,35 @@ export function DateFilterRibbon({
         </label>
 
         {/* Segmented Pill: Single Date vs Date Range */}
-        <div className="inline-flex items-center p-0.5 rounded-md bg-muted/60 border border-border shrink-0">
-          <button
-            type="button"
-            onClick={() => onDateModeChange("single")}
-            className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
-              dateMode === "single"
-                ? "bg-background text-foreground border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            title="Filter by single specific date"
-          >
-            <span>Single</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onDateModeChange("range")}
-            className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
-              dateMode === "range"
-                ? "bg-background text-foreground border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            title="Filter by custom date range (From Date to To Date)"
-          >
-            <CalendarDateLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Range</span>
-          </button>
-        </div>
+        {!hideModeToggle && (
+          <div className="inline-flex items-center p-0.5 rounded-md bg-muted/60 border border-border shrink-0">
+            <button
+              type="button"
+              onClick={() => onDateModeChange("single")}
+              className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
+                dateMode === "single"
+                  ? "bg-background text-foreground border border-border"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              title="Filter by single specific date"
+            >
+              <span>Single</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDateModeChange("range")}
+              className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm transition-colors cursor-pointer flex items-center gap-1 ${
+                dateMode === "range"
+                  ? "bg-background text-foreground border border-border"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              title="Filter by custom date range (From Date to To Date)"
+            >
+              <CalendarDateLinear strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Range</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Date Controls Ribbon (Responsive for PC & Mobile) */}

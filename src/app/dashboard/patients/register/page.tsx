@@ -1800,20 +1800,29 @@ function RegisterPatientPage() {
 
     // Collection Date & Time: strictly preserve original timestamp ONLY when editing an existing record.
     // On new registration autofill from previous patient suggestions, always keep current today date & time.
+    const firstReport = Array.isArray(patientData.reports) ? patientData.reports[0] : null;
     const rawColl = isNewIntake
       ? ""
       : (
+          firstReport?.collected_at_time ||
+          firstReport?.collectedAtTime ||
+          firstReport?.meta?.collected_at_time ||
+          firstReport?.meta?.collectedAtTime ||
+          patientData.collected_at_time ||
+          patientData.collectedAtTime ||
+          patMeta?.collected_at_time ||
+          patMeta?.collectedAtTime ||
+          firstReport?.meta?.collection_date_time ||
+          patMeta?.collection_date_time ||
           patientData.collection_date_time ||
           patientData.collectionDateTime ||
-          patMeta?.collection_date_time ||
           patMeta?.collectionDateTime ||
           patientData.collection_date ||
           patientData.collectionDate ||
-          patientData.collected_at_time ||
           patientData.created_at ||
           patientData.createdAt ||
           patientData.date ||
-          (Array.isArray(patientData.reports) && (patientData.reports[0]?.meta?.collection_date_time || patientData.reports[0]?.meta?.collectionDateTime || patientData.reports[0]?.created_at || patientData.reports[0]?.createdAt)) ||
+          (firstReport?.meta?.collectionDateTime || firstReport?.created_at || firstReport?.createdAt) ||
           (Array.isArray(patientData.bills) && (patientData.bills[0]?.created_at || patientData.bills[0]?.createdAt)) ||
           ""
         );
@@ -2089,6 +2098,10 @@ function RegisterPatientPage() {
           if (patReport) {
             setExistingReport(patReport);
             const repColl =
+              patReport.collected_at_time ||
+              patReport.collectedAtTime ||
+              patReport.meta?.collected_at_time ||
+              patReport.meta?.collectedAtTime ||
               patReport.meta?.collection_date_time ||
               patReport.meta?.collectionDateTime ||
               patReport.collection_date_time ||

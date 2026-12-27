@@ -17,10 +17,6 @@ import X from "@icons-d2/react/icons/close-linear";
 import Calendar from "@icons-d2/react/icons/calendar-linear";
 import Printer from "@icons-d2/react/icons/printer-linear";
 import Download from "@icons-d2/react/icons/download-linear";
-import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
-import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
-import ChevronUp from "@icons-d2/react/icons/alt-arrow-up-linear";
-import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
 import ZoomIn from "@icons-d2/react/icons/magnifier-zoom-in-linear";
 import ZoomOut from "@icons-d2/react/icons/magnifier-zoom-out-linear";
 import RotateCcw from "@icons-d2/react/icons/restart-linear";
@@ -225,6 +221,11 @@ export function FullscreenPrintReportModal({
   // Track excluded main tests so initially (when empty) ALL tests are rendered on Frame 0 (0ms)
   const [excludedMainTestIds, setExcludedMainTestIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [registeredDate, setRegisteredDate] = useState<Date | null>(null);
+  const [collectedDate, setCollectedDate] = useState<Date | null>(null);
+  const [receivedDate, setReceivedDate] = useState<Date | null>(null);
+  const [editRegisteredUnlocked, setEditRegisteredUnlocked] = useState(false);
+  const [savingTimestamps, setSavingTimestamps] = useState(false);
   const [isManualDate, setIsManualDate] = useState<boolean>(false);
   const [printWithHeaderFooter, setPrintWithHeaderFooter] = useState(false);
   const [separatePagePerTest, setSeparatePagePerTest] = useState<boolean>(false);
@@ -374,10 +375,38 @@ export function FullscreenPrintReportModal({
   }, [liveLab, report?.lab]);
 
   useEffect(() => {
-    if (open) {
+    if (open && report) {
       setExcludedMainTestIds([]);
+      setEditRegisteredUnlocked(false);
       setIsManualDate(false);
-      setSelectedDate(new Date());
+
+      const parseOptDate = (val: any): Date | null => {
+        if (!val) return null;
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+      };
+
+      const p: any = report.patient || {};
+      const patMeta = p.meta || {};
+      const repMeta = report.meta || {};
+
+      const regD =
+        parseOptDate(report.registeredAtTime || report.registered_at_time || repMeta.registered_at_time || patMeta.registered_at_time || p.created_at || p.createdAt || report.createdAt || report.created_at) ||
+        new Date();
+      const colD =
+        parseOptDate(report.collectedAtTime || report.collected_at_time || repMeta.collected_at_time || repMeta.collection_date_time || patMeta.collected_at_time || patMeta.collection_date_time || p.collection_date_time || p.collectionDateTime) ||
+        regD;
+      const recD =
+        parseOptDate(report.receivedAtTime || report.received_at_time || repMeta.received_at_time || repMeta.received_date_time || patMeta.received_at_time || patMeta.received_date_time) ||
+        colD;
+      const repD =
+        parseOptDate(report.reportedAtTime || report.reported_at_time || repMeta.reported_at_time || report.reportedAt || report.reported_at) ||
+        new Date();
+
+      setRegisteredDate(regD);
+      setCollectedDate(colD);
+      setReceivedDate(recD);
+      setSelectedDate(repD);
     }
   }, [open, report?.id]);
 
@@ -518,45 +547,120 @@ export function FullscreenPrintReportModal({
       },
     } : currentLab;
 
+    const regIso = registeredDate ? registeredDate.toISOString() : undefined;
+    const colIso = collectedDate ? collectedDate.toISOString() : regIso;
+    const recIso = receivedDate ? receivedDate.toISOString() : colIso;
+    const repIso = selectedDate.toISOString();
+
     return {
       ...report,
       packageName: resolvedPackageName,
       package_name: resolvedPackageName,
       lab: updatedLab,
-      reportDate: selectedDate.toISOString(),
+      reportDate: repIso,
+      reportedAtTime: repIso,
+      reported_at_time: repIso,
+      registeredAtTime: regIso,
+      registered_at_time: regIso,
+      collectedAtTime: colIso,
+      collected_at_time: colIso,
+      receivedAtTime: recIso,
+      received_at_time: recIso,
       results: filteredResults,
       printedInterpretations: JSON.stringify(printedInterpretations ?? (typeof report.printedInterpretations === 'string' ? JSON.parse(report.printedInterpretations || '[]') : (report.printedInterpretations ?? report.printed_interpretations ?? []))),
       testNotes: testNotes || report.testNotes || report.test_notes,
       test_notes: testNotes || report.test_notes || report.testNotes,
     };
-  }, [report, liveLab, excludedMainTestIds, enteredValues, abnormalOverrides, paramRemarks, testNotes, printedInterpretations, selectedDate, separatePagePerTest]);
+  }, [report, liveLab, excludedMainTestIds, enteredValues, abnormalOverrides, paramRemarks, testNotes, printedInterpretations, selectedDate, registeredDate, collectedDate, receivedDate, separatePagePerTest]);
 
   // ── Date & Time Helpers ───────────────────────────────
-  const adj = (fn: (d: Date) => void) =>
-    setSelectedDate((prev) => {
-      setIsManualDate(true);
-      const d = new Date(prev);
-      fn(d);
-      return d;
-    });
+  const toLocalDateStr = (d: Date | null): string => {
+    if (!d || isNaN(d.getTime())) return "";
+    const tz = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - tz).toISOString().slice(0, 10);
+  };
 
-  const adjustDay = (n: number) => adj((d) => d.setDate(d.getDate() + n));
-  const adjustHour = (n: number) => adj((d) => d.setHours(d.getHours() + n));
-  const adjustMinute = (n: number) => adj((d) => d.setMinutes(d.getMinutes() + n));
-  const adjustSecond = (n: number) => adj((d) => d.setSeconds(d.getSeconds() + n));
-  const toggleAmPm = () => adj((d) => d.setHours((d.getHours() + 12) % 24));
+  const toLocalTimeStr = (d: Date | null): string => {
+    if (!d || isNaN(d.getTime())) return "";
+    const tz = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - tz).toISOString().slice(11, 16);
+  };
 
-  const dateInputVal = useMemo(() => {
-    try {
-      const tz = selectedDate.getTimezoneOffset() * 60000;
-      return new Date(selectedDate.getTime() - tz).toISOString().slice(0, 10);
-    } catch {
-      return "";
+  const mergeDateAndTime = (base: Date | null, newDate?: string, newTime?: string): Date => {
+    const d = base && !isNaN(base.getTime()) ? new Date(base) : new Date();
+    if (newDate) {
+      const [y, m, day] = newDate.split("-").map(Number);
+      if (y && m && day) d.setFullYear(y, m - 1, day);
     }
-  }, [selectedDate]);
+    if (newTime) {
+      const [hh, mm] = newTime.split(":").map(Number);
+      if (!isNaN(hh) && !isNaN(mm)) d.setHours(hh, mm, 0, 0);
+    }
+    return d;
+  };
 
-  const hours12 = selectedDate.getHours() % 12 || 12;
-  const isPm = selectedDate.getHours() >= 12;
+  const formatCompactDisplay = (d: Date | null): string => {
+    if (!d || isNaN(d.getTime())) return "—";
+    return d.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
+
+  const handleSaveNablTimestamps = async (silent = false) => {
+    if (!report?.id) return;
+    const maxAllowed = Date.now() + 2 * 60000;
+    if (collectedDate && collectedDate.getTime() > maxAllowed) {
+      toast.error("Invalid Timestamp", "Collected time cannot be in the future.");
+      return;
+    }
+    if (receivedDate && receivedDate.getTime() > maxAllowed) {
+      toast.error("Invalid Timestamp", "Received time cannot be in the future.");
+      return;
+    }
+    if (selectedDate && selectedDate.getTime() > maxAllowed) {
+      toast.error("Invalid Timestamp", "Reported time cannot be in the future.");
+      return;
+    }
+    if (collectedDate && registeredDate && collectedDate.getTime() < registeredDate.getTime() - 60000) {
+      toast.error("Invalid Time Order", "Collected time cannot be before Registered time.");
+      return;
+    }
+    if (receivedDate && collectedDate && receivedDate.getTime() < collectedDate.getTime() - 60000) {
+      toast.error("Invalid Time Order", "Received time cannot be before Collected time.");
+      return;
+    }
+    if (selectedDate && receivedDate && selectedDate.getTime() < receivedDate.getTime() - 60000) {
+      toast.error("Invalid Time Order", "Reported time cannot be before Received time.");
+      return;
+    }
+
+    setSavingTimestamps(true);
+    try {
+      await fetchFromLaravel(`/reports/${report.id}/timestamps`, {
+        method: "PUT",
+        body: JSON.stringify({
+          registered_at: registeredDate?.toISOString(),
+          collected_at_time: collectedDate?.toISOString(),
+          received_at_time: receivedDate?.toISOString(),
+          reported_at_time: selectedDate.toISOString(),
+        }),
+      });
+      if (!silent) {
+        toast.success("Timestamps Saved", "NABL report timestamps updated & saved.");
+      }
+    } catch (err: any) {
+      if (!silent) {
+        toast.error("Save Failed", err?.message || "Could not persist NABL timestamps.");
+      }
+    } finally {
+      setSavingTimestamps(false);
+    }
+  };
 
   // ── Native Browser Print ──────────────────────────────
   const handlePrint = useReactToPrint({
@@ -1046,86 +1150,131 @@ export function FullscreenPrintReportModal({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-5 custom-scrollbar text-xs">
-              {/* Date & Time Picker */}
-              <div className="space-y-3">
+              {/* Compact NABL Timestamps Panel */}
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-primary" />
-                    Report Date & Time
+                    NABL Timestamps
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedDate(new Date());
-                      setIsManualDate(false);
-                    }}
-                    className="text-[10.5px] text-primary hover:underline font-bold cursor-pointer"
-                  >
-                    Set Current (Now)
-                  </button>
-                </div>
-
-                {/* Day Navigation */}
-                <div className="flex items-center gap-1.5 bg-muted/30 p-1.5 rounded-xl border border-border/80">
-                  <button
-                    type="button"
-                    onClick={() => adjustDay(-1)}
-                    className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
-                    title="Previous Day"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <input
-                    type="date"
-                    value={dateInputVal}
-                    onChange={(e) => {
-                      const d = new Date(e.target.value);
-                      if (!isNaN(d.getTime())) {
-                        adj((prev) => {
-                          prev.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
-                        });
-                      }
-                    }}
-                    className="flex-1 bg-background border border-border/70 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-foreground text-center outline-none focus:border-primary"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => adjustDay(1)}
-                    className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
-                    title="Next Day"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {/* Time Steppers: Hour, Min, Sec, AM/PM */}
-                <div className="grid grid-cols-4 gap-1.5 bg-muted/30 p-2 rounded-xl border border-border/80">
-                  {[
-                    { label: "Hr", value: hours12.toString().padStart(2, "0"), up: () => adjustHour(1), down: () => adjustHour(-1) },
-                    { label: "Min", value: selectedDate.getMinutes().toString().padStart(2, "0"), up: () => adjustMinute(1), down: () => adjustMinute(-1) },
-                    { label: "Sec", value: selectedDate.getSeconds().toString().padStart(2, "0"), up: () => adjustSecond(5), down: () => adjustSecond(-5) },
-                  ].map(({ label, value, up, down }) => (
-                    <div key={label} className="flex flex-col items-center bg-background p-1.5 rounded-lg border border-border/70">
-                      <button type="button" onClick={up} className="p-0.5 hover:bg-muted rounded text-muted-foreground hover:text-foreground cursor-pointer">
-                        <ChevronUp className="h-3 w-3" />
-                      </button>
-                      <span className="text-xs font-mono font-bold text-foreground my-0.5">{value}</span>
-                      <button type="button" onClick={down} className="p-0.5 hover:bg-muted rounded text-muted-foreground hover:text-foreground cursor-pointer">
-                        <ChevronDown className="h-3 w-3" />
-                      </button>
-                      <span className="text-[8.5px] font-bold text-muted-foreground uppercase">{label}</span>
-                    </div>
-                  ))}
-
-                  <div className="flex flex-col items-center justify-center bg-background p-1.5 rounded-lg border border-border/70">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={toggleAmPm}
-                      className="w-full h-full flex flex-col items-center justify-center gap-0.5 hover:bg-muted rounded text-primary font-bold text-xs cursor-pointer transition-colors"
+                      onClick={() => {
+                        setSelectedDate(new Date());
+                        setIsManualDate(false);
+                      }}
+                      className="text-[10.5px] text-primary hover:underline font-bold cursor-pointer"
                     >
-                      <span className="font-bold text-xs">{isPm ? "PM" : "AM"}</span>
-                      <span className="text-[8.5px] text-muted-foreground font-semibold">Toggle</span>
+                      Now
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveNablTimestamps(false)}
+                      disabled={savingTimestamps}
+                      className="px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-bold hover:bg-primary/90 cursor-pointer disabled:opacity-50"
+                    >
+                      {savingTimestamps ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-muted/20 border border-border/80 rounded-xl p-2.5 space-y-2 text-[11px]">
+                  {/* Registered on */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-muted-foreground">Registered on:</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditRegisteredUnlocked((p) => !p)}
+                        className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                      >
+                        {editRegisteredUnlocked ? "Done" : "Edit"}
+                      </button>
+                    </div>
+                    {editRegisteredUnlocked ? (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="date"
+                          value={toLocalDateStr(registeredDate)}
+                          onChange={(e) => setRegisteredDate((prev) => mergeDateAndTime(prev, e.target.value, undefined))}
+                          className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                        />
+                        <input
+                          type="time"
+                          value={toLocalTimeStr(registeredDate)}
+                          onChange={(e) => setRegisteredDate((prev) => mergeDateAndTime(prev, undefined, e.target.value))}
+                          className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                        />
+                      </div>
+                    ) : (
+                      <div className="font-mono font-semibold text-foreground px-2 py-1 rounded bg-background border border-border/60">
+                        {formatCompactDisplay(registeredDate)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Collected on */}
+                  <div className="space-y-1">
+                    <span className="font-semibold text-muted-foreground block">Collected on:</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="date"
+                        value={toLocalDateStr(collectedDate)}
+                        onChange={(e) => setCollectedDate((prev) => mergeDateAndTime(prev, e.target.value, undefined))}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                      <input
+                        type="time"
+                        value={toLocalTimeStr(collectedDate)}
+                        onChange={(e) => setCollectedDate((prev) => mergeDateAndTime(prev, undefined, e.target.value))}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Received on */}
+                  <div className="space-y-1">
+                    <span className="font-semibold text-muted-foreground block">Received on:</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="date"
+                        value={toLocalDateStr(receivedDate)}
+                        onChange={(e) => setReceivedDate((prev) => mergeDateAndTime(prev, e.target.value, undefined))}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                      <input
+                        type="time"
+                        value={toLocalTimeStr(receivedDate)}
+                        onChange={(e) => setReceivedDate((prev) => mergeDateAndTime(prev, undefined, e.target.value))}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Reported on */}
+                  <div className="space-y-1">
+                    <span className="font-semibold text-muted-foreground block">Reported on:</span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="date"
+                        value={toLocalDateStr(selectedDate)}
+                        onChange={(e) => {
+                          setIsManualDate(true);
+                          setSelectedDate((prev) => mergeDateAndTime(prev, e.target.value, undefined));
+                        }}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                      <input
+                        type="time"
+                        value={toLocalTimeStr(selectedDate)}
+                        onChange={(e) => {
+                          setIsManualDate(true);
+                          setSelectedDate((prev) => mergeDateAndTime(prev, undefined, e.target.value));
+                        }}
+                        className="h-7 px-1.5 rounded border border-border bg-background text-[11px] font-mono outline-none focus:border-primary"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

@@ -565,6 +565,8 @@ export function getRequiredModuleForPath(pathname?: string | null): AdminModuleK
     return "mod_patients";
   }
   if (
+    normalized === "/dashboard/accession" ||
+    normalized.startsWith("/dashboard/accession/") ||
     normalized === "/dashboard/today-samples" ||
     normalized.startsWith("/dashboard/today-samples/") ||
     normalized === "/dashboard/track-samples" ||

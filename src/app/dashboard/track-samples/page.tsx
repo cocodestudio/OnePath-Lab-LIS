@@ -394,12 +394,33 @@ export default function TrackSamplesPage() {
             const abhaNumber = p.abha_number || p.abhaNumber || pMeta?.abha_number;
             const abhaAddress = p.abha_address || p.abhaAddress || pMeta?.abha_address;
 
-            const registeredDateStr = (rep.created_at || rep.createdAt || p.created_at || p.createdAt)
-              ? new Date((rep.created_at || rep.createdAt || p.created_at || p.createdAt) as string).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })
-              : "Registered Today";
+            const fmtTrackTime = (raw?: string | null) => {
+              if (!raw) return null;
+              const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(String(raw).trim())
+                ? String(raw).trim().replace(" ", "T")
+                : String(raw).trim();
+              const d = new Date(normalized);
+              if (Number.isNaN(d.getTime())) return null;
+              return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+            };
+
+            const registeredDateStr =
+              fmtTrackTime(pMeta?.registered_at_time || p.created_at || p.createdAt || rep.created_at || rep.createdAt) ||
+              "Registered Today";
+            const collectedDateStr = fmtTrackTime(
+              rep.collected_at_time ||
+                rep.collectedAtTime ||
+                rep.meta?.collected_at_time ||
+                pMeta?.collected_at_time ||
+                rep.meta?.collection_date_time ||
+                pMeta?.collection_date_time
+            );
+            const receivedDateStr = fmtTrackTime(
+              rep.received_at_time ||
+                rep.receivedAtTime ||
+                rep.meta?.received_at_time ||
+                pMeta?.received_at_time
+            );
 
             return (
               <div
@@ -431,6 +452,18 @@ export default function TrackSamplesPage() {
                         <span>{p.gender || "Gender N/A"}</span>
                         <span>·</span>
                         <span>Registered: <strong suppressHydrationWarning className="text-foreground font-medium">{registeredDateStr}</strong></span>
+                        {collectedDateStr && (
+                          <>
+                            <span>·</span>
+                            <span>Collected: <strong suppressHydrationWarning className="text-foreground font-medium">{collectedDateStr}</strong></span>
+                          </>
+                        )}
+                        {receivedDateStr && (
+                          <>
+                            <span>·</span>
+                            <span>Received: <strong suppressHydrationWarning className="text-foreground font-medium">{receivedDateStr}</strong></span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
