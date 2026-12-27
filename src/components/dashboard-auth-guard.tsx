@@ -26,18 +26,22 @@ export function DashboardAuthGuard() {
       isCheckingRef.current = true;
       lastCheckTimeRef.current = Date.now();
       try {
-        await fetchFromLaravel("/profile/sessions/status", { skipCache: true });
+        const sessionStatus = await fetchFromLaravel("/profile/sessions/status", { skipCache: true });
 
-        // Live-sync fresh role/permissions for active staff sessions (prevents stale RBAC cache)
-        const freshProfile = await fetchFromLaravel("/profile", { skipCache: true }).catch(() => null);
-        if (freshProfile && typeof freshProfile === "object" && freshProfile.id) {
+        // Live-sync fresh role/permissions directly from lightweight session heartbeat (~150 bytes)
+        // without downloading heavy lab settings/letterhead on every tick
+        if (sessionStatus && typeof sessionStatus === "object" && sessionStatus.role !== undefined) {
           const prevUser = getStoredUser();
           const prevPerms = JSON.stringify(prevUser?.permissions ?? null);
-          const nextPerms = JSON.stringify(freshProfile?.permissions ?? null);
+          const nextPerms = JSON.stringify(sessionStatus?.permissions ?? null);
           const prevRole = String(prevUser?.role ?? "");
-          const nextRole = String(freshProfile?.role ?? "");
+          const nextRole = String(sessionStatus?.role ?? "");
           if (prevPerms !== nextPerms || prevRole !== nextRole) {
-            const merged = { ...(prevUser || {}), ...freshProfile };
+            const merged = {
+              ...(prevUser || {}),
+              role: sessionStatus.role,
+              permissions: sessionStatus.permissions ?? null,
+            };
             localStorage.setItem("lis_user", JSON.stringify(merged));
             window.dispatchEvent(new Event("user-updated"));
           }
@@ -55,10 +59,11 @@ export function DashboardAuthGuard() {
     // Verify immediately on mount
     verifyActiveSession();
 
-    // 3. Heartbeat check (60s interval per AGENTS.md Rule 4.5; cross-tab revocation is handled instantly via BroadcastChannel)
+    // 3. Heartbeat check (120s interval, skipped while tab is hidden; visibility/focus re-checks immediately)
     const heartbeatInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       verifyActiveSession();
-    }, 60000);
+    }, 120000);
 
     // 4. On window focus / tab visibility change (throttle to max once every 30s)
     const handleVisibilityOrFocus = () => {

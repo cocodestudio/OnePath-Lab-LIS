@@ -242,11 +242,11 @@ export function B2BOverview({ user }: Props) {
     window.addEventListener("lis_cache_invalidated", handleCacheInvalidated);
     window.addEventListener("storage", handleCacheInvalidated);
 
-    // Background polling throttled to 60s with tab visibility protection (Rule 4.5)
+    // Background polling throttled to 120s with tab visibility protection
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       loadData(false);
-    }, 60000);
+    }, 120000);
 
     return () => {
       window.removeEventListener("b2b_wallet_updated", handleWalletUpdated);

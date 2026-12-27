@@ -72,7 +72,7 @@ export default function SubscriptionGate({ children }: { children?: React.ReactN
         return;
       }
 
-      const data = await fetchFromLaravel("/lab", skipCache ? { skipCache: true } : { cacheTtlMs: 30000 });
+      const data = await fetchFromLaravel("/lab?compact=1&skip_logo=1", skipCache ? { skipCache: true } : { cacheTtlMs: 120000 });
       if (data) {
         setLabData(data);
         const status = (data.planStatus || data.plan_status || "").toLowerCase();
@@ -134,8 +134,9 @@ export default function SubscriptionGate({ children }: { children?: React.ReactN
     checkSubscription(false);
 
     const heartbeatInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       checkSubscription(false);
-    }, 120000);
+    }, 300000);
 
     return () => {
       window.removeEventListener("subscription-expired", expiredHandler);

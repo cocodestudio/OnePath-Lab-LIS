@@ -326,23 +326,30 @@ export default function Sidebar() {
       if (u?.lab) {
         setLabProfile(u.lab);
       }
+      const mergeCachedLab = (compactLab: any) => {
+        try {
+          const prevRaw = localStorage.getItem("lis_cached_lab");
+          const prev = prevRaw ? JSON.parse(prevRaw) : {};
+          localStorage.setItem("lis_cached_lab", JSON.stringify({ ...prev, ...compactLab }));
+        } catch {}
+      };
       if (uRole === "B2B" || uRole === "COLLECTION_CENTER" || uRole === "COLLECTION_CENTRE" || uRole === "RECEPTIONIST") {
         setIsLocked(false);
         try { sessionStorage.removeItem("lis_subscription_locked"); } catch { }
         try {
-          const labRes = await fetchFromLaravel("/lab", { skipCache: true });
+          const labRes = await fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 60000 });
           if (labRes && typeof labRes === "object") {
             setLabProfile(labRes);
-            localStorage.setItem("lis_cached_lab", JSON.stringify(labRes));
+            mergeCachedLab(labRes);
           }
         } catch {}
         return;
       }
       try {
-        const labRes = await fetchFromLaravel("/lab", { skipCache: true });
+        const labRes = await fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 60000 });
         if (labRes) {
           setLabProfile(labRes);
-          try { localStorage.setItem("lis_cached_lab", JSON.stringify(labRes)); } catch {}
+          mergeCachedLab(labRes);
           const expired = isSubscriptionExpired(labRes, u);
           setIsLocked(expired);
           if (expired) {

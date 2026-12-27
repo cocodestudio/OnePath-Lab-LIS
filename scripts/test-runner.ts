@@ -1812,8 +1812,8 @@ assert(
 );
 
 assert(
-  b2bOverviewSrc.includes("60000);") && b2bOverviewSrc.includes("document.hidden"),
-  "[POLLING THROTTLE] B2B overview polling is throttled to 60s with background tab suppression (Rule 4.5)"
+  (b2bOverviewSrc.includes("120000);") || b2bOverviewSrc.includes("60000);")) && b2bOverviewSrc.includes("document.hidden"),
+  "[POLLING THROTTLE] B2B overview polling is throttled to >=60s (120s) with background tab suppression (Rule 4.5)"
 );
 
 // 19.10 Automated Midnight Summary Dispatch & Live Status Indicator
@@ -6332,7 +6332,7 @@ const authGuardSrc76 = fs.readFileSync(path.join(process.cwd(), "src/components/
 assert(
   authGuardSrc76.includes("onepath_auth_channel") &&
   authGuardSrc76.includes("handleStorageEvent") &&
-  (authGuardSrc76.includes("60000") || authGuardSrc76.includes("4000")),
+  (authGuardSrc76.includes("120000") || authGuardSrc76.includes("60000") || authGuardSrc76.includes("4000")),
   "[REALTIME AUTH WATCHDOG] Dashboard auth guard features heartbeat, BroadcastChannel, and storage listeners"
 );
 
@@ -10737,6 +10737,57 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     trackSamplesSrc133.includes("collectedDateStr") &&
     registerSrc133.includes("firstReport?.collected_at_time"),
     "[NABL ACCESSION & SPLIT MACHINE FETCH] Sample Accession, Enter Results, Today Samples, Track Samples, and Edit Patient all prioritize authoritative NABL timestamps without stale camelCase drift"
+  );
+
+  // =========================================================================
+  // MODULE 134: AWS BANDWIDTH & POLLING PAYLOAD OPTIMIZATION GUARD
+  // =========================================================================
+  console.log("\n📦 MODULE 134: AWS Bandwidth & Polling Payload Optimization");
+  const authGuardSrc134 = fs.readFileSync(path.resolve(__dirname, "../src/components/dashboard-auth-guard.tsx"), "utf-8");
+  const b2bOverviewSrc134 = fs.readFileSync(path.resolve(__dirname, "../src/components/b2b-overview.tsx"), "utf-8");
+  const profileCtrlSrc134 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ProfileController.php"), "utf-8");
+  const authCtrlSrc134 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/AuthController.php"), "utf-8");
+
+  assert(
+    authGuardSrc134.includes('fetchFromLaravel("/profile/sessions/status", { skipCache: true })') &&
+    !authGuardSrc134.includes('fetchFromLaravel("/profile", { skipCache: true })') &&
+    authGuardSrc134.includes("if (typeof document !== \"undefined\" && document.hidden) return;") &&
+    authGuardSrc134.includes("120000") &&
+    authGuardSrc134.includes("sessionStatus?.role") &&
+    authGuardSrc134.includes("sessionStatus?.permissions"),
+    "[AUTH GUARD HEARTBEAT] Uses lightweight /profile/sessions/status for role/permissions sync without polling heavy /profile or hidden tabs"
+  );
+
+  assert(
+    b2bOverviewSrc134.includes("document.hidden") &&
+    b2bOverviewSrc134.includes("120000"),
+    "[B2B OVERVIEW POLLING] Throttles background refresh to 120s and skips hidden browser tabs"
+  );
+
+  assert(
+    profileCtrlSrc134.includes("makeHidden(['print_bg_image'])") &&
+    profileCtrlSrc134.includes("'role' => $user->role") &&
+    profileCtrlSrc134.includes("'permissions' => $user->permissions") &&
+    authCtrlSrc134.includes("makeHidden(['print_bg_image'])"),
+    "[BACKEND PROFILE PAYLOAD] Hides heavy base64 print_bg_image by default on profile/auth endpoints and exposes RBAC fields in lightweight session status"
+  );
+
+  const labCtrlSrc134 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/LabController.php"), "utf-8");
+  const subGateSrc134 = fs.readFileSync(path.resolve(__dirname, "../src/components/subscription-gate.tsx"), "utf-8");
+  const navbarSrc134 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/navbar.tsx"), "utf-8");
+  const sidebarSrc134 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf-8");
+
+  assert(
+    labCtrlSrc134.includes("boolean('compact')") &&
+    labCtrlSrc134.includes("'report_settings'") &&
+    labCtrlSrc134.includes("boolean('skip_logo')") &&
+    subGateSrc134.includes("/lab?compact=1&skip_logo=1") &&
+    subGateSrc134.includes("document.hidden") &&
+    subGateSrc134.includes("300000") &&
+    navbarSrc134.includes("/lab?compact=1") &&
+    sidebarSrc134.includes("/lab?compact=1") &&
+    sidebarSrc134.includes("mergeCachedLab"),
+    "[COMPACT LAB ENDPOINT & SHELL CALLERS] LabController supports compact/skip_logo projections and SubscriptionGate/Navbar/Sidebar avoid redundant full-settings downloads"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

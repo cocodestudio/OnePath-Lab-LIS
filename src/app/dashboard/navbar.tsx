@@ -202,7 +202,7 @@ export default function Navbar() {
         hasModuleAccess(currentUser, "mod_dues");
 
       const [labRes, salesRes] = await Promise.all([
-        fetchFromLaravel("/lab"),
+        fetchFromLaravel("/lab?compact=1"),
         allowSalesFetch ? fetchFromLaravel("/today-sales") : Promise.resolve(null),
       ]);
       if (labRes) {
