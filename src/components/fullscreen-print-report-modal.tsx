@@ -44,6 +44,7 @@ import {
   getNativePdfBase64,
   computeReportPdfOptionsHash,
 } from "@/lib/pdf-report-downloader";
+import { normalizeReportSettings, computeSignaturesHashString } from "@/lib/report-settings";
 
 export function resolvePatientPhone(reportData: any): string {
   const pat = reportData?.patient || {};
@@ -708,6 +709,8 @@ export function FullscreenPrintReportModal({
   }, [report?.id, (report as any)?.pdfUrl, (report as any)?.pdf_url, (report as any)?.pdfHash, (report as any)?.pdf_hash]);
 
   const pdfOptionsHash = useMemo(() => {
+    const labRs = activeReportData?.lab?.report_settings || activeReportData?.lab?.reportSettings;
+    const settingsSignature = labRs ? computeSignaturesHashString(normalizeReportSettings(labRs)) : "";
     return computeReportPdfOptionsHash({
       reportId: report?.id,
       updatedAt: (report as any)?.updatedAt || (report as any)?.updated_at || "",
@@ -716,12 +719,15 @@ export function FullscreenPrintReportModal({
       separatePagePerTest,
       hideInterpretation: !showClinicalInterpretation,
       reportDateStr: isManualDate ? selectedDate.toISOString() : "",
+      settingsSignature,
     });
   }, [
     report?.id,
     (report as any)?.updatedAt,
     (report as any)?.updated_at,
     activeReportData?.status,
+    activeReportData?.lab?.report_settings,
+    activeReportData?.lab?.reportSettings,
     report?.status,
     printWithHeaderFooter,
     separatePagePerTest,

@@ -2,7 +2,16 @@ import * as React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { getCleanLetterheadUrl } from "@/lib/api-client";
 import { BarcodeSVG } from "@/components/barcode-svg";
-import { normalizeReportSettings, type ReportLayoutSettings, defaultReportLayoutSettings, resolveSignatureUrl, type DoctorSignatureConfig, getReportFontStack } from "@/lib/report-settings";
+import {
+  normalizeReportSettings,
+  type ReportLayoutSettings,
+  defaultReportLayoutSettings,
+  resolveSignatureUrl,
+  type DoctorSignatureConfig,
+  getReportFontStack,
+  filterSignaturesForDepartments,
+  departmentsMatch,
+} from "@/lib/report-settings";
 import { getClinicalInterpretation } from "@/lib/clinical-interpretations";
 import { getReportPackage } from "@/lib/packages";
 import { compareClinicalTests, compareClinicalParameters, getClinicalTestPriority } from "@/lib/clinical-order";
@@ -114,6 +123,7 @@ export interface ReportBlock {
   node: React.ReactNode;
   isTestStart?: boolean;
   testGroup?: string;
+  department?: string;
   isTestPanelStart?: boolean;
 }
 
@@ -552,6 +562,9 @@ export function buildReportBlocks(
     }
     if (!block.testGroup && currentActiveTestGroup) {
       block.testGroup = currentActiveTestGroup;
+    }
+    if (!block.department && block.testGroup) {
+      block.department = block.testGroup.split(":::")[0];
     }
     blocks.push(block);
   };
@@ -1507,12 +1520,19 @@ export function buildReportBlocks(
     ? reportSettings.doctorSignatures
     : (reportSettings.doctorSignature ? [reportSettings.doctorSignature] : []);
 
-  const enabledSignatures = doctorSignatures.filter(s => s.enabled);
+  const allCategoriesInReport = sortedCategories.map(([cat]) => cat);
+  const enabledSignatures = filterSignaturesForDepartments(doctorSignatures, allCategoriesInReport);
+  const flowStandardSignatures = enabledSignatures.filter(
+    (s) => typeof s.customX !== "number" || typeof s.customY !== "number"
+  );
+  const hasDeptScopedSigs = enabledSignatures.some(
+    (s) => s.departmentMode === "SELECTED" && Array.isArray(s.departments) && s.departments.length > 0
+  );
 
   // Group into rows of 2 (pairs): Left & Right
-  const signatureRows: Array<[typeof enabledSignatures[0], typeof enabledSignatures[0] | undefined]> = [];
-  for (let i = 0; i < enabledSignatures.length; i += 2) {
-    signatureRows.push([enabledSignatures[i], enabledSignatures[i + 1]]);
+  const signatureRows: Array<[typeof flowStandardSignatures[0], typeof flowStandardSignatures[0] | undefined]> = [];
+  for (let i = 0; i < flowStandardSignatures.length; i += 2) {
+    signatureRows.push([flowStandardSignatures[i], flowStandardSignatures[i + 1]]);
   }
 
   const printOnEveryPage = Boolean(
@@ -1523,8 +1543,8 @@ export function buildReportBlocks(
   );
   const isFixedSig = reportSettings.signatureSettings?.positionMode !== "flow";
 
-  if (printOnEveryPage || isFixedSig) {
-    // If printing signatures on every page or using static fixed positioning, push only the end of report line into blocks flow
+  if (printOnEveryPage || isFixedSig || hasDeptScopedSigs) {
+    // Render End of Report line; signatures render dynamically per-page or at bottom with department & XY awareness
     blocks.push({
       key: "report-end-of-report-line",
       node: (
@@ -1537,7 +1557,7 @@ export function buildReportBlocks(
       ),
     });
   } else {
-    // When in flow mode, signatures appear only on the last page at the end of report
+    // When in flow mode with no department scoping, signatures appear on the last page at end of report
     blocks.push({
       key: "report-signatures-footer",
       node: (
@@ -1555,7 +1575,7 @@ export function buildReportBlocks(
             {endConf.text || "*** END OF REPORT ***"}
           </div>
 
-          {enabledSignatures.length > 0 && renderSignaturesGrid(signatureRows, enabledSignatures, globalShowSignatureOnly)}
+          {flowStandardSignatures.length > 0 && renderSignaturesGrid(signatureRows, flowStandardSignatures, globalShowSignatureOnly)}
         </div>
       )
     });
@@ -1693,8 +1713,12 @@ export const PaginatedReportPreview = React.forwardRef<
     autoFitToFooter?: boolean;
     onPageCount?: (n: number) => void;
     showMarginGuides?: boolean;
+    disableDepartmentFilter?: boolean;
+    interactiveSignatures?: boolean;
+    previewScaleFactor?: number;
+    onSignaturePositionChange?: (sigIndex: number, coords: { customX: number; customY: number }) => void;
   }
->(({ report, settings, scale = 1, hidePatientBlock, hideInterpretation, autoFitToFooter = true, onPageCount, showMarginGuides }, ref) => {
+>(({ report, settings, scale = 1, hidePatientBlock, hideInterpretation, autoFitToFooter = true, onPageCount, showMarginGuides, disableDepartmentFilter, interactiveSignatures, previewScaleFactor = 1, onSignaturePositionChange }, ref) => {
   const blocks = React.useMemo(
     () => buildReportBlocks(report, { hidePatientBlock, hideInterpretation, autoFitToFooter }),
     [report, hidePatientBlock, hideInterpretation, autoFitToFooter]
@@ -1746,12 +1770,93 @@ export const PaginatedReportPreview = React.forwardRef<
     return getReportFontStack(reportSettings.typography?.fontFamily);
   }, [reportSettings]);
 
-  const enabledSignaturesList = React.useMemo(() => {
-    const sigs = Array.isArray(reportSettings.doctorSignatures) && reportSettings.doctorSignatures.length > 0
+  const rawSignaturesList = React.useMemo(() => {
+    return Array.isArray(reportSettings.doctorSignatures) && reportSettings.doctorSignatures.length > 0
       ? reportSettings.doctorSignatures
       : (reportSettings.doctorSignature ? [reportSettings.doctorSignature] : []);
-    return sigs.filter((s: any) => s.enabled);
   }, [reportSettings]);
+
+  const enabledSignaturesWithIndex = React.useMemo(() => {
+    return rawSignaturesList
+      .map((sig, rawIndex) => ({ sig, rawIndex }))
+      .filter(({ sig }) => Boolean(sig && sig.enabled));
+  }, [rawSignaturesList]);
+
+  const enabledSignaturesList = React.useMemo(
+    () => enabledSignaturesWithIndex.map((x) => x.sig),
+    [enabledSignaturesWithIndex]
+  );
+
+  const [dragState, setDragState] = React.useState<{
+    rawIndex: number;
+    startX: number;
+    startY: number;
+    originClientX: number;
+    originClientY: number;
+    liveX: number;
+    liveY: number;
+  } | null>(null);
+
+  const startSignatureDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    rawIndex: number,
+    sig: DoctorSignatureConfig
+  ) => {
+    if (!interactiveSignatures) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const sigEl = e.currentTarget;
+    const pageEl = sigEl.closest(".report-print-page") as HTMLElement | null;
+    const effectiveScale = Math.max(0.1, (scale || 1) * (previewScaleFactor || 1));
+
+    let startX = typeof sig.customX === "number" ? sig.customX : 0;
+    let startY = typeof sig.customY === "number" ? sig.customY : 0;
+
+    if ((typeof sig.customX !== "number" || typeof sig.customY !== "number") && pageEl) {
+      const pageRect = pageEl.getBoundingClientRect();
+      const sigRect = sigEl.getBoundingClientRect();
+      startX = Math.round((sigRect.left - pageRect.left) / effectiveScale);
+      startY = Math.round((sigRect.top - pageRect.top) / effectiveScale);
+    }
+
+    const originClientX = e.clientX;
+    const originClientY = e.clientY;
+    const maxW = A4_W - Math.max(80, sig.width || 130) - 8;
+    const maxH = A4_H - 55;
+
+    setDragState({
+      rawIndex,
+      startX,
+      startY,
+      originClientX,
+      originClientY,
+      liveX: startX,
+      liveY: startY,
+    });
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = (moveEvent.clientX - originClientX) / effectiveScale;
+      const dy = (moveEvent.clientY - originClientY) / effectiveScale;
+      const nextX = Math.max(8, Math.min(maxW, Math.round(startX + dx)));
+      const nextY = Math.max(8, Math.min(maxH, Math.round(startY + dy)));
+      setDragState((prev) => (prev ? { ...prev, liveX: nextX, liveY: nextY } : null));
+    };
+
+    const onUp = (upEvent: PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      const dx = (upEvent.clientX - originClientX) / effectiveScale;
+      const dy = (upEvent.clientY - originClientY) / effectiveScale;
+      const finalX = Math.max(8, Math.min(maxW, Math.round(startX + dx)));
+      const finalY = Math.max(8, Math.min(maxH, Math.round(startY + dy)));
+      setDragState(null);
+      onSignaturePositionChange?.(rawIndex, { customX: finalX, customY: finalY });
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   const printOnEveryPage = Boolean(
     reportSettings.signatureSettings?.printOnEveryPage || reportSettings.signaturePrintOnEveryPage
@@ -2049,109 +2154,313 @@ export const PaginatedReportPreview = React.forwardRef<
 
       {/* Pages Container with Forwarded Ref */}
       <div ref={ref} className="flex flex-col gap-4 items-center print:gap-0 print:block">
-        {pages.map((pageBlockIdxs, pi) => (
-          <div
-            key={pi}
-            className="report-preview-page-card relative bg-white overflow-hidden shadow-2xl rounded-sm print:rounded-none print:shadow-none"
-            style={{
-              width: scale === 1 ? A4_W : A4_W * scale,
-              height: scale === 1 ? A4_H : A4_H * scale,
-              flexShrink: 0,
-            }}
-          >
-            <div
-              className="report-print-page"
-              style={{
-                width: A4_W,
-                height: A4_H,
-                transform: scale === 1 ? undefined : `scale(${scale})`,
-                transformOrigin: "top left",
-                position: "relative",
-                backgroundColor: "#ffffff",
-              }}
-            >
-              {/* Letterhead Background */}
-              {effectiveSettings.bgImage && (
-                <img
-                  src={effectiveSettings.bgImage}
-                  alt="Letterhead Background"
-                  aria-hidden
-                  loading="eager"
-                  decoding="sync"
-                  className="letterhead-bg-img"
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "fill",
-                    zIndex: 0,
-                    pointerEvents: "none",
-                    userSelect: "none",
-                    display: "block",
-                  }}
-                />
-              )}
+        {(() => {
+          const allReportCategories = Array.from(
+            new Set(blocks.map((b) => b.department).filter(Boolean) as string[])
+          );
+          const pageCategoriesList = pages.map((blockIdxs) => {
+            const cats = Array.from(
+              new Set(blockIdxs.map((bi) => blocks[bi]?.department).filter(Boolean) as string[])
+            );
+            return cats.length > 0 ? cats : allReportCategories;
+          });
+          const hasDeptScopedSigs =
+            !disableDepartmentFilter &&
+            enabledSignaturesList.some(
+              (s) => s.departmentMode === "SELECTED" && Array.isArray(s.departments) && s.departments.length > 0
+            );
 
-              {/* Content area strictly bounded between header and footer */}
+          return pages.map((pageBlockIdxs, pi) => {
+            const pageCats = pageCategoriesList[pi] || allReportCategories;
+            const candidateEntries = disableDepartmentFilter
+              ? enabledSignaturesWithIndex
+              : enabledSignaturesWithIndex.filter(({ sig }) =>
+                  filterSignaturesForDepartments([sig], pageCats).length > 0
+                );
+
+            const pageEntries = candidateEntries.filter(({ sig }) => {
+              if (printOnEveryPage || disableDepartmentFilter) {
+                return printOnEveryPage || pi === pages.length - 1;
+              }
+              if (!hasDeptScopedSigs) {
+                return pi === pages.length - 1;
+              }
+              const isSelectedDept =
+                sig.departmentMode === "SELECTED" &&
+                Array.isArray(sig.departments) &&
+                sig.departments.length > 0;
+              if (!isSelectedDept) {
+                return pi === pages.length - 1;
+              }
+              // Render department-scoped doctor on the last page where their department appears
+              let lastMatchingPage = -1;
+              for (let pIdx = 0; pIdx < pageCategoriesList.length; pIdx++) {
+                if (
+                  pageCategoriesList[pIdx].some((cat) =>
+                    sig.departments!.some((dep) => departmentsMatch(cat, dep))
+                  )
+                ) {
+                  lastMatchingPage = pIdx;
+                }
+              }
+              return pi === (lastMatchingPage >= 0 ? lastMatchingPage : pages.length - 1);
+            });
+
+            const pageFreeSigs = pageEntries.filter(
+              ({ sig, rawIndex }) =>
+                (typeof sig.customX === "number" && typeof sig.customY === "number") ||
+                dragState?.rawIndex === rawIndex
+            );
+            const pageStandardSigs = pageEntries.filter(
+              ({ sig }) => typeof sig.customX !== "number" || typeof sig.customY !== "number"
+            );
+            const pageStandardRows: Array<[DoctorSignatureConfig, DoctorSignatureConfig | undefined]> = [];
+            for (let idx = 0; idx < pageStandardSigs.length; idx += 2) {
+              pageStandardRows.push([
+                pageStandardSigs[idx].sig,
+                pageStandardSigs[idx + 1]?.sig,
+              ]);
+            }
+
+            const renderInteractiveStandardGrid = (ignoreTopMargin: boolean) => {
+              const gridSigs = pageStandardSigs.map((x) => x.sig);
+              if (gridSigs.length === 0) return null;
+
+              if (gridSigs.length === 1 && pageStandardSigs[0]) {
+                const { sig, rawIndex } = pageStandardSigs[0];
+                const align = sig.alignment || "right";
+                const isBeingDragged = dragState?.rawIndex === rawIndex;
+                return (
+                  <div
+                    className={`flex px-2 text-[10px] ${
+                      align === "left" ? "justify-start" : align === "center" ? "justify-center" : "justify-end"
+                    }`}
+                  >
+                    <div
+                      onPointerDown={interactiveSignatures ? (e) => startSignatureDrag(e, rawIndex, sig) : undefined}
+                      title={interactiveSignatures ? `Drag to move ${sig.name || "Doctor Signature"}` : undefined}
+                      style={{
+                        pointerEvents: interactiveSignatures ? "auto" : undefined,
+                        cursor: interactiveSignatures ? "move" : undefined,
+                        opacity: isBeingDragged ? 0 : 1,
+                      }}
+                      className={
+                        interactiveSignatures
+                          ? "rounded-md border border-dashed border-transparent hover:border-indigo-500/80 hover:bg-indigo-500/5 px-1.5 py-0.5 transition-colors"
+                          : undefined
+                      }
+                    >
+                      {renderDoctorSignature(sig, globalShowSignatureOnly, align, ignoreTopMargin)}
+                    </div>
+                  </div>
+                );
+              }
+
+              const pairRows: Array<
+                [{ sig: DoctorSignatureConfig; rawIndex: number }, { sig: DoctorSignatureConfig; rawIndex: number } | undefined]
+              > = [];
+              for (let idx = 0; idx < pageStandardSigs.length; idx += 2) {
+                pairRows.push([pageStandardSigs[idx], pageStandardSigs[idx + 1]]);
+              }
+
+              return (
+                <div className="pt-2 space-y-4">
+                  {pairRows.map(([leftItem, rightItem], rIdx) => (
+                    <div key={rIdx} className="flex items-start justify-between px-2 text-[10px]">
+                      {leftItem ? (
+                        <div
+                          onPointerDown={
+                            interactiveSignatures ? (e) => startSignatureDrag(e, leftItem.rawIndex, leftItem.sig) : undefined
+                          }
+                          title={interactiveSignatures ? `Drag to move ${leftItem.sig.name || "Doctor Signature"}` : undefined}
+                          style={{
+                            pointerEvents: interactiveSignatures ? "auto" : undefined,
+                            cursor: interactiveSignatures ? "move" : undefined,
+                            opacity: dragState?.rawIndex === leftItem.rawIndex ? 0 : 1,
+                          }}
+                          className={
+                            interactiveSignatures
+                              ? "rounded-md border border-dashed border-transparent hover:border-indigo-500/80 hover:bg-indigo-500/5 px-1.5 py-0.5 transition-colors"
+                              : undefined
+                          }
+                        >
+                          {renderDoctorSignature(leftItem.sig, globalShowSignatureOnly, "left", ignoreTopMargin)}
+                        </div>
+                      ) : (
+                        <div />
+                      )}
+                      {rightItem ? (
+                        <div
+                          onPointerDown={
+                            interactiveSignatures ? (e) => startSignatureDrag(e, rightItem.rawIndex, rightItem.sig) : undefined
+                          }
+                          title={interactiveSignatures ? `Drag to move ${rightItem.sig.name || "Doctor Signature"}` : undefined}
+                          style={{
+                            pointerEvents: interactiveSignatures ? "auto" : undefined,
+                            cursor: interactiveSignatures ? "move" : undefined,
+                            opacity: dragState?.rawIndex === rightItem.rawIndex ? 0 : 1,
+                          }}
+                          className={
+                            interactiveSignatures
+                              ? "rounded-md border border-dashed border-transparent hover:border-indigo-500/80 hover:bg-indigo-500/5 px-1.5 py-0.5 transition-colors"
+                              : undefined
+                          }
+                        >
+                          {renderDoctorSignature(rightItem.sig, globalShowSignatureOnly, "right", ignoreTopMargin)}
+                        </div>
+                      ) : (
+                        <div />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            };
+
+            return (
               <div
-                className="text-zinc-900 flex flex-col justify-between"
+                key={pi}
+                className="report-preview-page-card relative bg-white overflow-hidden shadow-2xl rounded-sm print:rounded-none print:shadow-none"
                 style={{
-                  position: "absolute",
-                  top: effectiveSettings.headerHeight,
-                  left: effectiveSettings.marginLeft,
-                  width: contentWidth,
-                  height: contentAreaHeight,
-                  maxHeight: contentAreaHeight,
-                  overflow: "hidden",
-                  zIndex: 1,
-                  fontFamily: activeFontFamily,
+                  width: scale === 1 ? A4_W : A4_W * scale,
+                  height: scale === 1 ? A4_H : A4_H * scale,
+                  flexShrink: 0,
                 }}
               >
-                <div className="flex-1 min-h-0">
-                  {!hidePatientBlock && <PatientInfoBlock report={report} />}
-                  {pageBlockIdxs.map((bi, bIdx) => {
-                    const block = blocks[bi] as any;
-                    const prevBi = bIdx > 0 ? pageBlockIdxs[bIdx - 1] : null;
-                    const prevKey = prevBi !== null ? blocks[prevBi]?.key : "";
-                    const isRowContinuation =
-                      block.key?.startsWith("custom-editor-row-") &&
-                      !block.key?.endsWith("-0") &&
-                      (!prevKey || !prevKey.startsWith("custom-editor-row-"));
+                <div
+                  className="report-print-page"
+                  style={{
+                    width: A4_W,
+                    height: A4_H,
+                    transform: scale === 1 ? undefined : `scale(${scale})`,
+                    transformOrigin: "top left",
+                    position: "relative",
+                    backgroundColor: "#ffffff",
+                  }}
+                >
+                  {/* Letterhead Background */}
+                  {effectiveSettings.bgImage && (
+                    <img
+                      src={effectiveSettings.bgImage}
+                      alt="Letterhead Background"
+                      aria-hidden
+                      loading="eager"
+                      decoding="sync"
+                      className="letterhead-bg-img"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "fill",
+                        zIndex: 0,
+                        pointerEvents: "none",
+                        userSelect: "none",
+                        display: "block",
+                      }}
+                    />
+                  )}
+
+                  {/* Content area strictly bounded between header and footer */}
+                  <div
+                    className="text-zinc-900 flex flex-col justify-between"
+                    style={{
+                      position: "absolute",
+                      top: effectiveSettings.headerHeight,
+                      left: effectiveSettings.marginLeft,
+                      width: contentWidth,
+                      height: contentAreaHeight,
+                      maxHeight: contentAreaHeight,
+                      overflow: "hidden",
+                      zIndex: 1,
+                      fontFamily: activeFontFamily,
+                    }}
+                  >
+                    <div className="flex-1 min-h-0">
+                      {!hidePatientBlock && <PatientInfoBlock report={report} />}
+                      {pageBlockIdxs.map((bi, bIdx) => {
+                        const block = blocks[bi] as any;
+                        const prevBi = bIdx > 0 ? pageBlockIdxs[bIdx - 1] : null;
+                        const prevKey = prevBi !== null ? blocks[prevBi]?.key : "";
+                        const isRowContinuation =
+                          block.key?.startsWith("custom-editor-row-") &&
+                          !block.key?.endsWith("-0") &&
+                          (!prevKey || !prevKey.startsWith("custom-editor-row-"));
+
+                        return (
+                          <div key={block.key}>
+                            {isRowContinuation && block.continuationHeader}
+                            {block.node}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Flow mode standard signatures (when printOnEveryPage OR department-scoped flow active) */}
+                    {!isFixedSig && (printOnEveryPage || hasDeptScopedSigs) && pageStandardSigs.length > 0 && (
+                      <div className="mt-auto pt-2 shrink-0 select-none" style={{ pageBreakInside: "avoid" }}>
+                        {renderInteractiveStandardGrid(false)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Static Fixed Position Doctor Signature (100% preserved for existing users without customXY) */}
+                  {isFixedSig && pageStandardSigs.length > 0 && (
+                    <div
+                      className="report-static-signature-container select-none print:select-none"
+                      style={{
+                        position: "absolute",
+                        bottom: `${sigBottomOffset}px`,
+                        left: `${effectiveSettings.marginLeft}px`,
+                        width: `${contentWidth}px`,
+                        zIndex: 10,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {renderInteractiveStandardGrid(true)}
+                    </div>
+                  )}
+
+                  {/* Direct Dragged Freeform Canvas Doctor Signatures (customX / customY) */}
+                  {pageFreeSigs.map(({ sig, rawIndex }) => {
+                    const isActiveDrag = dragState?.rawIndex === rawIndex;
+                    const xPos = isActiveDrag ? dragState!.liveX : Number(sig.customX ?? 0);
+                    const yPos = isActiveDrag ? dragState!.liveY : Number(sig.customY ?? 0);
+                    const sigAlign = sig.alignment || "center";
 
                     return (
-                      <div key={block.key}>
-                        {isRowContinuation && block.continuationHeader}
-                        {block.node}
+                      <div
+                        key={sig.id || `free-sig-${rawIndex}`}
+                        onPointerDown={interactiveSignatures ? (e) => startSignatureDrag(e, rawIndex, sig) : undefined}
+                        title={interactiveSignatures ? `Drag to reposition ${sig.name || "Doctor Signature"}` : undefined}
+                        style={{
+                          position: "absolute",
+                          left: `${xPos}px`,
+                          top: `${yPos}px`,
+                          zIndex: isActiveDrag ? 40 : 15,
+                          pointerEvents: interactiveSignatures ? "auto" : "none",
+                          cursor: interactiveSignatures ? (isActiveDrag ? "grabbing" : "grab") : undefined,
+                          touchAction: interactiveSignatures ? "none" : undefined,
+                        }}
+                        className={`select-none print:select-none ${
+                          interactiveSignatures
+                            ? `rounded-md border-2 border-dashed px-2 py-1 transition-colors ${
+                                isActiveDrag
+                                  ? "border-indigo-600 bg-indigo-500/15 shadow-lg"
+                                  : "border-indigo-400/70 bg-indigo-500/5 hover:border-indigo-600 hover:bg-indigo-500/10"
+                              }`
+                            : ""
+                        }`}
+                      >
+                        {interactiveSignatures && (
+                          <div className="print:hidden text-[8px] font-mono font-bold text-indigo-700 bg-white/95 border border-indigo-200 px-1.5 py-0.2 rounded mb-0.5 whitespace-nowrap shadow-2xs">
+                            Drag: {sig.name || `Dr. #${rawIndex + 1}`} ({Math.round(xPos)}, {Math.round(yPos)})
+                          </div>
+                        )}
+                        {renderDoctorSignature(sig, globalShowSignatureOnly, sigAlign, true)}
                       </div>
                     );
                   })}
-                </div>
-
-                {/* If printOnEveryPage is true AND in flow mode, render signatures at bottom of EVERY page in flow */}
-                {!isFixedSig && printOnEveryPage && enabledSignaturesList.length > 0 && (
-                  <div className="mt-auto pt-2 shrink-0 select-none" style={{ pageBreakInside: 'avoid' }}>
-                    {renderSignaturesGrid(signatureRows, enabledSignaturesList, globalShowSignatureOnly)}
-                  </div>
-                )}
-              </div>
-
-              {/* Static Fixed Position Doctor Signature (Static on last page or every page) */}
-              {isFixedSig && enabledSignaturesList.length > 0 && (printOnEveryPage || pi === pages.length - 1) && (
-                <div
-                  className="report-static-signature-container select-none print:select-none"
-                  style={{
-                    position: "absolute",
-                    bottom: `${sigBottomOffset}px`,
-                    left: `${effectiveSettings.marginLeft}px`,
-                    width: `${contentWidth}px`,
-                    zIndex: 10,
-                    pointerEvents: "none",
-                  }}
-                >
-                  {renderSignaturesGrid(signatureRows, enabledSignaturesList, globalShowSignatureOnly, true)}
-                </div>
-              )}
 
               {/* Visual Margin Guides for Designer & Settings Live Preview (Hidden on Print) */}
               {showMarginGuides && (
@@ -2220,7 +2529,9 @@ export const PaginatedReportPreview = React.forwardRef<
               )}
             </div>
           </div>
-        ))}
+            );
+          });
+        })()}
       </div>
     </>
   );

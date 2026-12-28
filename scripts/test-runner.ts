@@ -49,6 +49,7 @@ import {
 import { computeReportPdfOptionsHash } from "../src/lib/pdf-report-downloader";
 import {
   isParamFormulaCalculated,
+  isTestAutoCalculationEnabled,
   canParamBeCalculatedInReport,
   computeAutomatedFormulas,
   hasReportParam,
@@ -65,7 +66,13 @@ import {
   extractPatientAgeContext,
   resolveReportColumnOrder,
 } from "../src/lib/reference-range";
-import { normalizeReportSettings, requestAtomicSequentialBarcodes } from "../src/lib/report-settings";
+import {
+  normalizeReportSettings,
+  requestAtomicSequentialBarcodes,
+  filterSignaturesForDepartments,
+  departmentsMatch,
+  computeSignaturesHashString,
+} from "../src/lib/report-settings";
 import { generateBatchBarcodeRange } from "../src/lib/print-barcode";
 import { isChunkLoadError } from "../src/lib/chunk-recovery";
 import {
@@ -4277,9 +4284,10 @@ assert(
   rbacSrc43.includes("w-full sm:w-auto"),
   "[RBAC ACTIONS STACKING] RBAC creation and edit forms stack action buttons cleanly on mobile viewports"
 );
+const doctorSigSrc43 = fs.readFileSync(path.resolve(__dirname, "../src/components/doctor-signature-settings.tsx"), "utf-8");
 assert(
-  settingsSrc43.includes("bg-emerald-600 text-white shadow-xs shrink-0 whitespace-nowrap") &&
-  settingsSrc43.includes("Transparent PNG"),
+  doctorSigSrc43.includes("bg-emerald-600 text-white shadow-xs shrink-0 whitespace-nowrap") &&
+  doctorSigSrc43.includes("Transparent PNG"),
   "[SIGNATURE BADGE NO-WRAP] Doctor Digital Signature transparent PNG badge is protected against line wrapping"
 );
 assert(
@@ -10788,6 +10796,187 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     sidebarSrc134.includes("/lab?compact=1") &&
     sidebarSrc134.includes("mergeCachedLab"),
     "[COMPACT LAB ENDPOINT & SHELL CALLERS] LabController supports compact/skip_logo projections and SubscriptionGate/Navbar/Sidebar avoid redundant full-settings downloads"
+  );
+
+  // =========================================================================
+  // MODULE 135: PER-TEST AUTO CALCULATION TOGGLE & AUTO BADGE SUPPRESSION
+  // =========================================================================
+  console.log("\n🧮 MODULE 135: Per-Test Auto Calculation Toggle & AUTO Badge Control");
+
+  const makeMockCbcReport = (autoEnabled?: boolean) => {
+    const parentPanel = {
+      id: "panel-cbc-135",
+      name: "Complete Blood Count (CBC)",
+      ...(autoEnabled !== undefined ? { auto_calculation_enabled: autoEnabled, autoCalculationEnabled: autoEnabled } : {}),
+    };
+    const mkParam = (id: string, name: string, testCode: string) => ({
+      id,
+      resultValue: "",
+      isAbnormal: false,
+      test: { id: `t-${id}`, name, testCode, parent: parentPanel },
+    });
+    return {
+      id: "rep-auto-135",
+      customId: "OPL-135",
+      status: "NEW",
+      createdAt: "2026-12-28T04:00:00Z",
+      patientId: "pat-135",
+      patient: { name: "Auto Toggle Test", age: 30, gender: "MALE", phone: "", customId: "PID-135" },
+      results: [
+        mkParam("hb", "Hemoglobin (Hb)", "CBC_HB"),
+        mkParam("rbc", "Total RBC Count", "CBC_RBC"),
+        mkParam("pcv", "Packed Cell Volume (PCV / Hematocrit)", "CBC_PCV"),
+        mkParam("mcv", "Mean Corpuscular Volume (MCV)", "CBC_MCV"),
+        mkParam("mch", "Mean Corpuscular Hemoglobin (MCH)", "CBC_MCH"),
+        mkParam("mchc", "MCHC", "CBC_MCHC"),
+      ],
+    } as any;
+  };
+
+  const sampleInputs135 = { hb: "14.0", rbc: "4.5", pcv: "42.0" };
+  const repOn135 = makeMockCbcReport(undefined); // Default ON
+  const resOn135 = computeAutomatedFormulas(sampleInputs135, repOn135);
+  const mcvParamOn = repOn135.results[3].test;
+
+  const repOff135 = makeMockCbcReport(false); // Explicitly OFF
+  const resOff135 = computeAutomatedFormulas(sampleInputs135, repOff135);
+  const mcvParamOff = repOff135.results[3].test;
+
+  const repReEnabled135 = makeMockCbcReport(true); // Turned back ON
+  const resReEnabled135 = computeAutomatedFormulas(sampleInputs135, repReEnabled135);
+
+  assert(
+    isTestAutoCalculationEnabled(mcvParamOn) === true &&
+    resOn135.calculatedValues["mcv"] === "93.3" &&
+    resOn135.calculatedIds.has("mcv") &&
+    canParamBeCalculatedInReport(mcvParamOn, repOn135, "mcv") === true &&
+    isParamFormulaCalculated(mcvParamOn) === true &&
+    isTestAutoCalculationEnabled(mcvParamOff) === false &&
+    Object.keys(resOff135.calculatedValues).length === 0 &&
+    resOff135.calculatedIds.size === 0 &&
+    canParamBeCalculatedInReport(mcvParamOff, repOff135, "mcv") === false &&
+    isParamFormulaCalculated(mcvParamOff) === false &&
+    resReEnabled135.calculatedValues["mcv"] === "93.3" &&
+    resReEnabled135.calculatedIds.has("mcv"),
+    "[FORMULA AUTO TOGGLE] Default/ON calculates MCV/MCH/MCHC and shows AUTO; OFF stops all formula calculations and removes AUTO badge; re-enabling ON restores calculation"
+  );
+
+  const testsCatalogSrc135 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/tests/page.tsx"), "utf-8");
+  assert(
+    testsCatalogSrc135.includes('data-testid="toggle-auto-calculation"') &&
+    testsCatalogSrc135.includes("auto_calculation_enabled: autoCalculationEnabled") &&
+    testsCatalogSrc135.includes("setAutoCalculationEnabled(true)"),
+    "[TEST CATALOG AUTO CALC SWITCH] Edit/Create Test modal renders Auto Calculation switch defaulting ON and persists auto_calculation_enabled"
+  );
+
+  // =========================================================================
+  // MODULE 136: DEPARTMENT-WISE DOCTOR SIGNATURES & DIRECT CANVAS DRAG
+  // =========================================================================
+  console.log("\n✍️ MODULE 136: Department-Wise Doctor Signatures & Direct Canvas Drag");
+
+  const docA = {
+    id: "sig-doc-a",
+    enabled: true,
+    imageUrl: "data:image/png;base64,AAA",
+    name: "Dr. A (Hematologist)",
+    designation: "MD Pathology",
+    width: 140,
+    marginTop: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    marginRight: 0,
+    departmentMode: "SELECTED" as const,
+    departments: ["Hematology"],
+    customX: 60,
+    customY: 940,
+  };
+  const docB = {
+    id: "sig-doc-b",
+    enabled: true,
+    imageUrl: "data:image/png;base64,BBB",
+    name: "Dr. B (Hemat + Biochem)",
+    designation: "Consultant Biochemist",
+    width: 145,
+    marginTop: 0,
+    marginBottom: 0,
+    marginLeft: 0,
+    marginRight: 0,
+    departmentMode: "SELECTED" as const,
+    departments: ["Hematology", "Biochemistry"],
+    customX: 540,
+    customY: 940,
+  };
+  const legacyProdDoc = {
+    id: "sig-legacy",
+    enabled: true,
+    imageUrl: "data:image/png;base64,CCC",
+    name: "Dr. Existing Prod User",
+    designation: "Lab Director",
+    width: 150,
+    marginTop: 24,
+    marginBottom: 0,
+    marginLeft: 12,
+    marginRight: 0,
+  };
+
+  const hemaMatched = filterSignaturesForDepartments([docA, docB], ["Haematology"]);
+  const biochemMatched = filterSignaturesForDepartments([docA, docB], ["Biochemistry"]);
+  const combinedMatched = filterSignaturesForDepartments([docA, docB], ["Haematology", "Biochemistry"]);
+  const seroMatched = filterSignaturesForDepartments([docA, docB], ["Serology & Immunology"]);
+  const legacyNorm = normalizeReportSettings({
+    doctorSignatures: [legacyProdDoc],
+    signatureSettings: { positionMode: "fixed", bottomOffset: 52, horizontalAlign: "right", horizontalOffset: 30 },
+  });
+  const draggedNorm = normalizeReportSettings({
+    doctorSignatures: [docA, docB],
+  });
+
+  const hashBefore = computeReportPdfOptionsHash({
+    reportId: "rep-136",
+    settingsSignature: computeSignaturesHashString(draggedNorm),
+  });
+  const draggedMoved = normalizeReportSettings({
+    doctorSignatures: [{ ...docA, customX: 210, customY: 880 }, docB],
+  });
+  const hashAfterMove = computeReportPdfOptionsHash({
+    reportId: "rep-136",
+    settingsSignature: computeSignaturesHashString(draggedMoved),
+  });
+
+  assert(
+    departmentsMatch("Haematology", "Hematology") &&
+    hemaMatched.length === 2 &&
+    biochemMatched.length === 1 &&
+    biochemMatched[0].id === "sig-doc-b" &&
+    combinedMatched.length === 2 &&
+    seroMatched.length === 0 &&
+    legacyNorm.doctorSignatures[0].departmentMode === "ALL" &&
+    legacyNorm.doctorSignatures[0].customX === null &&
+    legacyNorm.doctorSignatures[0].customY === null &&
+    legacyNorm.doctorSignatures[0].marginTop === 24 &&
+    legacyNorm.signatureSettings?.bottomOffset === 52 &&
+    draggedNorm.doctorSignatures[0].departmentMode === "SELECTED" &&
+    draggedNorm.doctorSignatures[0].customX === 60 &&
+    draggedNorm.doctorSignatures[0].customY === 940 &&
+    hashBefore !== hashAfterMove,
+    "[DEPT SIGNATURE ROUTING & BACKWARD COMPAT] Hematology shows A+B, Biochemistry shows only B, legacy production signatures remain ALL + untouched margins/bottomOffset, and custom XY drag invalidates PDF cache"
+  );
+
+  const sigSettingsCompSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/doctor-signature-settings.tsx"), "utf-8");
+  const reportSheetSrc136 = fs.readFileSync(path.resolve(__dirname, "../src/components/report-sheet.tsx"), "utf-8");
+  const settingsPageSrc136 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"), "utf-8");
+
+  assert(
+    sigSettingsCompSrc.includes("Specific Departments") &&
+    sigSettingsCompSrc.includes("All Departments") &&
+    !sigSettingsCompSrc.includes("Push to Footer") &&
+    reportSheetSrc136.includes("interactiveSignatures") &&
+    reportSheetSrc136.includes("onSignaturePositionChange") &&
+    reportSheetSrc136.includes("filterSignaturesForDepartments") &&
+    settingsPageSrc136.includes("<DoctorSignatureSettings") &&
+    settingsPageSrc136.includes("sigPreviewDept") &&
+    settingsPageSrc136.includes("interactiveSignatures={true}"),
+    "[SIMPLIFIED SIGNATURE DRAG UI] Modular DoctorSignatureSettings replaces margin clutter, ReportSheet renders live draggable canvas coords + per-page department filtering, and Settings embeds live side-by-side preview"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

@@ -66,6 +66,7 @@ import {
   type ThermalLabelPresetId,
 } from "@/lib/print-barcode";
 import { ReportSheet, type PrintSettings, type ReportSheetData } from "@/components/report-sheet";
+import { DoctorSignatureSettings } from "@/components/doctor-signature-settings";
 import { InvoiceSheet, type InvoiceData } from "@/components/invoice-sheet";
 import { CollectionCentersTab } from "@/components/collection-centers-tab";
 import { PaymentGatewayTab } from "@/components/payment-gateway-tab";
@@ -484,6 +485,7 @@ function SettingsContent() {
     }
   }, [toastSuccess, toastError]);
   const [showWithLetterheadPreview, setShowWithLetterheadPreview] = useState(true);
+  const [sigPreviewDept, setSigPreviewDept] = useState<string>("ALL");
   const [activePreset, setActivePreset] = useState<"standard" | "compact" | "preprinted" | "custom">("standard");
   const [previewScale, setPreviewScale] = useState<number>(0.55);
 
@@ -1376,6 +1378,37 @@ function SettingsContent() {
     () => getDummyReportWithSettings(layoutSettings, settings),
     [layoutSettings, settings]
   );
+  const signaturePreviewReportData = React.useMemo(() => {
+    const base = getDummyReportWithSettings(layoutSettings, settings);
+    if (sigPreviewDept === "ALL") return base;
+    const matched = (base.results || []).filter((r: any) =>
+      String(r?.test?.category || "").toLowerCase().includes(sigPreviewDept.toLowerCase().slice(0, 5))
+    );
+    if (matched.length > 0) {
+      return { ...base, results: matched };
+    }
+    return {
+      ...base,
+      results: [
+        {
+          id: "dept-sample-1",
+          resultValue: "Negative / Normal",
+          isAbnormal: false,
+          test: {
+            id: "dept-t-1",
+            name: `${sigPreviewDept} Screening Panel`,
+            category: sigPreviewDept,
+            price: 0,
+            unit: "",
+            refRangeMin: 0,
+            refRangeMax: 0,
+            textRefRange: "Negative",
+            rangeType: "text",
+          },
+        } as any,
+      ],
+    };
+  }, [layoutSettings, settings, sigPreviewDept]);
   const previewInvoiceData = React.useMemo(
     () => getDummyInvoiceWithSettings(billSettings),
     [billSettings]
@@ -1850,6 +1883,12 @@ function SettingsContent() {
                     report={previewReportData}
                     settings={activePreviewSettings}
                     showMarginGuides={true}
+                    disableDepartmentFilter={true}
+                    interactiveSignatures={true}
+                    previewScaleFactor={previewScale}
+                    onSignaturePositionChange={(sigIdx, coords) =>
+                      handleUpdateDoctorSig(sigIdx, { customX: coords.customX, customY: coords.customY })
+                    }
                   />
                 </div>
               </div>
@@ -3461,730 +3500,85 @@ function SettingsContent() {
             </div>
           </div>
 
-            {/* SECTION 7: DOCTOR DIGITAL SIGNATURE & AUTHENTICATION */}
-            <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PenTool className="h-5 w-5 text-primary shrink-0" />
-                    <h2 className="text-base font-bold text-foreground">
-                      Doctor Digital Signatures
-                    </h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0 whitespace-nowrap">
-                      {(layoutSettings.doctorSignatures || [layoutSettings.doctorSignature]).length} Doctor{(layoutSettings.doctorSignatures || [layoutSettings.doctorSignature]).length > 1 ? "s" : ""} Added
+            {/* SECTION 7: DOCTOR DIGITAL SIGNATURE & LIVE CANVAS PLACEMENT */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+              <div className="xl:col-span-6">
+                <DoctorSignatureSettings
+                  layoutSettings={layoutSettings}
+                  footerHeight={settings.footerHeight}
+                  marginLeft={settings.marginLeft}
+                  marginRight={settings.marginRight}
+                  availableDepartments={layoutSettings.departmentOrder || []}
+                  rawUploadedSigMap={rawUploadedSigMap}
+                  sigSensitivityMap={sigSensitivityMap}
+                  processingSigIdx={processingSigIdx}
+                  onUpdateLayoutSettings={setLayoutSettings}
+                  onUpdateDoctorSig={handleUpdateDoctorSig}
+                  onUploadSignature={handleDoctorSignatureUpload}
+                  onReprocessSignature={handleReprocessSignature}
+                  onAddDoctorSig={handleAddDoctorSig}
+                  onRemoveDoctorSig={handleRemoveDoctorSig}
+                  onClearRawUploadedSig={(sigIdx) =>
+                    setRawUploadedSigMap((prev) => ({ ...prev, [sigIdx]: "" }))
+                  }
+                />
+              </div>
+
+              {/* Side-by-Side Interactive A4 Preview for Drag-and-Drop Signatures & Dept Testing */}
+              <div className="xl:col-span-6 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-card p-3 rounded-xl border border-border/80 shadow-xs">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-foreground block">
+                      Interactive Signature Placement Preview
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Drag any doctor signature directly on the page below
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Upload and manage official doctor/pathologist signatures. You can add multiple doctors to appear on reports simultaneously (e.g. Consultant Pathologist, Lab Director, Biochemist). White paper backgrounds are auto-removed to clean transparent PNGs.
-                  </p>
-                </div>
-              </div>
 
-              {/* Signature Display & Printing Rules */}
-              <div className="p-4 rounded-2xl bg-muted/30 border border-border/80 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Sliders className="h-4 w-4 text-primary" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                    Signature Printing & Display Options
-                  </h3>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <select
+                      value={sigPreviewDept}
+                      onChange={(e) => setSigPreviewDept(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-semibold text-foreground cursor-pointer"
+                      title="Test which signatures appear for a specific department"
+                    >
+                      <option value="ALL">All Doctors (Drag &amp; Arrange)</option>
+                      <option value="Hematology">Preview: Hematology Only</option>
+                      <option value="Biochemistry">Preview: Biochemistry Only</option>
+                      <option value="Microbiology">Preview: Microbiology Only</option>
+                      <option value="Serology & Immunology">Preview: Serology Only</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  {/* Option 1: Print on every page */}
-                  <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border/80 bg-background hover:bg-muted/40 cursor-pointer transition-all select-none group">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(layoutSettings.signatureSettings?.printOnEveryPage || layoutSettings.signaturePrintOnEveryPage)}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setLayoutSettings(prev => ({
-                          ...prev,
-                          signatureSettings: {
-                            ...prev.signatureSettings,
-                            printOnEveryPage: checked,
-                          },
-                          signaturePrintOnEveryPage: checked,
-                        }));
+                <div className="bg-muted/40 border border-border/80 rounded-2xl p-2 sm:p-4 overflow-x-auto sheet-pan-canvas">
+                  <div className="min-w-fit mx-auto flex justify-center">
+                    <div
+                      style={{
+                        transform: `scale(${previewScale})`,
+                        transformOrigin: "top center",
+                        width: "794px",
+                        height: "1123px",
+                        marginBottom: `-${1123 * (1 - previewScale)}px`,
+                        marginRight: `-${(794 * (1 - previewScale)) / 2}px`,
+                        marginLeft: `-${(794 * (1 - previewScale)) / 2}px`,
                       }}
-                      className="mt-0.5 h-4 w-4 rounded border-border text-primary accent-primary cursor-pointer shrink-0"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-bold text-foreground block group-hover:text-primary transition-colors">
-                        Signature Print on Every Page
-                      </span>
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        When ticked, signatures appear at the bottom of <strong>every page</strong>. When unticked (default), signatures appear only on the <strong>last page</strong>.
-                      </p>
-                    </div>
-                  </label>
-
-                  {/* Option 2: Show signature image only */}
-                  <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border/80 bg-background hover:bg-muted/40 cursor-pointer transition-all select-none group">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(layoutSettings.signatureSettings?.showSignatureOnly || layoutSettings.showSignatureOnly)}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setLayoutSettings(prev => ({
-                          ...prev,
-                          signatureSettings: {
-                            ...prev.signatureSettings,
-                            showSignatureOnly: checked,
-                          },
-                          showSignatureOnly: checked,
-                        }));
-                      }}
-                      className="mt-0.5 h-4 w-4 rounded border-border text-primary accent-primary cursor-pointer shrink-0"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-bold text-foreground block group-hover:text-primary transition-colors">
-                        Show Signature Image Only
-                      </span>
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        When ticked, only the <strong>signature image</strong> is printed on reports. Doctor name, degree/designation, and council registration number are hidden.
-                      </p>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Static Fixed vs Dynamic Flow Mode */}
-                <div className="pt-3 border-t border-border/70 space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-foreground block">
-                      Canvas Positioning Mode
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLayoutSettings(prev => ({
-                            ...prev,
-                            signatureSettings: {
-                              ...prev.signatureSettings,
-                              positionMode: "fixed",
-                            },
-                          }));
-                        }}
-                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-0.5 cursor-pointer select-none ${
-                          (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "fixed"
-                            ? "bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/20"
-                            : "bg-background border-border text-foreground hover:bg-muted/40"
-                        }`}
-                      >
-                        <span className="font-extrabold">Static Fixed Position</span>
-                        <span className={`text-[11px] font-normal ${
-                          (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "fixed" ? "text-primary-foreground/80" : "text-muted-foreground"
-                        }`}>
-                          Locked coordinates on canvas, unaffected by table row counts
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLayoutSettings(prev => ({
-                            ...prev,
-                            signatureSettings: {
-                              ...prev.signatureSettings,
-                              positionMode: "flow",
-                            },
-                          }));
-                        }}
-                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-0.5 cursor-pointer select-none ${
-                          (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "flow"
-                            ? "bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/20"
-                            : "bg-background border-border text-foreground hover:bg-muted/40"
-                        }`}
-                      >
-                        <span className="font-extrabold">Dynamic Flow</span>
-                        <span className={`text-[11px] font-normal ${
-                          (layoutSettings.signatureSettings?.positionMode ?? "fixed") === "flow" ? "text-primary-foreground/80" : "text-muted-foreground"
-                        }`}>
-                          Appears immediately following report table content
-                        </span>
-                      </button>
+                      className="shadow-2xl ring-1 ring-border bg-white rounded-sm shrink-0"
+                    >
+                      <ReportSheet
+                        report={signaturePreviewReportData}
+                        settings={activePreviewSettings}
+                        showMarginGuides={true}
+                        disableDepartmentFilter={sigPreviewDept === "ALL"}
+                        interactiveSignatures={true}
+                        previewScaleFactor={previewScale}
+                        onSignaturePositionChange={(sigIdx, coords) =>
+                          handleUpdateDoctorSig(sigIdx, { customX: coords.customX, customY: coords.customY })
+                        }
+                      />
                     </div>
                   </div>
-
-                  {(layoutSettings.signatureSettings?.positionMode ?? "fixed") === "fixed" && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-                      {/* Slider: Distance from Bottom */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-foreground">Vertical Distance from Bottom</span>
-                          <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded text-[11px]">
-                            {layoutSettings.signatureSettings?.bottomOffset ?? 45} px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="300"
-                          value={layoutSettings.signatureSettings?.bottomOffset ?? 45}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setLayoutSettings(prev => ({
-                              ...prev,
-                              signatureSettings: {
-                                ...prev.signatureSettings,
-                                bottomOffset: val,
-                              },
-                            }));
-                          }}
-                          className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                        />
-                        <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
-                          <span>0 px</span>
-                          <span>150 px</span>
-                          <span>300 px</span>
-                        </div>
-                      </div>
-
-                      {/* Horizontal Alignment */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-foreground block">
-                          Horizontal Alignment
-                        </label>
-                        <div className="grid grid-cols-3 gap-1 bg-background p-1 rounded-xl border border-border">
-                          {(["left", "center", "right"] as const).map((align) => {
-                            const currentAlign = layoutSettings.signatureSettings?.horizontalAlign ?? "right";
-                            const isSel = currentAlign === align;
-                            return (
-                              <button
-                                key={align}
-                                type="button"
-                                onClick={() => {
-                                  setLayoutSettings(prev => ({
-                                    ...prev,
-                                    signatureSettings: {
-                                      ...prev.signatureSettings,
-                                      horizontalAlign: align,
-                                    },
-                                  }));
-                                }}
-                                className={`py-1 text-xs font-bold capitalize rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer select-none ${
-                                  isSel
-                                    ? "bg-primary text-primary-foreground shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                {align === "left" && <AlignLeft className="h-3 w-3" />}
-                                {align === "center" && <AlignCenter className="h-3 w-3" />}
-                                {align === "right" && <AlignRight className="h-3 w-3" />}
-                                <span>{align}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Horizontal Offset */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-foreground">Horizontal Offset (From Edge)</span>
-                          <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded text-[11px]">
-                            {layoutSettings.signatureSettings?.horizontalOffset ?? 36} px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="300"
-                          value={layoutSettings.signatureSettings?.horizontalOffset ?? 36}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setLayoutSettings(prev => ({
-                              ...prev,
-                              signatureSettings: {
-                                ...prev.signatureSettings,
-                                horizontalOffset: val,
-                              },
-                            }));
-                          }}
-                          className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                        />
-                        <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
-                          <span>0 px</span>
-                          <span>150 px</span>
-                          <span>300 px</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* List of Doctor Signatures */}
-              <div className="space-y-6">
-                {(layoutSettings.doctorSignatures && layoutSettings.doctorSignatures.length > 0 ? layoutSettings.doctorSignatures : [layoutSettings.doctorSignature]).map((sig, sigIndex) => {
-                  const rawSig = rawUploadedSigMap[sigIndex] || null;
-                  const sens = sigSensitivityMap[sigIndex] ?? 210;
-                  const isProcessingThisSig = processingSigIdx === sigIndex;
-                  const totalSigs = (layoutSettings.doctorSignatures && layoutSettings.doctorSignatures.length > 0 ? layoutSettings.doctorSignatures : [layoutSettings.doctorSignature]).length;
-
-                  return (
-                    <div 
-                      key={sig.id || `doc-sig-${sigIndex}`}
-                      className="p-5 rounded-2xl border border-border bg-card/60 shadow-xs space-y-5"
-                    >
-                      {/* Doctor Card Top Bar */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="h-6 w-6 rounded-full bg-primary/10 text-primary text-xs font-black flex items-center justify-center">
-                            {sigIndex + 1}
-                          </span>
-                          <span className="font-bold text-sm text-foreground">
-                            {sig.name || `Doctor #${sigIndex + 1}`}
-                          </span>
-                          {sig.designation && (
-                            <span className="text-xs text-muted-foreground font-medium hidden sm:inline">
-                              • {sig.designation}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-                          <label className="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted/40 cursor-pointer text-xs font-bold select-none">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(sig.enabled)}
-                              onChange={(e) => handleUpdateDoctorSig(sigIndex, { enabled: e.target.checked })}
-                              className="h-3.5 w-3.5 rounded border-border text-primary accent-primary cursor-pointer"
-                            />
-                            <span>Show on Report</span>
-                          </label>
-
-                          {totalSigs > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveDoctorSig(sigIndex)}
-                              className="p-1.5 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                              title="Delete this Doctor Signature"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {!sig.enabled && (
-                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
-                          <span>⚠️ Signature is currently unticked (OFF). Tick &quot;Show on Report&quot; above when you want this signature to appear on reports.</span>
-                        </div>
-                      )}
-
-                      <div className="space-y-6 animate-fade-in">
-                          {/* Doctor Signature Details & Upload */}
-                          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-                            {/* Image Upload / Cutout Preview */}
-                            <div className="md:col-span-5 space-y-3">
-                              <label className="text-xs font-bold text-foreground block">
-                                Signature Image (.png, .jpg)
-                              </label>
-
-                              {sig.imageUrl ? (
-                                <div className="space-y-3">
-                                  <div 
-                                    className="relative rounded-xl border-2 border-dashed border-primary/40 p-4 flex items-center justify-center min-h-[120px] overflow-hidden"
-                                    style={{
-                                      backgroundImage: `
-                                        linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
-                                        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
-                                        linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
-                                        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)
-                                      `,
-                                      backgroundSize: '16px 16px',
-                                      backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-                                      backgroundColor: '#ffffff'
-                                    }}
-                                  >
-                                    <img
-                                      src={sig.imageUrl}
-                                      alt={sig.name || `Doctor #${sigIndex + 1}`}
-                                      className="max-h-24 max-w-full object-contain filter drop-shadow-xs"
-                                    />
-
-                                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white shadow-xs shrink-0 whitespace-nowrap">
-                                        Transparent PNG
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setRawUploadedSigMap(prev => ({ ...prev, [sigIndex]: "" }));
-                                          handleUpdateDoctorSig(sigIndex, { imageUrl: null });
-                                        }}
-                                        className="p-1 rounded-md bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors shadow-xs"
-                                        title="Delete Signature"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {/* Sensitivity Slider */}
-                                  {rawSig && (
-                                    <div className="p-3 rounded-xl bg-muted/40 border border-border/80 space-y-2">
-                                      <div className="flex items-center justify-between text-xs">
-                                        <span className="font-bold text-foreground flex items-center gap-1.5">
-                                          <Sliders className="h-3.5 w-3.5 text-primary" />
-                                          <span>Auto Background Removal</span>
-                                        </span>
-                                        <span className="font-mono font-bold text-primary">{sens}</span>
-                                      </div>
-                                      <input
-                                        type="range"
-                                        min="140"
-                                        max="245"
-                                        value={sens}
-                                        disabled={isProcessingThisSig}
-                                        onChange={(e) => handleReprocessSignature(Number(e.target.value), sigIndex)}
-                                        className="w-full accent-primary cursor-pointer"
-                                      />
-                                      <p className="text-[11px] text-muted-foreground">
-                                        Slide right if paper tone remains; slide left if ink lines appear faint.
-                                      </p>
-                                    </div>
-                                  )}
-
-                                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border text-xs font-bold text-foreground hover:bg-muted/40 cursor-pointer transition-colors">
-                                    <Upload className="h-3.5 w-3.5 text-primary" />
-                                    <span>Replace Signature File</span>
-                                    <input
-                                      type="file"
-                                      accept="image/png,image/jpeg,image/webp"
-                                      onChange={(e) => handleDoctorSignatureUpload(e, sigIndex)}
-                                      className="hidden"
-                                    />
-                                  </label>
-                                </div>
-                              ) : (
-                                <label className="flex flex-col items-center justify-center border-2 border-dashed border-border/90 hover:border-primary/60 bg-muted/20 hover:bg-muted/40 rounded-2xl p-6 text-center cursor-pointer transition-all group">
-                                  <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                                    {isProcessingThisSig ? (
-                                      <Loader2 className="h-6 w-6 animate-spin" />
-                                    ) : (
-                                      <Upload className="h-6 w-6" />
-                                    )}
-                                  </div>
-                                  <span className="text-xs font-bold text-foreground">
-                                    {isProcessingThisSig ? "Removing background..." : "Upload Signature Image"}
-                                  </span>
-                                  <p className="text-[11px] text-muted-foreground mt-1 max-w-xs">
-                                    Upload PNG or photo on white paper. Background will be removed automatically to transparent.
-                                  </p>
-                                  <input
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/webp"
-                                    disabled={isProcessingThisSig}
-                                    onChange={(e) => handleDoctorSignatureUpload(e, sigIndex)}
-                                    className="hidden"
-                                  />
-                                </label>
-                              )}
-                            </div>
-
-                            {/* Doctor Metadata (Name, Designation, Reg No, Alignment) */}
-                            <div className="md:col-span-7 space-y-4">
-                              <div className="space-y-1.5">
-                                <label className="text-xs font-bold text-foreground">Doctor Full Name</label>
-                                <input
-                                  type="text"
-                                  value={sig.name}
-                                  onChange={(e) => handleUpdateDoctorSig(sigIndex, { name: e.target.value })}
-                                  placeholder="Dr. S. K. Mukherjee"
-                                  className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none"
-                                />
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-bold text-foreground">Designation & Degree</label>
-                                  <input
-                                    type="text"
-                                    value={sig.designation}
-                                    onChange={(e) => handleUpdateDoctorSig(sigIndex, { designation: e.target.value })}
-                                    placeholder="Consultant Pathologist, MD"
-                                    className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none"
-                                  />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-bold text-foreground">Medical Council Reg. No</label>
-                                  <input
-                                    type="text"
-                                    value={sig.registrationNo || ""}
-                                    onChange={(e) => handleUpdateDoctorSig(sigIndex, { registrationNo: e.target.value })}
-                                    placeholder="Reg. No: 48291/MCI"
-                                    className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none"
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Alignment Row */}
-                              <div className="space-y-1.5 pt-1">
-                                <label className="text-xs font-bold text-foreground block">
-                                  Signature Alignment / Position on Page
-                                </label>
-                                <div className="grid grid-cols-3 gap-2">
-                                  {(["left", "center", "right"] as const).map((align) => {
-                                    const isSel = (sig.alignment || (sigIndex % 2 === 0 ? "left" : "right")) === align;
-                                    return (
-                                      <button
-                                        key={align}
-                                        type="button"
-                                        onClick={() => handleUpdateDoctorSig(sigIndex, { alignment: align })}
-                                        className={`py-2 px-3 rounded-xl border text-xs font-bold capitalize transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none ${
-                                          isSel
-                                            ? "bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/20"
-                                            : "bg-background border-border text-foreground hover:bg-muted/40"
-                                        }`}
-                                      >
-                                        {align === "left" && <AlignLeft className="h-3.5 w-3.5" />}
-                                        {align === "center" && <AlignCenter className="h-3.5 w-3.5" />}
-                                        {align === "right" && <AlignRight className="h-3.5 w-3.5" />}
-                                        <span>{align}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Margins & Size Sliders Box */}
-                          <div className="p-4 rounded-xl bg-muted/20 border border-border/80 space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/80 pb-2.5 gap-2">
-                              <div className="flex items-center gap-2">
-                                <Sliders className="h-3.5 w-3.5 text-primary" />
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                                  Doctor #{sigIndex + 1} Size & Margin Sliders
-                                </h3>
-                              </div>
-
-                              {/* Quick Placement Presets & Reset */}
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDoctorSig(sigIndex, {
-                                    marginTop: 450,
-                                    marginBottom: 0,
-                                  })}
-                                  className="px-2.5 py-1 rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-[11px] font-bold text-primary transition-colors inline-flex items-center gap-1 cursor-pointer"
-                                  title="Slide signature all the way down to touch the letterhead footer"
-                                >
-                                  <span>Push to Footer</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDoctorSig(sigIndex, {
-                                    marginTop: 16,
-                                    marginBottom: 0,
-                                  })}
-                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
-                                  title="Position right below the test tables"
-                                >
-                                  <span>Below Tests</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDoctorSig(sigIndex, {
-                                    marginTop: -10,
-                                    marginBottom: 0,
-                                  })}
-                                  className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
-                                  title="Pull signature upwards towards test content"
-                                >
-                                  <span>Compact</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateDoctorSig(sigIndex, {
-                                    width: 130,
-                                    marginTop: 0,
-                                    marginBottom: 0,
-                                    marginLeft: 0,
-                                    marginRight: 0,
-                                  })}
-                                  className="px-2 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 cursor-pointer"
-                                  title="Reset all margins to default"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                  <span>Reset</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Width Slider + Numeric Input */}
-                            <div className="space-y-1.5">
-                              <div className="flex justify-between items-center text-xs font-bold text-foreground">
-                                <span>Signature Width / Scale</span>
-                                <div className="flex items-center gap-1.5">
-                                  <input
-                                    type="number"
-                                    min="50"
-                                    max="320"
-                                    step="5"
-                                    value={sig.width || 130}
-                                    onChange={(e) => handleUpdateDoctorSig(sigIndex, { width: Number(e.target.value) })}
-                                    className="w-16 px-2 py-0.5 text-right font-mono text-xs rounded-md bg-background border border-border text-primary font-bold focus:border-primary outline-none"
-                                  />
-                                  <span className="text-[11px] text-muted-foreground">px</span>
-                                </div>
-                              </div>
-                              <input
-                                type="range"
-                                min="50"
-                                max="320"
-                                step="5"
-                                value={sig.width || 130}
-                                onChange={(e) => handleUpdateDoctorSig(sigIndex, { width: Number(e.target.value) })}
-                                className="w-full accent-primary cursor-pointer"
-                              />
-                            </div>
-
-                            {/* 4-Direction Margins Grid */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                              {/* Top Margin */}
-                              <div className="space-y-1.5 p-2.5 rounded-xl bg-background border border-border/80 hover:border-primary/50 transition-colors">
-                                <div className="flex justify-between items-center text-[11px] font-bold text-foreground">
-                                  <span className="flex items-center gap-1">Top Margin <span className="text-[11px] text-muted-foreground">(to footer)</span></span>
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      min="-60"
-                                      max="750"
-                                      step="2"
-                                      value={sig.marginTop || 0}
-                                      onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginTop: Number(e.target.value) })}
-                                      className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
-                                    />
-                                    <span className="text-[11px] text-muted-foreground">px</span>
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="-60"
-                                  max="750"
-                                  step="2"
-                                  value={sig.marginTop || 0}
-                                  onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginTop: Number(e.target.value) })}
-                                  className="w-full accent-primary cursor-pointer"
-                                />
-                                <p className="text-[11px] text-muted-foreground leading-tight">
-                                  Slide right to push signature all the way down to footer.
-                                </p>
-                              </div>
-
-                              {/* Bottom Margin */}
-                              <div className="space-y-1.5 p-2.5 rounded-xl bg-background border border-border/80 hover:border-primary/50 transition-colors">
-                                <div className="flex justify-between items-center text-[11px] font-bold text-foreground">
-                                  <span>Bottom Margin</span>
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      min="-60"
-                                      max="400"
-                                      step="2"
-                                      value={sig.marginBottom || 0}
-                                      onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginBottom: Number(e.target.value) })}
-                                      className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
-                                    />
-                                    <span className="text-[11px] text-muted-foreground">px</span>
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="-60"
-                                  max="400"
-                                  step="2"
-                                  value={sig.marginBottom || 0}
-                                  onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginBottom: Number(e.target.value) })}
-                                  className="w-full accent-primary cursor-pointer"
-                                />
-                                <p className="text-[11px] text-muted-foreground leading-tight">
-                                  Spacing below signature before footer.
-                                </p>
-                              </div>
-
-                              {/* Left Margin */}
-                              <div className="space-y-1.5 p-2.5 rounded-xl bg-background border border-border/80 hover:border-primary/50 transition-colors">
-                                <div className="flex justify-between items-center text-[11px] font-bold text-foreground">
-                                  <span>Left Margin</span>
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      min="-60"
-                                      max="350"
-                                      step="2"
-                                      value={sig.marginLeft || 0}
-                                      onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginLeft: Number(e.target.value) })}
-                                      className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
-                                    />
-                                    <span className="text-[11px] text-muted-foreground">px</span>
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="-60"
-                                  max="350"
-                                  step="2"
-                                  value={sig.marginLeft || 0}
-                                  onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginLeft: Number(e.target.value) })}
-                                  className="w-full accent-primary cursor-pointer"
-                                />
-                                <p className="text-[11px] text-muted-foreground leading-tight">
-                                  Horizontal offset from left edge.
-                                </p>
-                              </div>
-
-                              {/* Right Margin */}
-                              <div className="space-y-1.5 p-2.5 rounded-xl bg-background border border-border/80 hover:border-primary/50 transition-colors">
-                                <div className="flex justify-between items-center text-[11px] font-bold text-foreground">
-                                  <span>Right Margin</span>
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      min="-60"
-                                      max="350"
-                                      step="2"
-                                      value={sig.marginRight || 0}
-                                      onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginRight: Number(e.target.value) })}
-                                      className="w-16 px-1.5 py-0.5 text-right font-mono text-[11px] rounded bg-muted/40 border border-border text-primary font-bold focus:border-primary outline-none"
-                                    />
-                                    <span className="text-[11px] text-muted-foreground">px</span>
-                                  </div>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="-60"
-                                  max="350"
-                                  step="2"
-                                  value={sig.marginRight || 0}
-                                  onChange={(e) => handleUpdateDoctorSig(sigIndex, { marginRight: Number(e.target.value) })}
-                                  className="w-full accent-primary cursor-pointer"
-                                />
-                                <p className="text-[11px] text-muted-foreground leading-tight">
-                                  Horizontal offset from right edge.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                })}
-
-                {/* Button to add another doctor signature */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={handleAddDoctorSig}
-                    className="w-full py-3.5 rounded-2xl border-2 border-dashed border-primary/40 hover:border-primary bg-primary/5 hover:bg-primary/10 text-primary font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    <span>+ Add Another Doctor / Pathologist Signature</span>
-                  </button>
                 </div>
               </div>
             </div>

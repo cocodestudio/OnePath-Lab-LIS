@@ -156,6 +156,114 @@ export interface DoctorSignatureConfig {
   marginLeft: number;
   marginRight: number;
   showSignatureOnly?: boolean;
+  departmentMode?: "ALL" | "SELECTED";
+  departments?: string[];
+  customX?: number | null;
+  customY?: number | null;
+}
+
+export const ALL_SIGNATURE_DEPARTMENTS = [
+  "Hematology",
+  "Biochemistry",
+  "Serology & Immunology",
+  "Clinical Pathology",
+  "Microbiology",
+  "Endocrinology",
+  "Histopathology",
+  "Cytology",
+  "Molecular Biology",
+  "Biopsies",
+  "Radiology / Imaging",
+  "Cardiology Investigation",
+] as const;
+
+export function normalizeDepartmentToken(val?: string | null): string {
+  if (!val) return "";
+  return String(val)
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/haemat/g, "hemat")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function departmentsMatch(a?: string | null, b?: string | null): boolean {
+  const na = normalizeDepartmentToken(a);
+  const nb = normalizeDepartmentToken(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+
+  const groups: string[][] = [
+    ["hematolog", "cbc"],
+    ["biochem", "chemistry", "lft", "kft", "lipid"],
+    ["serolog", "immunolog"],
+    ["microbiolog", "culture", "bacteriolog"],
+    ["endocrin", "hormone"],
+    ["histopath", "cytolog", "biops"],
+    ["clinical path", "urine", "stool"],
+    ["molecular", "pcr"],
+    ["radiolog", "imaging", "xray", "ultrasound", "ct", "mri"],
+    ["cardio", "ecg"],
+    ["general", "other"],
+  ];
+
+  for (const tokens of groups) {
+    const aHit = tokens.some((t) => na.includes(t));
+    const bHit = tokens.some((t) => nb.includes(t));
+    if (aHit && bHit) return true;
+  }
+  return false;
+}
+
+export function filterSignaturesForDepartments(
+  signatures: DoctorSignatureConfig[],
+  pageCategories: string[]
+): DoctorSignatureConfig[] {
+  const enabledSigs = (signatures || []).filter((s) => Boolean(s && s.enabled));
+  if (!pageCategories || pageCategories.length === 0) {
+    return enabledSigs;
+  }
+  return enabledSigs.filter((sig) => {
+    const mode = sig.departmentMode === "SELECTED" ? "SELECTED" : "ALL";
+    const depts = Array.isArray(sig.departments) ? sig.departments.filter(Boolean) : [];
+    if (mode !== "SELECTED" || depts.length === 0) {
+      return true;
+    }
+    return pageCategories.some((cat) => depts.some((dep) => departmentsMatch(cat, dep)));
+  });
+}
+
+export function computeSignaturesHashString(reportSettings: ReportLayoutSettings): string {
+  const sigs = Array.isArray(reportSettings.doctorSignatures) && reportSettings.doctorSignatures.length > 0
+    ? reportSettings.doctorSignatures
+    : (reportSettings.doctorSignature ? [reportSettings.doctorSignature] : []);
+  return sigs
+    .map((s) => [
+      s.id || "",
+      s.enabled ? "1" : "0",
+      s.name || "",
+      s.designation || "",
+      s.registrationNo || "",
+      s.width || 130,
+      s.alignment || "",
+      s.departmentMode || "ALL",
+      (s.departments || []).join(","),
+      s.customX ?? "",
+      s.customY ?? "",
+      s.marginTop || 0,
+      s.marginLeft || 0,
+      s.imageUrl ? s.imageUrl.length : 0,
+    ].join(":"))
+    .concat([
+      String(reportSettings.signatureSettings?.printOnEveryPage ? "e1" : "e0"),
+      String(reportSettings.signatureSettings?.showSignatureOnly ? "o1" : "o0"),
+      String(reportSettings.signatureSettings?.positionMode || "fixed"),
+      String(reportSettings.signatureSettings?.bottomOffset ?? 45),
+      String(reportSettings.signatureSettings?.horizontalOffset ?? 35),
+      String(reportSettings.signatureSettings?.horizontalAlign || "right"),
+    ])
+    .join(";");
 }
 
 export function resolveSignatureUrl(url: string | null | undefined): string | null {
@@ -777,6 +885,21 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
       ? false
       : (isExplicitlyEnabled || hasImage || (hasCustomName && rawSig.enabled !== false));
 
+    const rawDeptMode = String(rawSig.departmentMode || rawSig.department_mode || "ALL").toUpperCase();
+    const rawDepts = Array.isArray(rawSig.departments)
+      ? rawSig.departments.map((d: any) => String(d).trim()).filter(Boolean)
+      : (Array.isArray(rawSig.department_list) ? rawSig.department_list.map((d: any) => String(d).trim()).filter(Boolean) : []);
+    const departmentMode: "ALL" | "SELECTED" = rawDeptMode === "SELECTED" ? "SELECTED" : "ALL";
+
+    const rawCustomX = rawSig.customX ?? rawSig.custom_x;
+    const rawCustomY = rawSig.customY ?? rawSig.custom_y;
+    const parsedCustomX = typeof rawCustomX === "number" && Number.isFinite(rawCustomX)
+      ? Math.round(rawCustomX)
+      : (typeof rawCustomX === "string" && rawCustomX.trim() !== "" && Number.isFinite(Number(rawCustomX)) ? Math.round(Number(rawCustomX)) : null);
+    const parsedCustomY = typeof rawCustomY === "number" && Number.isFinite(rawCustomY)
+      ? Math.round(rawCustomY)
+      : (typeof rawCustomY === "string" && rawCustomY.trim() !== "" && Number.isFinite(Number(rawCustomY)) ? Math.round(Number(rawCustomY)) : null);
+
     return {
       id: rawSig.id || `sig-${index + 1}`,
       enabled: isEnabled,
@@ -794,6 +917,10 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
       showSignatureOnly: rawSig.showSignatureOnly !== undefined 
         ? (rawSig.showSignatureOnly === true || rawSig.showSignatureOnly === "true" || rawSig.showSignatureOnly === 1 || rawSig.showSignatureOnly === "1")
         : (rawSig.show_signature_only === true || rawSig.show_signature_only === "true" || rawSig.show_signature_only === 1 || rawSig.show_signature_only === "1"),
+      departmentMode,
+      departments: rawDepts,
+      customX: parsedCustomX,
+      customY: parsedCustomY,
     };
   };
 

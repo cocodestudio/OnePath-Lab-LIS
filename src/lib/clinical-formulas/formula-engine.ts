@@ -48,6 +48,8 @@ export interface Test {
   sort_order?: number;
   isHidden?: boolean;
   is_hidden?: boolean;
+  autoCalculationEnabled?: boolean | null;
+  auto_calculation_enabled?: boolean | null;
   isJsonOverride?: boolean;
   is_json_override?: boolean;
   subTests?: Test[];
@@ -177,8 +179,22 @@ export function hasReportParam(patterns: (string | RegExp)[], report: Report | n
   });
 }
 
+export function isTestAutoCalculationEnabled(test?: Test | null): boolean {
+  let cur: any = test;
+  let depth = 0;
+  while (cur && depth < 4) {
+    const flag = cur.autoCalculationEnabled ?? cur.auto_calculation_enabled;
+    if (flag === false || flag === 0 || flag === "0" || flag === "false") {
+      return false;
+    }
+    cur = cur.parent;
+    depth++;
+  }
+  return true;
+}
+
 export function canParamBeCalculatedInReport(test: Test, report: Report | null, currentResultId?: string): boolean {
-  if (!test || !report) return false;
+  if (!test || !report || !isTestAutoCalculationEnabled(test)) return false;
   const name = (test?.name || "").trim().toLowerCase();
   const code = (test?.testCode || (test as any)?.test_code || "").trim().toUpperCase();
 
@@ -413,6 +429,7 @@ export function canParamBeCalculatedInReport(test: Test, report: Report | null, 
 }
 
 export function isParamFormulaCalculated(test: Test): boolean {
+  if (!isTestAutoCalculationEnabled(test)) return false;
   const name = (test?.name || "").trim().toLowerCase();
   const code = (test?.testCode || (test as any)?.test_code || "").trim().toUpperCase();
 
@@ -538,6 +555,9 @@ export function computeAutomatedFormulas(
   }
 
   const results = report.results;
+  const disabledResultIds = new Set(
+    results.filter((r) => !isTestAutoCalculationEnabled(r.test)).map((r) => r.id)
+  );
   const fp = (opts: FindParamOptions) => findParamInResults(results, currentValues, opts);
 
   const findAllParams = (opts: FindParamOptions): { id: string; num: number; raw: string; name: string }[] => {
@@ -577,9 +597,9 @@ export function computeAutomatedFormulas(
     return matches;
   };
 
-  // Helper to register a calculated value (skips if user has manually overridden it)
+  // Helper to register a calculated value (skips if disabled or manually overridden)
   const setCalc = (target: { id: string } | null, value: string | number) => {
-    if (!target || !target.id) return;
+    if (!target || !target.id || disabledResultIds.has(target.id)) return;
     calculatedIds.add(target.id);
     if (manualOverrideIds?.has(target.id)) return; // user overrode – don't touch
     calculatedValues[target.id] = value.toString();
@@ -1522,6 +1542,13 @@ export function computeAutomatedFormulas(
     calculatedIds.add(semMotTarget.id);
     if (!isNaN(semProg.num) && !isNaN(semNonProg.num))
       setCalc(semMotTarget, (semProg.num + semNonProg.num).toFixed(1));
+  }
+
+  if (disabledResultIds.size > 0) {
+    disabledResultIds.forEach((id) => {
+      calculatedIds.delete(id);
+      delete calculatedValues[id];
+    });
   }
 
   return { calculatedValues, calculatedIds };

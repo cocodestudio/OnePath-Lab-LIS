@@ -45,6 +45,7 @@ import { ExistingParameterPickerModal } from "@/components/existing-parameter-pi
 import type { ReportSheetData, ReportTest } from "@/components/report-sheet";
 import { normalizeReportSettings } from "@/lib/report-settings";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { isParamFormulaCalculated, isTestAutoCalculationEnabled } from "@/lib/clinical-formulas/formula-engine";
 import {
   isGenuineCustomEditorTest,
   isStandardAnalyteTest,
@@ -194,6 +195,8 @@ export interface Test {
   sortOrder?: number | null;
   is_hidden?: boolean | null;
   isHidden?: boolean | null;
+  auto_calculation_enabled?: boolean | null;
+  autoCalculationEnabled?: boolean | null;
   is_json_override?: boolean | null;
   isJsonOverride?: boolean | null;
   [key: string]: any;
@@ -246,6 +249,7 @@ export default function TestMasterPage() {
   const [customCategory, setCustomCategory] = useState("");
   const [type, setType] = useState("Pathology");
   const [price, setPrice] = useState("");
+  const [autoCalculationEnabled, setAutoCalculationEnabled] = useState(true);
   const [reportFormat, setReportFormat] = useState<"standard" | "custom_editor">("standard");
   const [customLayout, setCustomLayout] = useState("");
   const [interpretation, setInterpretation] = useState("");
@@ -772,6 +776,7 @@ export default function TestMasterPage() {
     setCustomCategory("");
     setType("Pathology");
     setPrice("");
+    setAutoCalculationEnabled(true);
     setReportFormat("standard");
     setCustomLayout("");
     latestLayoutRef.current = "";
@@ -815,6 +820,7 @@ export default function TestMasterPage() {
     setCustomCategory(standardCategories.includes(test.category) ? "" : test.category);
     setType(test.type || "Pathology");
     setPrice(test.price ? test.price.toString() : "");
+    setAutoCalculationEnabled(isTestAutoCalculationEnabled(test as any));
 
     // 1. Separate customLayout for the result table
     const initialLayout = test.customLayout || test.custom_layout || getCustomEditorInitialTemplate(test) || "";
@@ -1415,6 +1421,8 @@ export default function TestMasterPage() {
       comment: comment.trim() || undefined,
       notes: notes.trim() || undefined,
       field_type: isCustomEditor ? "Custom Editor" : (isSingleField ? "Single Field" : "Multiple Field"),
+      auto_calculation_enabled: autoCalculationEnabled,
+      autoCalculationEnabled,
       is_json_override: true,
     };
 
@@ -1483,6 +1491,8 @@ export default function TestMasterPage() {
         value_type: sub.valueType,
         custom_options: sub.customOptions,
         sort_order: sIdx + 1,
+        auto_calculation_enabled: autoCalculationEnabled,
+        autoCalculationEnabled,
         interpretation: safeInterpretation || undefined,
       };
 
@@ -1510,6 +1520,8 @@ export default function TestMasterPage() {
           field_type: "Single Field",
           value_type: ss.valueType,
           custom_options: ss.customOptions,
+          auto_calculation_enabled: autoCalculationEnabled,
+          autoCalculationEnabled,
           sort_order: ssIdx + 1,
         }));
       }
@@ -1536,6 +1548,8 @@ export default function TestMasterPage() {
           testCode: payload.test_code || t.testCode,
           fieldType: payload.field_type,
           field_type: payload.field_type,
+          autoCalculationEnabled,
+          auto_calculation_enabled: autoCalculationEnabled,
           customLayout: isCustomEditor ? safeCustomLayout : t.customLayout,
           custom_layout: isCustomEditor ? safeCustomLayout : t.custom_layout,
           interpretation: safeInterpretation,
@@ -2404,6 +2418,67 @@ export default function TestMasterPage() {
                     />
                   </div>
                 )}
+
+                {/* Auto Calculation Toggle (Clinical Formulas & AUTO Badge Control) */}
+                {(() => {
+                  const hasFormulaBackedParams =
+                    isParamFormulaCalculated({ name, testCode } as any) ||
+                    subTests.some(
+                      (sub) =>
+                        isParamFormulaCalculated({ name: sub.name, testCode } as any) ||
+                        (Array.isArray(sub.subTests) &&
+                          sub.subTests.some((ss) => isParamFormulaCalculated({ name: ss.name, testCode } as any)))
+                    );
+
+                  return (
+                    <div className="lg:col-span-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/30 px-4 py-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-xs text-foreground">
+                            Auto Calculation (Clinical Formulas)
+                          </span>
+                          {hasFormulaBackedParams && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                              Formula-Enabled Test
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {autoCalculationEnabled
+                            ? "ON — Derived formula parameters auto-calculate and show the AUTO badge in Enter Results."
+                            : "OFF — Automatic calculation is disabled and the AUTO badge is hidden in Enter Results."}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={`text-[11px] font-bold uppercase tracking-wider ${
+                            autoCalculationEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+                          }`}
+                        >
+                          {autoCalculationEnabled ? "ON" : "OFF"}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={autoCalculationEnabled}
+                          aria-label="Toggle Auto Calculation"
+                          data-testid="toggle-auto-calculation"
+                          onClick={() => setAutoCalculationEnabled((prev) => !prev)}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                            autoCalculationEnabled ? "bg-emerald-600" : "bg-muted-foreground/30"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition-transform ${
+                              autoCalculationEnabled ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
