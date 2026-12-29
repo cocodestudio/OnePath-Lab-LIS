@@ -7474,7 +7474,7 @@ assert(
 // 90.2 ReportA4ShimmerSkeleton Exists and Renders on Hydration
 assert(
   fullscreenPrintModalSrc.includes("export function ReportA4ShimmerSkeleton") &&
-  fullscreenPrintModalSrc.includes("isHydrating || (!activeReportData?.results || activeReportData.results.length === 0)") &&
+  fullscreenPrintModalSrc.includes("isHydrating && (!activeReportData?.results || activeReportData.results.length === 0)") &&
   fullscreenPrintModalSrc.includes("<ReportA4ShimmerSkeleton scale={isMobile ? mobileScale : zoomScale} />"),
   "[PRINT MODAL SHIMMER SKELETON] FullscreenPrintReportModal displays A4 clinical shimmer skeleton while hydrating fresh results"
 );
@@ -11366,10 +11366,91 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   assert(
     reportEditSrc142.includes("handleOpenAddTestModal") &&
     reportEditSrc142.includes("No Test Parameters Loaded on This Report") &&
-    reportEditSrc142.includes("Show Hidden Parameters") &&
+    !reportEditSrc142.includes("All Parameters Marked Hidden in Catalog") &&
+    !reportEditSrc142.includes("Show Hidden Parameters") &&
     !regPageSrc140.includes('console.error("Error updating bill in edit mode:", e);') &&
     !regPageSrc140.includes('console.error("Error updating patient in edit mode:", e);'),
-    "[FRONTEND ENTER RESULTS & EDIT BOOKING SAFETY] Enter Results renders explicit empty-state recovery + Add Test action, and Edit Booking surfaces bill/patient save failures instead of silently continuing"
+    "[FRONTEND ENTER RESULTS & EDIT BOOKING SAFETY] Enter Results renders explicit empty-state recovery + Add Test action without hidden-parameter blocking wall, and Edit Booking surfaces bill/patient save failures"
+  );
+
+  // =========================================================================
+  // MODULE 143: AUTO-SHOW ALL-HIDDEN BOOKED TESTS & ZERO ENDLESS PRINT SHIMMER
+  // =========================================================================
+  console.log("\n🩹 MODULE 143: Auto-Show All-Hidden Booked Tests & Zero Endless Print Shimmer");
+
+  const { getVisibleMainTestIds, getReportMainTestKey } = require("../src/lib/report-visibility");
+
+  // 1. All-hidden booked tests (like OPL102345 / OPL102348 in production) must auto-show
+  const oplProductionLikeResults = [
+    {
+      id: "res-fbs",
+      resultValue: "109.56",
+      test: {
+        id: "t-fbs-child",
+        name: "Fasting Blood Sugar ( FBS )",
+        isHidden: false,
+        parent: { id: "t-fbs-root", name: "Fasting Blood Sugar", isHidden: true, parent: null },
+      },
+    },
+    {
+      id: "res-ppbs",
+      resultValue: "192.54",
+      test: {
+        id: "t-ppbs-root",
+        name: "Blood Sugar PP ( BSPP )",
+        isHidden: true,
+        parent: null,
+      },
+    },
+  ];
+  const visibleRootsOpl = getVisibleMainTestIds(oplProductionLikeResults);
+  assert(
+    visibleRootsOpl.size === 0,
+    "[VISIBILITY HELPER ALL-HIDDEN] When every parameter of booked tests is hidden in catalog, visibleMainTestIds is empty so all booked tests auto-show"
+  );
+
+  // 2. Mixed panel: CBC has visible + hidden subparams; PPBS is all-hidden standalone
+  const mixedResults = [
+    { id: "r1", test: { id: "hb", name: "Hemoglobin", is_hidden: false, parent: { id: "cbc-root", name: "CBC" } } },
+    { id: "r2", test: { id: "mcv", name: "MCV", is_hidden: true, parent: { id: "cbc-root", name: "CBC" } } },
+    { id: "r3", test: { id: "baso", name: "Basophils", is_hidden: true, parent: { id: "dlc-sub", name: "DLC", parent: { id: "cbc-root", name: "CBC" } } } },
+    { id: "r4", test: { id: "ppbs", name: "Blood Sugar PP", is_hidden: true, parent: null } },
+  ];
+  const visibleRootsMixed = getVisibleMainTestIds(mixedResults);
+  const filteredMixed = mixedResults.filter((item: any) => {
+    const t = item.test;
+    const mtKey = getReportMainTestKey(t);
+    const isParamHidden = Boolean(
+      t.is_hidden || t.isHidden ||
+      t.parent?.is_hidden || t.parent?.isHidden ||
+      t.parent?.parent?.is_hidden || t.parent?.parent?.isHidden
+    );
+    if (mtKey && visibleRootsMixed.has(mtKey) && isParamHidden) return false;
+    return true;
+  });
+  assert(
+    visibleRootsMixed.has("cbc-root") &&
+    !visibleRootsMixed.has("ppbs") &&
+    filteredMixed.map((r: any) => r.test.name).join(",") === "Hemoglobin,Blood Sugar PP",
+    "[VISIBILITY HELPER MIXED] Panels with visible parameters keep individual hidden subparams (MCV, Basophils) hidden while all-hidden standalone booked test (PPBS) auto-shows"
+  );
+
+  // 3. Print modal must never stay stuck on shimmer once isHydrating becomes false
+  const fullscreenPrintSrc143 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/fullscreen-print-report-modal.tsx"),
+    "utf8"
+  );
+  const reportSheetSrc143 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/report-sheet.tsx"),
+    "utf8"
+  );
+  assert(
+    fullscreenPrintSrc143.includes("isHydrating && (!activeReportData?.results || activeReportData.results.length === 0)") &&
+    !fullscreenPrintSrc143.includes("isHydrating || (!activeReportData?.results || activeReportData.results.length === 0)") &&
+    fullscreenPrintSrc143.includes("getVisibleMainTestIds") &&
+    reportSheetSrc143.includes("getVisibleMainTestIds") &&
+    reportEditSrc142.includes("getVisibleMainTestIds"),
+    "[ZERO INFINITE SHIMMER & ALL-HIDDEN PREVIEW] Print modal only shows shimmer while isHydrating is true, and Enter Results / Print Modal / ReportSheet all auto-show all-hidden booked tests"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

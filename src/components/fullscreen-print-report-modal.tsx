@@ -33,6 +33,7 @@ import {
   type PrintSettings,
   type ReportSheetData,
 } from "@/components/report-sheet";
+import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
 import { WhatsAppQrDialog } from "@/components/whatsapp-qr-dialog";
 import { AiReportGenerationModal } from "@/components/ai-report-generation-modal";
 import { useToast } from "@/components/ui/toast";
@@ -476,12 +477,17 @@ export function FullscreenPrintReportModal({
   const activeReportData: ReportSheetData | null = useMemo(() => {
     if (!report) return null;
     const currentLab = liveLab || report.lab;
-    const filteredResults = (report.results || [])
+    const rawResults = Array.isArray(report.results) ? report.results : [];
+    const visibleMainTestIds = getVisibleMainTestIds(rawResults);
+    const filteredResults = rawResults
       .filter((item: any) => {
         const t = item?.test;
         if (!t) return false;
-        if (t.is_hidden || t.isHidden || t.parent?.is_hidden || t.parent?.isHidden || t.parent?.parent?.is_hidden || t.parent?.parent?.isHidden) {
-          return false;
+        const mtKey = getReportMainTestKey(t);
+        if (mtKey && visibleMainTestIds.has(mtKey)) {
+          if (t.is_hidden || t.isHidden || t.parent?.is_hidden || t.parent?.isHidden || t.parent?.parent?.is_hidden || t.parent?.parent?.isHidden) {
+            return false;
+          }
         }
         const mt = t.parent?.parent ? t.parent.parent : (t.parent ? t.parent : t);
         return !mt?.id || !excludedMainTestIds.includes(mt.id);
@@ -1122,8 +1128,17 @@ export function FullscreenPrintReportModal({
             {/* Live Center Sheet Viewport: Fixed fit on mobile, no horizontal drag/pan, vertically scrollable */}
             <div className="flex-1 overflow-auto sheet-pan-canvas p-2 sm:p-8 flex justify-center items-start custom-scrollbar">
               <div className="w-full flex flex-col items-center">
-                {isHydrating || (!activeReportData?.results || activeReportData.results.length === 0) ? (
+                {isHydrating && (!activeReportData?.results || activeReportData.results.length === 0) ? (
                   <ReportA4ShimmerSkeleton scale={isMobile ? mobileScale : zoomScale} />
+                ) : !activeReportData?.results || activeReportData.results.length === 0 ? (
+                  <div className="bg-card border border-border rounded-xl p-8 max-w-md w-full text-center shadow-sm my-8 space-y-2">
+                    <p className="text-sm font-semibold text-foreground">No tests available for preview</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(report?.results?.length ?? 0) > 0
+                        ? "All tests are unchecked in Tests List. Select at least one test to preview or print."
+                        : "This report does not have any test parameters attached yet."}
+                    </p>
+                  </div>
                 ) : (
                   <PaginatedReportPreview
                     ref={printRef}

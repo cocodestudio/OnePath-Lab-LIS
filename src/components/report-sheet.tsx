@@ -19,6 +19,7 @@ import { isGenuineCustomEditorTest, getDefaultUnitForTest, getDefaultRangeForTes
 import { resolveTestReferenceRange, extractPatientAgeContext, resolveReportColumnOrder, type ReportColumnKey } from "@/lib/reference-range";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { cleanPatientNameForReport } from "@/lib/patient-title-helper";
+import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
 
 interface Test { 
   id: string; name: string; category: string; price: number; unit: string; 
@@ -597,15 +598,18 @@ export function buildReportBlocks(
   };
 
   // Only include parameters with entered results (blank ones are hidden from the final report)
-  // and exclude any parameters hidden in the test catalog layout
-  const activeResults = (report.results || []).filter((item) => {
+  // and exclude hidden sub-parameters inside panels that still have visible parameters
+  const rawResults = report.results || [];
+  const visibleMainTestIds = getVisibleMainTestIds(rawResults);
+  const activeResults = rawResults.filter((item) => {
     if (!item || !item.test) return false;
+    const mtKey = getReportMainTestKey(item.test);
     const isParamHidden = Boolean(
       item.test.is_hidden || item.test.isHidden || 
       item.test.parent?.is_hidden || item.test.parent?.isHidden ||
       item.test.parent?.parent?.is_hidden || item.test.parent?.parent?.isHidden
     );
-    if (isParamHidden) return false;
+    if (mtKey && visibleMainTestIds.has(mtKey) && isParamHidden) return false;
     if (isSampleOrTemplate) return true;
     const val = item.resultValue ?? (item as any).result_value;
     return !isBlankValue(val);

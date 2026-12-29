@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
 import { matchMachineParamToTest, normalizeMachineParamValue } from "@/lib/machine-param-matcher";
+import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
 import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
@@ -197,7 +198,6 @@ function ResultEntryContent() {
   const [expandedTests, setExpandedTests] = useState<Record<string, boolean>>({});
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [showHiddenParams, setShowHiddenParams] = useState(false);
 
   // Memoized set of all calculated parameter IDs
   const calculatedParamIds = useMemo(() => {
@@ -553,7 +553,6 @@ function ResultEntryContent() {
       setParamRemarks({});
       setShowParamRemark({});
       setTestNotes({});
-      setShowHiddenParams(false);
       setMachineResults([]);
       setIsMachineModalOpen(false);
       setError(null);
@@ -1618,18 +1617,22 @@ function ResultEntryContent() {
       return 0;
     });
 
+    const visibleMainTestIds = getVisibleMainTestIds(sortedResults);
+
     sortedResults.forEach((item) => {
       if (!item) return;
       const t = item.test;
       if (!t) return;
 
-      // Filter out hidden parameters according to catalog layout preferences (unless user opted to recover hidden params)
+      // Filter out hidden parameters within panels that have visible parameters;
+      // if all parameters of a booked test are hidden in catalog, auto-show them immediately.
+      const mtKey = getReportMainTestKey(t);
       const isParamHidden = Boolean(
         t.is_hidden || t.isHidden ||
         t.parent?.is_hidden || t.parent?.isHidden ||
         t.parent?.parent?.is_hidden || t.parent?.parent?.isHidden
       );
-      if (!showHiddenParams) {
+      if (mtKey && visibleMainTestIds.has(mtKey)) {
         if (isParamHidden) {
           return; // Strictly hide parameter from Enter Results
         }
@@ -1724,7 +1727,7 @@ function ResultEntryContent() {
           { name: b.mainTestName || "", category: catB }
         );
       });
-  }, [report, showHiddenParams]);
+  }, [report]);
 
   if (loading) {
     return (
@@ -2124,38 +2127,22 @@ function ResultEntryContent() {
                 </div>
                 <div className="max-w-md mx-auto space-y-1.5">
                   <h3 className="text-base font-semibold text-foreground">
-                    {Array.isArray(report?.results) && report.results.length > 0
-                      ? "All Parameters Marked Hidden in Catalog"
-                      : "No Test Parameters Loaded on This Report"}
+                    No Test Parameters Loaded on This Report
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    {Array.isArray(report?.results) && report.results.length > 0
-                      ? `${report.results.length} parameter row(s) exist on this report, but they are currently hidden in your Test Catalog settings.`
-                      : "This report has no active investigation parameters yet. Reload to recover booked tests or add tests directly below."}
+                    This report has no active investigation parameters yet. Reload to recover booked tests or add tests directly below.
                   </p>
                 </div>
                 <div className="flex items-center justify-center gap-3 flex-wrap pt-1">
-                  {Array.isArray(report?.results) && report.results.length > 0 && !showHiddenParams ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setShowHiddenParams(true)}
-                      className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Show Hidden Parameters</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => fetchReport()}
-                      className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Reload Tests</span>
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fetchReport()}
+                    className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Reload Tests</span>
+                  </Button>
                   <Button
                     type="button"
                     onClick={handleOpenAddTestModal}
