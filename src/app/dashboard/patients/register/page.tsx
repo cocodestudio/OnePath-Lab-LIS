@@ -59,7 +59,7 @@ import {
 import dynamic from "next/dynamic";
 import { fetchFromLaravel, getStoredUser, getStoredToken, getAuthBaseUrl, updateStoredUser, clearApiCache, prependToApiCache, markApiCacheStale } from "@/lib/api-client";
 import { fetchPickerTestsFast, getCachedPickerTestsSync, savePickerTestsCache } from "@/lib/test-catalog-cache";
-import { hasPermission, isReadOnlyUser } from "@/lib/permissions";
+import { hasModuleAccess, hasPermission, isReadOnlyUser } from "@/lib/permissions";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "@/lib/test-catalog-search";
 import {
   resolveRateListTestPrice,
@@ -647,13 +647,13 @@ function RegisterPatientPage() {
   const selectedB2bCenter = useMemo(() => {
     const stored = typeof window !== "undefined" ? getStoredUser() : null;
     const rawRole = ((stored?.role || currentUserRole || "") as string).toUpperCase().trim();
-    if (rawRole === "COLLECTION_CENTER" || rawRole === "COLLECTION_CENTRE" || rawRole === "RECEPTIONIST" || rawRole === "B2B") {
+    if (rawRole === "COLLECTION_CENTER" || rawRole === "COLLECTION_CENTRE" || rawRole === "B2B") {
       return null;
     }
-    if (isB2B || isCollectionCenter || isReceptionist) return null;
+    if (isB2B || isCollectionCenter) return null;
     const parentLabName = labInfo?.name || stored?.lab_name || stored?.lab?.name || "";
     return resolveB2bPartnerBySelection(collectionCentersList, collectedAtSelect, parentLabName);
-  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter, isReceptionist, currentUserRole, labInfo]);
+  }, [collectedAtSelect, collectionCentersList, isB2B, isCollectionCenter, currentUserRole, labInfo]);
 
   // Matches any Collection Center OR B2B Partner from collectionCentersList using strict exact matching
   const selectedMatchedCenter = useMemo(() => {
@@ -1194,20 +1194,20 @@ function RegisterPatientPage() {
               : `${collectedAtSelect || "Main Lab"} (${collectedBySelect || "Self / Lab Staff"})`)),
         collected_by: collectedBySelect || null,
         collectedBy: collectedBySelect || null,
-        b2b_user_id: (!isCollectionCenter && !isReceptionist && selectedB2bCenter) ? selectedB2bCenter.id : undefined,
-        b2bUserId: (!isCollectionCenter && !isReceptionist && selectedB2bCenter) ? selectedB2bCenter.id : undefined,
+        b2b_user_id: (!isCollectionCenter && !isB2B && selectedB2bCenter) ? selectedB2bCenter.id : undefined,
+        b2bUserId: (!isCollectionCenter && !isB2B && selectedB2bCenter) ? selectedB2bCenter.id : undefined,
         collection_center_id: (isCollectionCenter && getStoredUser())
           ? getStoredUser().id
-          : (!isCollectionCenter && !isReceptionist && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+          : (!isCollectionCenter && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
             ? selectedMatchedCenter.id
             : undefined,
         collectionCenterId: (isCollectionCenter && getStoredUser())
           ? getStoredUser().id
-          : (!isCollectionCenter && !isReceptionist && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+          : (!isCollectionCenter && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
             ? selectedMatchedCenter.id
             : undefined,
         meta: {
-          ...((!isCollectionCenter && !isReceptionist && selectedB2bCenter) ? {
+          ...((!isCollectionCenter && !isB2B && selectedB2bCenter) ? {
             b2b_user_id: selectedB2bCenter.id,
             b2bUserId: selectedB2bCenter.id,
             b2b_name: selectedB2bCenter.name,
@@ -1219,7 +1219,7 @@ function RegisterPatientPage() {
             created_by_role: "B2B",
             createdByRole: "B2B",
           } : {}),
-          ...((!isCollectionCenter && !isReceptionist && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+          ...((!isCollectionCenter && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
             collection_center_id: selectedMatchedCenter.id,
             collectionCenterId: selectedMatchedCenter.id,
             collection_center_name: selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name,
@@ -1240,12 +1240,17 @@ function RegisterPatientPage() {
             createdByRole: "COLLECTION_CENTER",
           } : {}),
           ...(isReceptionist && getStoredUser() ? {
-            created_by_id: getStoredUser().id,
-            createdById: getStoredUser().id,
-            created_by_name: getStoredUser().name,
-            createdByName: getStoredUser().name,
-            created_by_role: "RECEPTIONIST",
-            createdByRole: "RECEPTIONIST",
+            registered_by_user_id: getStoredUser().id,
+            registered_by_role: "RECEPTIONIST",
+            registered_by_name: getStoredUser().name,
+            ...(!selectedB2bCenter && !(selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+              created_by_id: getStoredUser().id,
+              createdById: getStoredUser().id,
+              created_by_name: getStoredUser().name,
+              createdByName: getStoredUser().name,
+              created_by_role: "RECEPTIONIST",
+              createdByRole: "RECEPTIONIST",
+            } : {}),
           } : {}),
         },
       };
@@ -1537,7 +1542,9 @@ function RegisterPatientPage() {
         fetchPickerTestsFast(),
         fetchFromLaravel("/doctors?filter=all&include_inactive=1"),
         fetchFromLaravel("/lab", { skipCache: true }),
-        fetchFromLaravel("/collection-centers"),
+        hasModuleAccess(getStoredUser(), "mod_settings")
+          ? fetchFromLaravel("/collection-centers")
+          : fetchFromLaravel("/collection-centers/intake-options"),
         fetchFromLaravel("/outsource/partner-labs"),
         fetchFromLaravel("/rate-lists/my-rate-list"),
         fetchFromLaravel("/rate-lists/patient/my-available", { skipCache: true }),
@@ -2594,16 +2601,16 @@ function RegisterPatientPage() {
             registeredAtTime: effectiveRegistrationDateTime,
             registration_date_time: effectiveRegistrationDateTime,
             created_at: effectiveRegistrationDateTime,
-            b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : (newPatient?.meta?.collection_center_id || null),
             collectionCenterId: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : (newPatient?.meta?.collectionCenterId || null),
             vial_barcode: joinedBarcodes,
@@ -2619,7 +2626,7 @@ function RegisterPatientPage() {
               ageDays: ageDays ? parseInt(ageDays) || 0 : 0,
               vial_barcode: joinedBarcodes,
               vial_barcodes: effectiveVialBarcodes,
-              ...((!isCollectionCenterUser && !isReceptionistUser && !isB2BUser && selectedB2bCenter) ? {
+              ...((!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? {
                 b2b_user_id: selectedB2bCenter.id,
                 b2bUserId: selectedB2bCenter.id,
                 b2b_name: selectedB2bCenter.name,
@@ -2631,7 +2638,7 @@ function RegisterPatientPage() {
                 created_by_role: "B2B",
                 createdByRole: "B2B",
               } : {}),
-              ...((!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+              ...((!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
                 collection_center_id: selectedMatchedCenter.id,
                 collectionCenterId: selectedMatchedCenter.id,
                 collection_center_name: selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name,
@@ -2652,12 +2659,17 @@ function RegisterPatientPage() {
                 createdByRole: "COLLECTION_CENTER",
               } : {}),
               ...(isReceptionistUser && storedUser ? {
-                created_by_id: storedUser.id,
-                createdById: storedUser.id,
-                created_by_name: storedUser.name,
-                createdByName: storedUser.name,
-                created_by_role: "RECEPTIONIST",
-                createdByRole: "RECEPTIONIST",
+                registered_by_user_id: storedUser.id,
+                registered_by_role: "RECEPTIONIST",
+                registered_by_name: storedUser.name,
+                ...(!selectedB2bCenter && !(selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+                  created_by_id: storedUser.id,
+                  createdById: storedUser.id,
+                  created_by_name: storedUser.name,
+                  createdByName: storedUser.name,
+                  created_by_role: "RECEPTIONIST",
+                  createdByRole: "RECEPTIONIST",
+                } : {}),
               } : {}),
             },
             aadhaar_no: aadhaarNo.trim() || null,
@@ -2718,16 +2730,16 @@ function RegisterPatientPage() {
             registeredAtTime: effectiveRegistrationDateTime,
             registration_date_time: effectiveRegistrationDateTime,
             created_at: effectiveRegistrationDateTime,
-            b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : null,
             collectionCenterId: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : null,
             vialBarcode: joinedBarcodes,
@@ -2742,7 +2754,7 @@ function RegisterPatientPage() {
               ageDays: ageDays ? parseInt(ageDays) || 0 : 0,
               vial_barcode: joinedBarcodes,
               vial_barcodes: effectiveVialBarcodes,
-              ...((!isCollectionCenterUser && !isReceptionistUser && !isB2BUser && selectedB2bCenter) ? {
+              ...((!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? {
                 b2b_user_id: selectedB2bCenter.id,
                 b2bUserId: selectedB2bCenter.id,
                 b2b_name: selectedB2bCenter.name,
@@ -2754,7 +2766,7 @@ function RegisterPatientPage() {
                 created_by_role: "B2B",
                 createdByRole: "B2B",
               } : {}),
-              ...((!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+              ...((!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
                 collection_center_id: selectedMatchedCenter.id,
                 collectionCenterId: selectedMatchedCenter.id,
                 collection_center_name: selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name,
@@ -2775,12 +2787,17 @@ function RegisterPatientPage() {
                 createdByRole: "COLLECTION_CENTER",
               } : {}),
               ...(isReceptionistUser && storedUser ? {
-                created_by_id: storedUser.id,
-                createdById: storedUser.id,
-                created_by_name: storedUser.name,
-                createdByName: storedUser.name,
-                created_by_role: "RECEPTIONIST",
-                createdByRole: "RECEPTIONIST",
+                registered_by_user_id: storedUser.id,
+                registered_by_role: "RECEPTIONIST",
+                registered_by_name: storedUser.name,
+                ...(!selectedB2bCenter && !(selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+                  created_by_id: storedUser.id,
+                  createdById: storedUser.id,
+                  created_by_name: storedUser.name,
+                  createdByName: storedUser.name,
+                  created_by_role: "RECEPTIONIST",
+                  createdByRole: "RECEPTIONIST",
+                } : {}),
               } : {}),
             },
             aadhaarNo: aadhaarNo.trim() || null,
@@ -2851,7 +2868,7 @@ function RegisterPatientPage() {
           ageDays: ageDays ? parseInt(ageDays) || 0 : 0,
           vial_barcode: joinedBarcodes,
           vial_barcodes: effectiveVialBarcodes,
-          ...((!isCollectionCenterUser && !isReceptionistUser && !isB2BUser && selectedB2bCenter) ? {
+          ...((!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? {
             b2b_user_id: selectedB2bCenter.id,
             b2bUserId: selectedB2bCenter.id,
             b2b_name: selectedB2bCenter.name,
@@ -2877,12 +2894,17 @@ function RegisterPatientPage() {
             createdByRole: "COLLECTION_CENTER",
           } : {}),
           ...(isReceptionistUser && storedUser ? {
-            created_by_id: storedUser.id,
-            createdById: storedUser.id,
-            created_by_name: storedUser.name,
-            createdByName: storedUser.name,
-            created_by_role: "RECEPTIONIST",
-            createdByRole: "RECEPTIONIST",
+            registered_by_user_id: storedUser.id,
+            registered_by_role: "RECEPTIONIST",
+            registered_by_name: storedUser.name,
+            ...(!selectedB2bCenter && !(selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+              created_by_id: storedUser.id,
+              createdById: storedUser.id,
+              created_by_name: storedUser.name,
+              createdByName: storedUser.name,
+              created_by_role: "RECEPTIONIST",
+              createdByRole: "RECEPTIONIST",
+            } : {}),
           } : {}),
         },
       };
@@ -3422,25 +3444,21 @@ function RegisterPatientPage() {
       if (isEditMode && (currentBillId || existingReport?.id) && !needsNewInHouseReport) {
         // EDIT MODE: Update existing bill and report records
         if (currentBillId) {
-          try {
-            const updatedBill = await fetchFromLaravel(`/bills/${currentBillId}`, {
-              method: "PUT",
-              body: JSON.stringify({
-                test_ids: validTestIds,
-                total: grandTotal,
-                discount: computedDiscount,
-                paid_amount: computedPaid,
-                paidAmount: computedPaid,
-                payment_mode: effectivePaymentMode,
-                paymentMode: effectivePaymentMode,
-                status: computedStatus,
-              }),
-            });
-            setExistingBill(updatedBill);
-            assignedBillCustomId = updatedBill.custom_id || updatedBill.customId || existingBill?.custom_id || existingBill?.customId || "INV-UPDATED";
-          } catch (e) {
-            console.error("Error updating bill in edit mode:", e);
-          }
+          const updatedBill = await fetchFromLaravel(`/bills/${currentBillId}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              test_ids: validTestIds,
+              total: grandTotal,
+              discount: computedDiscount,
+              paid_amount: computedPaid,
+              paidAmount: computedPaid,
+              payment_mode: effectivePaymentMode,
+              paymentMode: effectivePaymentMode,
+              status: computedStatus,
+            }),
+          });
+          setExistingBill(updatedBill);
+          assignedBillCustomId = updatedBill.custom_id || updatedBill.customId || existingBill?.custom_id || existingBill?.customId || "INV-UPDATED";
         }
 
         if (existingReport?.id) {
@@ -3454,6 +3472,8 @@ function RegisterPatientPage() {
                   ...(existingReport.meta || {}),
                   registered_at_time: effectiveRegistrationDateTime,
                   registeredAtTime: effectiveRegistrationDateTime,
+                  booked_test_ids: validTestIds,
+                  bookedTestIds: validTestIds,
                   billed_test_codes: billedTestCodesSnapshot,
                   billedTestCodes: billedTestCodesSnapshot,
                   package_details: pkgDetailsPayload,
@@ -3473,27 +3493,24 @@ function RegisterPatientPage() {
 
         let updatedOutsourceMetaBill: any = newPatient?.meta?.outsource_bill;
         if (hasOutsource) {
-          try {
-            const outsourceRes = await fetchFromLaravel("/outsource-cases", {
-              method: "POST",
-              body: JSON.stringify({
-                patient_id: newPatient.id,
-                is_pure_outsource: isPureOutsource,
-                partner_lab: finalPartnerLab,
-                notes: outsourceNotes,
-                tests: selectedOutsourceTests,
-                total: grandTotal,
-                discount: computedDiscount,
-                paid_amount: computedPaid,
-                payment_mode: effectivePaymentMode,
-                status: computedStatus,
-              }),
-            });
-            if (outsourceRes?.patient?.meta?.outsource_bill) {
-              updatedOutsourceMetaBill = outsourceRes.patient.meta.outsource_bill;
-            }
-          } catch (e) {
-            console.error("Error linking outsource tests in edit mode:", e);
+          const outsourceRes = await fetchFromLaravel("/outsource-cases", {
+            method: "POST",
+            body: JSON.stringify({
+              patient_id: newPatient.id,
+              is_pure_outsource: isPureOutsource,
+              partner_lab: finalPartnerLab,
+              notes: outsourceNotes,
+              tests: selectedOutsourceTests,
+              total: grandTotal,
+              discount: computedDiscount,
+              paid_amount: computedPaid,
+              payment_mode: effectivePaymentMode,
+              status: computedStatus,
+            }),
+          });
+          const savedOutBill = outsourceRes?.patient?.meta?.outsource_bill ?? outsourceRes?.patient?.meta?.outsourceBill;
+          if (savedOutBill) {
+            updatedOutsourceMetaBill = savedOutBill;
           }
         }
 
@@ -3557,17 +3574,13 @@ function RegisterPatientPage() {
           },
         };
 
-        try {
-          const updatedPatientRes = await fetchFromLaravel(`/patients/${newPatient.id}`, {
-            method: "PUT",
-            body: JSON.stringify(updatePatientPayload),
-          });
-          const freshPat = updatedPatientRes || { ...newPatient, ...updatePatientPayload };
-          setNewPatient(freshPat);
-          prependToApiCache("/patients", freshPat, "lis_cached_patients");
-        } catch (e) {
-          console.error("Error updating patient in edit mode:", e);
-        }
+        const updatedPatientRes = await fetchFromLaravel(`/patients/${newPatient.id}`, {
+          method: "PUT",
+          body: JSON.stringify(updatePatientPayload),
+        });
+        const freshPat = updatedPatientRes || { ...newPatient, ...updatePatientPayload };
+        setNewPatient(freshPat);
+        prependToApiCache("/patients", freshPat, "lis_cached_patients");
 
         markApiCacheStale("/patients");
         markApiCacheStale("/reports");
@@ -3634,16 +3647,16 @@ function RegisterPatientPage() {
             vial_barcode: joinedBarcodes,
             vialBarcode: joinedBarcodes,
             vial_barcodes: activeVialBarcodes,
-            b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : null,
             collectionCenterId: (isCollectionCenterUser && storedUser)
               ? storedUser.id
-              : (!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
+              : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
                 ? selectedMatchedCenter.id
                 : null,
             meta: {
@@ -3656,7 +3669,7 @@ function RegisterPatientPage() {
               ageDays: ageDays ? parseInt(ageDays) || 0 : 0,
               vial_barcode: joinedBarcodes,
               vial_barcodes: activeVialBarcodes,
-              ...((!isCollectionCenterUser && !isReceptionistUser && !isB2BUser && selectedB2bCenter) ? {
+              ...((!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? {
                 b2b_user_id: selectedB2bCenter.id,
                 b2bUserId: selectedB2bCenter.id,
                 b2b_name: selectedB2bCenter.name,
@@ -3668,12 +3681,25 @@ function RegisterPatientPage() {
                 created_by_role: "B2B",
                 createdByRole: "B2B",
               } : {}),
-              ...((!isCollectionCenterUser && !isReceptionistUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+              ...((!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
                 collection_center_id: selectedMatchedCenter.id,
                 collectionCenterId: selectedMatchedCenter.id,
                 collection_center_name: selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name,
                 center_code: selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode || "",
                 centerCode: selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode || "",
+              } : {}),
+              ...(isReceptionistUser && storedUser ? {
+                registered_by_user_id: storedUser.id,
+                registered_by_role: "RECEPTIONIST",
+                registered_by_name: storedUser.name,
+                ...(!selectedB2bCenter && !(selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))) ? {
+                  created_by_id: storedUser.id,
+                  createdById: storedUser.id,
+                  created_by_name: storedUser.name,
+                  createdByName: storedUser.name,
+                  created_by_role: "RECEPTIONIST",
+                  createdByRole: "RECEPTIONIST",
+                } : {}),
               } : {}),
             },
           },
@@ -4970,6 +4996,30 @@ function RegisterPatientPage() {
                           disabled={registering || (!!newPatient && !isEditMode)}
                           error={!!fieldErrors.collectedAt}
                         />
+                        {selectedB2bCenter ? (
+                          <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                            <span>
+                              Linked to B2B Portal:{" "}
+                              <strong className="font-semibold">
+                                {selectedB2bCenter.name || selectedB2bCenter.lab_name || selectedB2bCenter.labName}
+                              </strong>
+                            </span>
+                          </p>
+                        ) : selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")) ? (
+                          <p className="text-[11px] font-medium text-sky-700 dark:text-sky-400 flex items-center gap-1.5 mt-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-sky-500 shrink-0" />
+                            <span>
+                              Linked to Collection Center:{" "}
+                              <strong className="font-semibold">
+                                {selectedMatchedCenter.lab_name || selectedMatchedCenter.labName || selectedMatchedCenter.name}
+                              </strong>
+                              {(selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode)
+                                ? ` (${selectedMatchedCenter.center_code || selectedMatchedCenter.centerCode})`
+                                : ""}
+                            </span>
+                          </p>
+                        ) : null}
                         {fieldErrors.collectedAt && (
                           <p className="text-xs text-rose-500 font-semibold flex items-center gap-1 mt-1 animate-shake">
                             <AlertCircle className="h-3.5 w-3.5 shrink-0" />

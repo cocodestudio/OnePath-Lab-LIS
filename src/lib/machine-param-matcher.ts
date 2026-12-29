@@ -106,52 +106,52 @@ export function matchMachineParamToTest(paramKey: string, testName: string): boo
     return name.includes("hct") || name.includes("pcv") || name.includes("packed cell") || name.includes("hematocrit");
   }
 
-  if (param === "NEU%") {
-    if (name.includes("absolute") || name.includes("anc") || name.includes("ratio") || name.includes("nlr") || name.includes("neu#")) {
+  if (param === "NEU%" || param === "NEUT%" || param === "NEUTP") {
+    if (name.includes("absolute") || name.includes("anc") || name.includes("ratio") || name.includes("nlr") || name.includes("neu#") || name.includes("neuta")) {
       return false;
     }
     return name.includes("neutrophil") || name.includes("granulocyte") || name.includes("polymorph");
   }
 
-  if (param === "LYM%") {
-    if (name.includes("absolute") || name.includes("alc") || name.includes("ratio") || name.includes("nlr") || name.includes("lym#")) {
+  if (param === "LYM%" || param === "LYMPH%" || param === "LYMP") {
+    if (name.includes("absolute") || name.includes("alc") || name.includes("ratio") || name.includes("nlr") || name.includes("lym#") || name.includes("lyma")) {
       return false;
     }
     return name.includes("lymphocyte");
   }
 
-  if (param === "MON%") {
-    if (name.includes("absolute") || name.includes("amc") || name.includes("mon#")) return false;
+  if (param === "MON%" || param === "MONO%" || param === "MONOP") {
+    if (name.includes("absolute") || name.includes("amc") || name.includes("mon#") || name.includes("monoa")) return false;
     return name.includes("monocyte");
   }
 
-  if (param === "EOS%") {
-    if (name.includes("absolute") || name.includes("aec") || name.includes("eos#")) return false;
+  if (param === "EOS%" || param === "EOSP") {
+    if (name.includes("absolute") || name.includes("aec") || name.includes("eos#") || name.includes("eosa")) return false;
     return name.includes("eosinophil");
   }
 
-  if (param === "BAS%") {
-    if (name.includes("absolute") || name.includes("abc") || name.includes("bas#")) return false;
+  if (param === "BAS%" || param === "BASO%" || param === "BASOP") {
+    if (name.includes("absolute") || name.includes("abc") || name.includes("bas#") || name.includes("basoa")) return false;
     return name.includes("basophil");
   }
 
-  if (param === "NEU#" || param === "ANC") {
+  if (param === "NEU#" || param === "NEUTA" || param === "ANC") {
     return name.includes("neu#") || (name.includes("absolute") && (name.includes("neutrophil") || name.includes("granulocyte") || name.includes("anc")));
   }
 
-  if (param === "LYM#" || param === "ALC") {
+  if (param === "LYM#" || param === "LYMA" || param === "ALC") {
     return name.includes("lym#") || (name.includes("absolute") && (name.includes("lymphocyte") || name.includes("alc")));
   }
 
-  if (param === "MON#" || param === "AMC") {
+  if (param === "MON#" || param === "MONOA" || param === "AMC") {
     return name.includes("mon#") || (name.includes("absolute") && (name.includes("monocyte") || name.includes("amc")));
   }
 
-  if (param === "EOS#" || param === "AEC") {
+  if (param === "EOS#" || param === "EOSA" || param === "AEC") {
     return name.includes("eos#") || (name.includes("absolute") && (name.includes("eosinophil") || name.includes("aec")));
   }
 
-  if (param === "BAS#" || param === "ABC") {
+  if (param === "BAS#" || param === "BASOA" || param === "ABC") {
     return name.includes("bas#") || (name.includes("absolute") && (name.includes("basophil") || name.includes("abc")));
   }
 
@@ -159,13 +159,13 @@ export function matchMachineParamToTest(paramKey: string, testName: string): boo
     return name.includes("rdwi");
   }
 
-  if (param === "RDW-CV") {
-    if (name.includes("rdwi") || name.includes("rdw-sd")) return false;
+  if (param === "RDW-CV" || param === "RDW_CV" || param === "RDWCV") {
+    if (name.includes("rdwi") || name.includes("rdw-sd") || name.includes("rdwsd")) return false;
     return name.includes("rdw-cv") || (name.includes("rdw") && !name.includes("sd")) || name.includes("red cell distribution");
   }
 
-  if (param === "RDW-SD") {
-    return name.includes("rdw-sd");
+  if (param === "RDW-SD" || param === "RDW_SD" || param === "RDWSD") {
+    return name.includes("rdw-sd") || name.includes("rdwsd");
   }
 
   if (param === "MENTZR" || param === "MENTZER") {
@@ -301,6 +301,25 @@ export function normalizeMachineParamValue(
         cleanVal = (numWbc / 1000).toFixed(2);
       } else if (!wantsThousands && numWbc < 100) {
         cleanVal = String(Math.round(numWbc * 1000));
+      }
+    }
+  }
+
+  // Absolute Leukocyte Counts (ANC, ALC, AMC, AEC, ABC): support both 10^3/uL (10^9/L) and /cumm
+  if (
+    keyUpper === "NEU#" || keyUpper === "NEUTA" || keyUpper === "ANC" ||
+    keyUpper === "LYM#" || keyUpper === "LYMA" || keyUpper === "ALC" ||
+    keyUpper === "MON#" || keyUpper === "MONOA" || keyUpper === "AMC" ||
+    keyUpper === "EOS#" || keyUpper === "EOSA" || keyUpper === "AEC" ||
+    keyUpper === "BAS#" || keyUpper === "BASOA" || keyUpper === "ABC"
+  ) {
+    const numAbs = parseFloat(cleanVal);
+    const wantsThousands = unitLower.includes("10^3") || unitLower.includes("10^9") || unitLower.includes("10³") || (!Number.isNaN(maxRef) && maxRef > 0 && maxRef <= 50);
+    if (!Number.isNaN(numAbs) && numAbs > 0) {
+      if (wantsThousands && numAbs >= 50) {
+        cleanVal = (numAbs / 1000).toFixed(2);
+      } else if (!wantsThousands && numAbs < 50) {
+        cleanVal = String(Math.round(numAbs * 1000));
       }
     }
   }

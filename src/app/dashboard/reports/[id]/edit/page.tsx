@@ -197,6 +197,7 @@ function ResultEntryContent() {
   const [expandedTests, setExpandedTests] = useState<Record<string, boolean>>({});
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [showHiddenParams, setShowHiddenParams] = useState(false);
 
   // Memoized set of all calculated parameter IDs
   const calculatedParamIds = useMemo(() => {
@@ -414,12 +415,15 @@ function ResultEntryContent() {
       const remainder = Math.max(0, Math.round((100 - nlSum) * 10) / 10);
 
       // Check if machine explicitly supplied separate EOS, BAS, and MON
-      const hasMachineEos = params["EOS%"] !== undefined && parseFloat(String((params["EOS%"] as any)?.value ?? params["EOS%"])) >= 0;
-      const hasMachineBas = params["BAS%"] !== undefined && parseFloat(String((params["BAS%"] as any)?.value ?? params["BAS%"])) >= 0;
-      const hasMachineMon = params["MON%"] !== undefined && parseFloat(String((params["MON%"] as any)?.value ?? params["MON%"])) >= 0;
+      const rawEos = params["EOS%"] ?? params["EOSP"];
+      const rawBas = params["BAS%"] ?? params["BASOP"];
+      const rawMon = params["MON%"] ?? params["MONOP"];
+      const hasMachineEos = rawEos !== undefined && parseFloat(String((rawEos as any)?.value ?? rawEos)) >= 0;
+      const hasMachineBas = rawBas !== undefined && parseFloat(String((rawBas as any)?.value ?? rawBas)) >= 0;
+      const hasMachineMon = rawMon !== undefined && parseFloat(String((rawMon as any)?.value ?? rawMon)) >= 0;
 
-      let eosVal = hasMachineEos ? parseFloat(String((params["EOS%"] as any)?.value ?? params["EOS%"])) : 0;
-      let basVal = hasMachineBas ? parseFloat(String((params["BAS%"] as any)?.value ?? params["BAS%"])) : 0;
+      let eosVal = hasMachineEos ? parseFloat(String((rawEos as any)?.value ?? rawEos)) : 0;
+      let basVal = hasMachineBas ? parseFloat(String((rawBas as any)?.value ?? rawBas)) : 0;
 
       if (!hasMachineEos && eosItem) {
         if (remainder >= 6) {
@@ -461,6 +465,7 @@ function ResultEntryContent() {
         (tName.includes("neutrophil") || tName.includes("polymorph") || tName.includes("lymphocyte") ||
           tName.includes("eosinophil") || tName.includes("monocyte") || tName.includes("basophil")) &&
         !tName.includes("absolute") && !tName.includes("anc") && !tName.includes("alc") &&
+        !tName.includes("aec") && !tName.includes("amc") && !tName.includes("abc") &&
         (test.unit === "%" || !test.unit || test.unit === "")
       ) {
         if (newValues[item.id] !== undefined && newValues[item.id] !== "") {
@@ -472,9 +477,10 @@ function ResultEntryContent() {
       }
     }
 
-    if (dlcItems.length >= 2) {
+    if (dlcItems.length >= 2 && neuVal > 0 && lymVal > 0) {
       const currentSum = dlcItems.reduce((acc, it) => acc + it.val, 0);
-      if (Math.abs(currentSum - 100) > 0.05 && currentSum > 0) {
+      // Only adjust small rounding drift (<= 5%); never rescale incomplete/partial DLC subsets
+      if (Math.abs(currentSum - 100) > 0.05 && Math.abs(currentSum - 100) <= 5 && currentSum > 0) {
         let runningTotal = 0;
         dlcItems.forEach((it, idx) => {
           if (idx < dlcItems.length - 1) {
@@ -547,6 +553,7 @@ function ResultEntryContent() {
       setParamRemarks({});
       setShowParamRemark({});
       setTestNotes({});
+      setShowHiddenParams(false);
       setMachineResults([]);
       setIsMachineModalOpen(false);
       setError(null);
@@ -1616,14 +1623,16 @@ function ResultEntryContent() {
       const t = item.test;
       if (!t) return;
 
-      // Filter out hidden parameters according to catalog layout preferences
+      // Filter out hidden parameters according to catalog layout preferences (unless user opted to recover hidden params)
       const isParamHidden = Boolean(
         t.is_hidden || t.isHidden ||
         t.parent?.is_hidden || t.parent?.isHidden ||
         t.parent?.parent?.is_hidden || t.parent?.parent?.isHidden
       );
-      if (isParamHidden) {
-        return; // Strictly hide parameter from Enter Results
+      if (!showHiddenParams) {
+        if (isParamHidden) {
+          return; // Strictly hide parameter from Enter Results
+        }
       }
 
       const mt = t.parent?.parent ? t.parent.parent : (t.parent ? t.parent : t);
@@ -1715,7 +1724,7 @@ function ResultEntryContent() {
           { name: b.mainTestName || "", category: catB }
         );
       });
-  }, [report]);
+  }, [report, showHiddenParams]);
 
   if (loading) {
     return (
@@ -2065,8 +2074,19 @@ function ResultEntryContent() {
             </div>
           </div>
 
-          {/* View Details Button beside patient name */}
-          <div className="flex items-center gap-3 w-full md:w-auto">
+          {/* View Details & Add Test Buttons beside patient name */}
+          <div className="flex items-center gap-2.5 w-full md:w-auto flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleOpenAddTestModal}
+              disabled={modifyingTest}
+              className="h-9 px-3.5 gap-1.5 font-bold text-xs border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary cursor-pointer shadow-xs"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Test</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -2097,6 +2117,57 @@ function ResultEntryContent() {
             )}
 
             {/* Main Tests Groups with Subgroup Headers, Parameter Remarks and Test Meta (Notes/Remarks/Advices) */}
+            {mainGroups.length === 0 && (
+              <div className="bg-card border border-border rounded-xl p-8 text-center space-y-4 shadow-card">
+                <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                  <AlertCircle className="h-6 w-6" />
+                </div>
+                <div className="max-w-md mx-auto space-y-1.5">
+                  <h3 className="text-base font-semibold text-foreground">
+                    {Array.isArray(report?.results) && report.results.length > 0
+                      ? "All Parameters Marked Hidden in Catalog"
+                      : "No Test Parameters Loaded on This Report"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {Array.isArray(report?.results) && report.results.length > 0
+                      ? `${report.results.length} parameter row(s) exist on this report, but they are currently hidden in your Test Catalog settings.`
+                      : "This report has no active investigation parameters yet. Reload to recover booked tests or add tests directly below."}
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-3 flex-wrap pt-1">
+                  {Array.isArray(report?.results) && report.results.length > 0 && !showHiddenParams ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowHiddenParams(true)}
+                      className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Show Hidden Parameters</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fetchReport()}
+                      className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Reload Tests</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    onClick={handleOpenAddTestModal}
+                    disabled={modifyingTest}
+                    className="h-9 px-4 gap-1.5 font-semibold text-xs cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Test to Report</span>
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="space-y-6">
               {mainGroups.map((group) => {
                 const allCustomEditor = group.sections.every(sec => sec.items.every(item => isGenuineCustomEditorTest(item.test)));

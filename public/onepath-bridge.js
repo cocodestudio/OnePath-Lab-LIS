@@ -324,8 +324,8 @@ function parseAndSendToCloud(rawData, connectionType) {
                     continue;
                 }
 
-                // Skip histogram threshold lines and internal channel markers
-                if (nameToken.includes('LINE') || loinc.startsWith('150') || loinc.startsWith('151') || nameToken.includes('HISTOGRAM') || nameToken.includes('BMP')) {
+                // Skip text flags, histogram threshold lines, and internal channel markers
+                if (parts[2] === 'TX' || nameToken.endsWith('FLAG') || nameToken.includes('LINE') || loinc.startsWith('150') || loinc.startsWith('151') || nameToken.includes('HISTOGRAM') || nameToken.includes('BMP')) {
                     continue;
                 }
 
@@ -339,14 +339,18 @@ function parseAndSendToCloud(rawData, connectionType) {
                 else if (loinc === '785-6' || nameToken === 'MCH') code = 'MCH';
                 else if (loinc === '786-4' || nameToken === 'MCHC') code = 'MCHC';
                 else if (loinc === '777-3' || nameToken === 'PLT' || nameToken === 'PLATELET' || nameToken === 'PLATELETS') code = 'PLT';
-                else if (loinc === '788-0' || nameToken === 'RDW-CV' || nameToken === 'RDW_CV') code = 'RDW-CV';
-                else if (loinc === '21000-5' || nameToken === 'RDW-SD' || nameToken === 'RDW_SD') code = 'RDW-SD';
-                else if (loinc === '736-9' || nameToken === 'LYMPH%' || nameToken === 'LYM%' || nameToken === 'LYM') code = 'LYM%';
-                else if (loinc === '10030' || nameToken === 'GRAN%' || nameToken === 'GRA%' || nameToken === 'NEU%' || nameToken === 'NEUT%') code = 'NEU%';
-                else if (loinc === '10029' || nameToken === 'MID%' || nameToken === 'MON%' || nameToken === 'MONO%') code = 'MON%';
-                else if (loinc === '731-0' || nameToken === 'LYMPH#' || nameToken === 'LYM#') code = 'LYM#';
-                else if (loinc === '10028' || nameToken === 'GRAN#' || nameToken === 'GRA#' || nameToken === 'NEU#' || nameToken === 'NEUT#') code = 'NEU#';
-                else if (loinc === '10027' || nameToken === 'MID#' || nameToken === 'MON#' || nameToken === 'MONO#') code = 'MON#';
+                else if (loinc === '788-0' || nameToken === 'RDW-CV' || nameToken === 'RDW_CV' || nameToken === 'RDWCV') code = 'RDW-CV';
+                else if (loinc === '21000-5' || nameToken === 'RDW-SD' || nameToken === 'RDW_SD' || nameToken === 'RDWSD') code = 'RDW-SD';
+                else if (loinc === '736-9' || nameToken === 'LYMPH%' || nameToken === 'LYM%' || nameToken === 'LYM' || nameToken === 'LYMP') code = 'LYM%';
+                else if (loinc === '10030' || loinc === '770-8' || nameToken === 'GRAN%' || nameToken === 'GRA%' || nameToken === 'NEU%' || nameToken === 'NEUT%' || nameToken === 'NEUTP') code = 'NEU%';
+                else if (loinc === '10029' || loinc === '5905-5' || nameToken === 'MID%' || nameToken === 'MON%' || nameToken === 'MONO%' || nameToken === 'MONOP') code = 'MON%';
+                else if (loinc === '713-8' || nameToken === 'EOS%' || nameToken === 'EO%' || nameToken === 'EOSP') code = 'EOS%';
+                else if (loinc === '706-2' || nameToken === 'BAS%' || nameToken === 'BASO%' || nameToken === 'BASOP') code = 'BAS%';
+                else if (loinc === '731-0' || nameToken === 'LYMPH#' || nameToken === 'LYM#' || nameToken === 'LYMA') code = 'LYM#';
+                else if (loinc === '10028' || loinc === '751-8' || nameToken === 'GRAN#' || nameToken === 'GRA#' || nameToken === 'NEU#' || nameToken === 'NEUT#' || nameToken === 'NEUTA') code = 'NEU#';
+                else if (loinc === '10027' || nameToken === 'MID#' || nameToken === 'MON#' || nameToken === 'MONO#' || nameToken === 'MONOA') code = 'MON#';
+                else if (nameToken === 'EOS#' || nameToken === 'EOSA') code = 'EOS#';
+                else if (nameToken === 'BAS#' || nameToken === 'BASO#' || nameToken === 'BASOA') code = 'BAS#';
                 else if (loinc === '32623-1' || nameToken === 'MPV') code = 'MPV';
                 else if (loinc === '32207-3' || nameToken === 'PDW') code = 'PDW';
                 else if (loinc === '10002' || nameToken === 'PCT') code = 'PCT';

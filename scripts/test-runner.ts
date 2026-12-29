@@ -10708,6 +10708,18 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     matchMachineParamToTest("*RDWI", "RDWI") === true &&
     matchMachineParamToTest("RDW-CV", "RDWI") === false &&
     matchMachineParamToTest("RDW-CV", "RDW-CV") === true &&
+    matchMachineParamToTest("RDWCV", "Red Cell Distribution Width (RDW-CV)") === true &&
+    matchMachineParamToTest("RDWCV", "Red Cell Distribution Width (RDW-SD)") === false &&
+    matchMachineParamToTest("RDWSD", "Red Cell Distribution Width (RDW-SD)") === true &&
+    matchMachineParamToTest("NEUTP", "Neutrophils Percentage") === true &&
+    matchMachineParamToTest("NEUTP", "Absolute Neutrophil Count (ANC)") === false &&
+    matchMachineParamToTest("LYMP", "Lymphocyte Percentage") === true &&
+    matchMachineParamToTest("MONOP", "Monocytes") === true &&
+    matchMachineParamToTest("EOSP", "Eosinophils") === true &&
+    matchMachineParamToTest("BASOP", "Basophils") === true &&
+    matchMachineParamToTest("NEUTA", "Absolute Neutrophil Count (ANC)") === true &&
+    normalizeMachineParamValue("NEUTA", "1.14", "Absolute Neutrophil Count (ANC)", "/cumm", 7000) === "1140" &&
+    normalizeMachineParamValue("NEUTA", "1.14", "Absolute Neutrophil Count (ANC)", "10^3/µL", 6.3) === "1.14" &&
     matchMachineParamToTest("PDW", "PDW-CV") === false &&
     matchMachineParamToTest("PDW", "PDW-SD") === true &&
     matchMachineParamToTest("PDW-CV", "PDW-CV") === true &&
@@ -10719,7 +10731,15 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     normalizeMachineParamValue("PLT", "124", "Platelet Count", "Lakhs/cumm", 4.5) === "1.24" &&
     normalizeMachineParamValue("WBC", "10320", "WBC (Total Leucocyte Count)", "10^3/µL", 11) === "10.32" &&
     normalizeMachineParamValue("WBC", "8.05", "Total Leucocyte Count (TLC)", "/cumm", 11000) === "8050",
-    "[5-PART HEMATOLOGY MATCHER] Strips leading * on *MENTZR/*RDWI, isolates RDW-CV vs RDWI & PDW vs PDW-CV, and preserves 10^3/uL vs Lakhs/cumm & /cumm units"
+    "[5-PART HEMATOLOGY MATCHER] Strips leading * on *MENTZR/*RDWI, supports Eurocount/Rayto codes (NEUTP/RDWCV/RDWSD), isolates RDW-CV vs RDWI & PDW vs PDW-CV, and preserves 10^3/uL vs Lakhs/cumm & /cumm units"
+  );
+
+  assert(
+    bridgeCode87.includes("NEUTP") &&
+    bridgeCode87.includes("RDWCV") &&
+    bridgeCode87.includes("RDWSD") &&
+    bridgeCode87.includes("parts[2] === 'TX'"),
+    "[EUROCOUNT/RAYTO BRIDGE PARSER] onepath-bridge.js maps NEUTP/LYMP/MONOP/EOSP/BASOP/NEUTA/RDWCV/RDWSD and skips TX text flag segments"
   );
 
   console.log("\n🧪 MODULE 133: NABL Sample Accession, 4 Default Patient Timestamps, Print UI & Zero-Conflict Split Machine Fetch");
@@ -11281,6 +11301,75 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     backendPatientSrc140.includes("\$rep->created_at = \$parsedRegTime;") &&
     backendPatientSrc140.includes("\$bill->created_at = \$parsedRegTime;"),
     "[BACKEND REGISTRATION DATETIME SYNC] BookingController & PatientController store and update patient/bill/report created_at & registered_at_time without touching Sample Accession collected_at_time"
+  );
+
+  // =========================================================================
+  // MODULE 141: RECEPTIONIST B2B & COLLECTION CENTER INTAKE LINKING
+  // =========================================================================
+  console.log("\n🏢 MODULE 141: Receptionist B2B & Collection Center Intake Access and Portal Linking");
+
+  const middlewareSrc141 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Middleware/EnforceStaffModuleAccess.php"),
+    "utf8"
+  );
+  const ccCtrlSrc141 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/CollectionCenterController.php"),
+    "utf8"
+  );
+  const backendReportSrc141 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ReportController.php"),
+    "utf8"
+  );
+
+  assert(
+    regPageSrc140.includes('"/collection-centers/intake-options"') &&
+    regPageSrc140.includes('hasModuleAccess(getStoredUser(), "mod_settings")') &&
+    !regPageSrc140.includes('!isReceptionist && selectedB2bCenter') &&
+    !regPageSrc140.includes('!isReceptionistUser && selectedB2bCenter') &&
+    !regPageSrc140.includes('!isReceptionistUser && !isB2BUser && selectedB2bCenter') &&
+    regPageSrc140.includes("Linked to B2B Portal:") &&
+    regPageSrc140.includes("Linked to Collection Center:"),
+    "[RECEPTIONIST REGISTER INTAKE UI] Add Patient loads /collection-centers/intake-options without mod_settings, resolves B2B & CC selections for Receptionist, and renders portal link hint"
+  );
+
+  assert(
+    middlewareSrc141.includes("collection-centers/intake-options") &&
+    ccCtrlSrc141.includes("public function intakeOptions(") &&
+    backendBookingSrc140.includes("!\$canEditTestPrice && !\$isB2BUser && !\$b2bUser") &&
+    backendPatientSrc140.includes("!in_array(\$userRole, ['COLLECTION_CENTER', 'COLLECTION_CENTRE'])") &&
+    backendReportSrc141.includes("!in_array(\$creatorRole, ['COLLECTION_CENTER', 'COLLECTION_CENTRE'])"),
+    "[BACKEND RECEPTIONIST B2B/CC LINKING] EnforceStaffModuleAccess allows intake-options for mod_add_patient while keeping Settings 403, and Booking/Patient/Report controllers link B2B/CC partners for Receptionist"
+  );
+
+  // =========================================================================
+  // MODULE 142: EMPTY REPORT AUTO-RECOVERY & EDIT BOOKING SYNC SAFETY
+  // =========================================================================
+  console.log("\n🩹 MODULE 142: Enter Results Auto-Recovery & Edit Booking Sync Safety");
+
+  const reportEditSrc142 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/reports/[id]/edit/page.tsx"),
+    "utf8"
+  );
+  const billCtrlSrc142 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/BillController.php"),
+    "utf8"
+  );
+
+  assert(
+    backendReportSrc141.includes("recoverMissingReportTests") &&
+    backendReportSrc141.includes("bool \$recoverHiddenIfZero = false") &&
+    billCtrlSrc142.includes("if (!empty(\$recordsToInsert) || empty(\$uniqueTestIds))") &&
+    billCtrlSrc142.includes("\$repMeta['booked_test_ids'] = \$uniqueTestIds;"),
+    "[BACKEND REPORT SELF-HEAL] ReportController::show auto-recovers missing report_tests for non-outsource reports, and BillController::update syncs booked_test_ids without wiping tests on empty resolution"
+  );
+
+  assert(
+    reportEditSrc142.includes("handleOpenAddTestModal") &&
+    reportEditSrc142.includes("No Test Parameters Loaded on This Report") &&
+    reportEditSrc142.includes("Show Hidden Parameters") &&
+    !regPageSrc140.includes('console.error("Error updating bill in edit mode:", e);') &&
+    !regPageSrc140.includes('console.error("Error updating patient in edit mode:", e);'),
+    "[FRONTEND ENTER RESULTS & EDIT BOOKING SAFETY] Enter Results renders explicit empty-state recovery + Add Test action, and Edit Booking surfaces bill/patient save failures instead of silently continuing"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
