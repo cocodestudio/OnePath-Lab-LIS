@@ -52,6 +52,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import {
   Dialog, DialogContent, DialogTitle
 } from "@/components/ui/dialog";
@@ -88,6 +89,8 @@ import {
   safePersistLocalSettings,
   getNextSequentialBarcode,
   requestAtomicSequentialBarcodes,
+  resolveSeriesForVialType,
+  generateSequentialBarcodesForTubes,
 } from "@/lib/report-settings";
 import { getStoredPackages, fetchPackagesFromApi, type LabPackage, saveReportPackage, resolvePackageTestIds } from "@/lib/packages";
 const InvoiceSheet = dynamic(() => import("@/components/invoice-sheet").then(m => m.InvoiceSheet), { ssr: false });
@@ -1798,31 +1801,27 @@ function RegisterPatientPage() {
     setCollectedAtSelect(point);
     setCollectedBySelect(phlebo);
 
-    // Collection Date & Time: strictly preserve original timestamp ONLY when editing an existing record.
+    // Registration Date & Time: preserve original registration timestamp ONLY when editing an existing record.
     // On new registration autofill from previous patient suggestions, always keep current today date & time.
     const firstReport = Array.isArray(patientData.reports) ? patientData.reports[0] : null;
     const rawColl = isNewIntake
       ? ""
       : (
-          firstReport?.collected_at_time ||
-          firstReport?.collectedAtTime ||
-          firstReport?.meta?.collected_at_time ||
-          firstReport?.meta?.collectedAtTime ||
-          patientData.collected_at_time ||
-          patientData.collectedAtTime ||
-          patMeta?.collected_at_time ||
-          patMeta?.collectedAtTime ||
-          firstReport?.meta?.collection_date_time ||
-          patMeta?.collection_date_time ||
-          patientData.collection_date_time ||
-          patientData.collectionDateTime ||
-          patMeta?.collectionDateTime ||
-          patientData.collection_date ||
-          patientData.collectionDate ||
+          patientData.registered_at_time ||
+          patientData.registeredAtTime ||
+          patMeta?.registered_at_time ||
+          patMeta?.registeredAtTime ||
+          firstReport?.meta?.registered_at_time ||
+          firstReport?.meta?.registeredAtTime ||
           patientData.created_at ||
           patientData.createdAt ||
+          firstReport?.created_at ||
+          firstReport?.createdAt ||
+          patientData.collection_date_time ||
+          patientData.collectionDateTime ||
+          patMeta?.collection_date_time ||
+          patMeta?.collectionDateTime ||
           patientData.date ||
-          (firstReport?.meta?.collectionDateTime || firstReport?.created_at || firstReport?.createdAt) ||
           (Array.isArray(patientData.bills) && (patientData.bills[0]?.created_at || patientData.bills[0]?.createdAt)) ||
           ""
         );
@@ -2098,16 +2097,14 @@ function RegisterPatientPage() {
           if (patReport) {
             setExistingReport(patReport);
             const repColl =
+              patReport.meta?.registered_at_time ||
+              patReport.meta?.registeredAtTime ||
+              patReport.created_at ||
+              patReport.createdAt ||
               patReport.collected_at_time ||
               patReport.collectedAtTime ||
-              patReport.meta?.collected_at_time ||
-              patReport.meta?.collectedAtTime ||
               patReport.meta?.collection_date_time ||
-              patReport.meta?.collectionDateTime ||
-              patReport.collection_date_time ||
-              patReport.collectionDateTime ||
-              patReport.created_at ||
-              patReport.createdAt;
+              patReport.meta?.collectionDateTime;
             if (repColl) {
               setCollectionDateTime((prev) => prev || formatToDateTimeLocal(repColl));
             }
@@ -2555,7 +2552,19 @@ function RegisterPatientPage() {
             ? (storedUser?.lab_name || storedUser?.labName || storedUser?.name || collectedAtSelect)
             : `${collectedAtSelect} (${collectedBySelect})`));
 
-      const effectiveCollectionDateTime = collectionDateTime || (isEditMode ? (newPatient?.meta?.collection_date_time || newPatient?.meta?.collectionDateTime || newPatient?.collection_date_time || newPatient?.collectionDateTime || newPatient?.created_at) : null) || new Date().toISOString();
+      const effectiveRegistrationDateTime =
+        collectionDateTime ||
+        (isEditMode
+          ? (newPatient?.meta?.registered_at_time ||
+             newPatient?.meta?.registeredAtTime ||
+             newPatient?.created_at ||
+             (newPatient as any)?.createdAt ||
+             newPatient?.meta?.collection_date_time ||
+             newPatient?.meta?.collectionDateTime ||
+             newPatient?.collection_date_time ||
+             newPatient?.collectionDateTime)
+          : null) ||
+        new Date().toISOString();
 
       let data;
       if (editPatientId) {
@@ -2581,8 +2590,10 @@ function RegisterPatientPage() {
             collectedAt: effectiveCollectedAt,
             collected_by: collectedBySelect || null,
             collectedBy: collectedBySelect || null,
-            collection_date_time: effectiveCollectionDateTime,
-            collectionDateTime: effectiveCollectionDateTime,
+            registered_at_time: effectiveRegistrationDateTime,
+            registeredAtTime: effectiveRegistrationDateTime,
+            registration_date_time: effectiveRegistrationDateTime,
+            created_at: effectiveRegistrationDateTime,
             b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             collection_center_id: (isCollectionCenterUser && storedUser)
@@ -2600,8 +2611,8 @@ function RegisterPatientPage() {
             vial_barcodes: effectiveVialBarcodes,
             meta: {
               ...(newPatient?.meta || {}),
-              collection_date_time: effectiveCollectionDateTime,
-              collectionDateTime: effectiveCollectionDateTime,
+              registered_at_time: effectiveRegistrationDateTime,
+              registeredAtTime: effectiveRegistrationDateTime,
               age_months: ageMonths ? parseInt(ageMonths) || 0 : 0,
               ageMonths: ageMonths ? parseInt(ageMonths) || 0 : 0,
               age_days: ageDays ? parseInt(ageDays) || 0 : 0,
@@ -2703,8 +2714,10 @@ function RegisterPatientPage() {
             collected_at: effectiveCollectedAt,
             collectedBy: collectedBySelect || null,
             collected_by: collectedBySelect || null,
-            collectionDateTime: effectiveCollectionDateTime,
-            collection_date_time: effectiveCollectionDateTime,
+            registered_at_time: effectiveRegistrationDateTime,
+            registeredAtTime: effectiveRegistrationDateTime,
+            registration_date_time: effectiveRegistrationDateTime,
+            created_at: effectiveRegistrationDateTime,
             b2b_user_id: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             b2bUserId: (!isCollectionCenterUser && !isReceptionistUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
             collection_center_id: (isCollectionCenterUser && storedUser)
@@ -2721,8 +2734,8 @@ function RegisterPatientPage() {
             vial_barcode: joinedBarcodes,
             vial_barcodes: effectiveVialBarcodes,
             meta: {
-              collection_date_time: effectiveCollectionDateTime,
-              collectionDateTime: effectiveCollectionDateTime,
+              registered_at_time: effectiveRegistrationDateTime,
+              registeredAtTime: effectiveRegistrationDateTime,
               age_months: ageMonths ? parseInt(ageMonths) || 0 : 0,
               ageMonths: ageMonths ? parseInt(ageMonths) || 0 : 0,
               age_days: ageDays ? parseInt(ageDays) || 0 : 0,
@@ -2821,8 +2834,7 @@ function RegisterPatientPage() {
         pincode: pincode.trim() || undefined,
         collectedAt: effectiveCollectedAt,
         collectedBy: collectedBySelect || undefined,
-        collectionDateTime: effectiveCollectionDateTime,
-        collection_date_time: effectiveCollectionDateTime,
+        created_at: data?.created_at || effectiveRegistrationDateTime,
         aadhaarNo: aadhaarNo.trim() || undefined,
         insuranceNo: insuranceNo.trim() || undefined,
         hfrId: hfrId.trim() || undefined,
@@ -2831,8 +2843,8 @@ function RegisterPatientPage() {
         vialBarcode: joinedBarcodes,
         meta: {
           ...(data?.meta || newPatient?.meta || {}),
-          collection_date_time: effectiveCollectionDateTime,
-          collectionDateTime: effectiveCollectionDateTime,
+          registered_at_time: effectiveRegistrationDateTime,
+          registeredAtTime: effectiveRegistrationDateTime,
           age_months: ageMonths ? parseInt(ageMonths) || 0 : 0,
           ageMonths: ageMonths ? parseInt(ageMonths) || 0 : 0,
           age_days: ageDays ? parseInt(ageDays) || 0 : 0,
@@ -2885,6 +2897,10 @@ function RegisterPatientPage() {
 
       prependToApiCache("/patients", data || patientObj, "lis_cached_patients");
       markApiCacheStale("/patients");
+      if (isEditMode) {
+        markApiCacheStale("/reports");
+        markApiCacheStale("/bills");
+      }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("lis_online_sync"));
         window.dispatchEvent(new Event("lis_patient_updated"));
@@ -3135,17 +3151,13 @@ function RegisterPatientPage() {
     let cancelled = false;
     (async () => {
       try {
-        const configuredSeries =
-          reportSettings?.barcodeSeries ||
-          labInfo?.report_settings?.barcodeSeries ||
-          labInfo?.report_settings?.barcode_series ||
-          labInfo?.reportSettings?.barcodeSeries ||
-          labInfo?.reportSettings?.barcode_series;
+        const effectiveRs =
+          reportSettings || labInfo?.report_settings || labInfo?.reportSettings || {};
         const currentLabId = labInfo?.id || "default";
         const existingInModal = Object.values(preMapped).map((v) => String(v).trim()).filter(Boolean);
-        const { barcodes } = await requestAtomicSequentialBarcodes(
-          missingTubes.length,
-          configuredSeries,
+        const generatedMap = await generateSequentialBarcodesForTubes(
+          missingTubes.map((t) => t.tubeType),
+          effectiveRs,
           currentLabId,
           existingInModal
         );
@@ -3153,9 +3165,9 @@ function RegisterPatientPage() {
         setVialBarcodes((prev) => {
           const next = { ...prev };
           let changed = false;
-          missingTubes.forEach((t, idx) => {
+          missingTubes.forEach((t) => {
             if (!next[t.tubeType] || next[t.tubeType].trim() === "") {
-              const generated = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
+              const generated = generatedMap[t.tubeType];
               if (generated) {
                 next[t.tubeType] = generated;
                 changed = true;
@@ -3174,7 +3186,7 @@ function RegisterPatientPage() {
     return () => {
       cancelled = true;
     };
-  }, [specimenTubes, vialBarcodes, isEditLoading, reportSettings?.barcodeSeries, labInfo]);
+  }, [specimenTubes, vialBarcodes, isEditLoading, reportSettings, labInfo]);
 
   const isEffectiveB2B = isB2B || !!selectedB2bCenter;
 
@@ -3341,22 +3353,20 @@ function RegisterPatientPage() {
         (t) => !activeVialBarcodes[t.tubeType] || activeVialBarcodes[t.tubeType].trim() === ""
       );
       if (missingTubesAtConfirm.length > 0) {
-        const configuredSeries =
-          reportSettings?.barcodeSeries ||
-          labInfo?.report_settings?.barcodeSeries ||
-          labInfo?.report_settings?.barcode_series ||
-          labInfo?.reportSettings?.barcodeSeries ||
-          labInfo?.reportSettings?.barcode_series;
+        const effectiveRs =
+          reportSettings || labInfo?.report_settings || labInfo?.reportSettings || {};
         const currentLabId = labInfo?.id || "default";
         const existingInModal = Object.values(activeVialBarcodes).map((v) => String(v).trim()).filter(Boolean);
-        const { barcodes } = await requestAtomicSequentialBarcodes(
-          missingTubesAtConfirm.length,
-          configuredSeries,
+        const generatedMap = await generateSequentialBarcodesForTubes(
+          missingTubesAtConfirm.map((t) => t.tubeType),
+          effectiveRs,
           currentLabId,
           existingInModal
         );
-        missingTubesAtConfirm.forEach((t, idx) => {
-          activeVialBarcodes[t.tubeType] = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
+        missingTubesAtConfirm.forEach((t) => {
+          const fallbackSeries = resolveSeriesForVialType(effectiveRs, t.tubeType);
+          activeVialBarcodes[t.tubeType] =
+            generatedMap[t.tubeType] || getNextSequentialBarcode(fallbackSeries, currentLabId, t.tubeType);
         });
         setVialBarcodes(activeVialBarcodes);
       }
@@ -3364,7 +3374,19 @@ function RegisterPatientPage() {
       const primaryBarcode = barcodeValues[0] || sampleBarcode.trim() || newPatient?.vial_barcode || null;
       const joinedBarcodes = barcodeValues.length > 0 ? barcodeValues.join(",") : primaryBarcode;
 
-      const effectiveCollectionDateTime = collectionDateTime || (isEditMode ? (newPatient?.meta?.collection_date_time || newPatient?.meta?.collectionDateTime || newPatient?.collection_date_time || newPatient?.collectionDateTime || newPatient?.created_at) : null) || new Date().toISOString();
+      const effectiveRegistrationDateTime =
+        collectionDateTime ||
+        (isEditMode
+          ? (newPatient?.meta?.registered_at_time ||
+             newPatient?.meta?.registeredAtTime ||
+             newPatient?.created_at ||
+             (newPatient as any)?.createdAt ||
+             newPatient?.meta?.collection_date_time ||
+             newPatient?.meta?.collectionDateTime ||
+             newPatient?.collection_date_time ||
+             newPatient?.collectionDateTime)
+          : null) ||
+        new Date().toISOString();
 
       const billedTestCodesSnapshot: Record<string, string> = {};
       selectedTestObjects.forEach((t: any) => {
@@ -3430,8 +3452,8 @@ function RegisterPatientPage() {
                 packageName: selectedPackage?.name || null,
                 meta: {
                   ...(existingReport.meta || {}),
-                  collection_date_time: effectiveCollectionDateTime,
-                  collectionDateTime: effectiveCollectionDateTime,
+                  registered_at_time: effectiveRegistrationDateTime,
+                  registeredAtTime: effectiveRegistrationDateTime,
                   billed_test_codes: billedTestCodesSnapshot,
                   billedTestCodes: billedTestCodesSnapshot,
                   package_details: pkgDetailsPayload,
@@ -3507,16 +3529,18 @@ function RegisterPatientPage() {
           collectedAt: effectiveCollectedAt,
           collected_by: collectedBySelect || null,
           collectedBy: collectedBySelect || null,
-          collection_date_time: effectiveCollectionDateTime,
-          collectionDateTime: effectiveCollectionDateTime,
+          registered_at_time: effectiveRegistrationDateTime,
+          registeredAtTime: effectiveRegistrationDateTime,
+          registration_date_time: effectiveRegistrationDateTime,
+          created_at: effectiveRegistrationDateTime,
           vial_barcode: joinedBarcodes,
           vialBarcode: joinedBarcodes,
           vial_barcodes: activeVialBarcodes,
           tpa: tpa.trim() || null,
           meta: {
             ...(newPatient.meta || {}),
-            collection_date_time: effectiveCollectionDateTime,
-            collectionDateTime: effectiveCollectionDateTime,
+            registered_at_time: effectiveRegistrationDateTime,
+            registeredAtTime: effectiveRegistrationDateTime,
             age_months: ageMonths ? parseInt(ageMonths) || 0 : 0,
             ageMonths: ageMonths ? parseInt(ageMonths) || 0 : 0,
             age_days: ageDays ? parseInt(ageDays) || 0 : 0,
@@ -3574,8 +3598,10 @@ function RegisterPatientPage() {
             collectedAt: effectiveCollectedAt,
             collected_by: collectedBySelect || null,
             collectedBy: collectedBySelect || null,
-            collection_date_time: effectiveCollectionDateTime,
-            collectionDateTime: effectiveCollectionDateTime,
+            registered_at_time: effectiveRegistrationDateTime,
+            registeredAtTime: effectiveRegistrationDateTime,
+            registration_date_time: effectiveRegistrationDateTime,
+            created_at: effectiveRegistrationDateTime,
             aadhaar_no: aadhaarNo.trim() || null,
             aadhaarNo: aadhaarNo.trim() || null,
             insurance_no: insuranceNo.trim() || null,
@@ -3622,8 +3648,8 @@ function RegisterPatientPage() {
                 : null,
             meta: {
               ...(newPatient.meta || {}),
-              collection_date_time: effectiveCollectionDateTime,
-              collectionDateTime: effectiveCollectionDateTime,
+              registered_at_time: effectiveRegistrationDateTime,
+              registeredAtTime: effectiveRegistrationDateTime,
               age_months: ageMonths ? parseInt(ageMonths) || 0 : 0,
               ageMonths: ageMonths ? parseInt(ageMonths) || 0 : 0,
               age_days: ageDays ? parseInt(ageDays) || 0 : 0,
@@ -3680,8 +3706,10 @@ function RegisterPatientPage() {
           },
           package_name: selectedPackage?.name || null,
           packageName: selectedPackage?.name || null,
-          collection_date_time: collectionDateTime || new Date().toISOString(),
-          collectionDateTime: collectionDateTime || new Date().toISOString(),
+          registered_at_time: effectiveRegistrationDateTime,
+          registeredAtTime: effectiveRegistrationDateTime,
+          registration_date_time: effectiveRegistrationDateTime,
+          created_at: effectiveRegistrationDateTime,
         };
 
         const bookingRes = await fetchFromLaravel("/bookings", {
@@ -4858,29 +4886,25 @@ function RegisterPatientPage() {
                             <span>+ Doctor</span>
                           </button>
                         </div>
-                        <Select
+                        <SearchableCombobox
+                          id="input-ref-doctor"
                           value={refDoctorSelect}
-                          onValueChange={(val) => {
+                          onChange={(val) => {
                             setRefDoctorSelect(val);
                             clearFieldError("refDoctor");
                           }}
+                          options={doctorsList}
+                          placeholder="Search or select doctor..."
+                          emptyText="No matching doctor found"
+                          allowCustomValue={true}
+                          onCreateNew={(typed) => {
+                            setNewDoctorInput(typed);
+                            setIsDoctorModalOpen(true);
+                          }}
+                          createNewLabel="Add to Doctors"
                           disabled={registering || (!!newPatient && !isEditMode)}
-                        >
-                          <SelectTrigger
-                            id="input-ref-doctor"
-                            className={`h-11 bg-background rounded-xl font-medium text-foreground shadow-2xs ${fieldErrors.refDoctor
-                              ? "border-2 border-rose-500 ring-2 ring-rose-500/20 focus:border-rose-500"
-                              : "border border-zinc-400 dark:border-zinc-600 focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white"
-                              }`}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {doctorsList.map((doc) => (
-                              <SelectItem key={doc} value={doc}>{doc}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          error={!!fieldErrors.refDoctor}
+                        />
                         {fieldErrors.refDoctor && (
                           <p className="text-xs text-rose-500 font-semibold flex items-center gap-1 mt-1 animate-shake">
                             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -4927,16 +4951,31 @@ function RegisterPatientPage() {
                             <span>+ Center</span>
                           </button>
                         </div>
-                        <Select value={collectedAtSelect} onValueChange={setCollectedAtSelect} disabled={registering || (!!newPatient && !isEditMode)}>
-                          <SelectTrigger className="h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl font-medium text-foreground focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white shadow-2xs">
-                            <SelectValue placeholder="Select Collection Center" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Array.from(new Set(["Main Lab", ...collectionPoints, collectedAtSelect].filter(Boolean))).map((point) => (
-                              <SelectItem key={point} value={point}>{point}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SearchableCombobox
+                          id="input-collected-at"
+                          value={collectedAtSelect}
+                          onChange={(val) => {
+                            setCollectedAtSelect(val);
+                            clearFieldError("collectedAt");
+                          }}
+                          options={Array.from(new Set(["Main Lab", ...collectionPoints, collectedAtSelect].filter(Boolean)))}
+                          placeholder="Search Main Lab / Collection Center..."
+                          emptyText="No matching center found"
+                          allowCustomValue={false}
+                          onCreateNew={(typed) => {
+                            setNewCollectionInput(typed);
+                            setIsCollectionModalOpen(true);
+                          }}
+                          createNewLabel="Add Collection Center"
+                          disabled={registering || (!!newPatient && !isEditMode)}
+                          error={!!fieldErrors.collectedAt}
+                        />
+                        {fieldErrors.collectedAt && (
+                          <p className="text-xs text-rose-500 font-semibold flex items-center gap-1 mt-1 animate-shake">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{fieldErrors.collectedAt}</span>
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -4956,28 +4995,47 @@ function RegisterPatientPage() {
                           <span>+ Staff</span>
                         </button>
                       </div>
-                      <Select value={collectedBySelect} onValueChange={setCollectedBySelect} disabled={registering || (!!newPatient && !isEditMode)}>
-                        <SelectTrigger className="h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl font-medium text-foreground focus:border-zinc-900 dark:focus:border-white focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white shadow-2xs">
-                          <SelectValue placeholder="Select Staff / Phlebotomist" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Array.from(new Set(["Self / Lab Staff", ...phlebotomists, collectedBySelect].filter(Boolean))).map((phlebo) => (
-                            <SelectItem key={phlebo} value={phlebo}>{phlebo}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <SearchableCombobox
+                        id="input-collected-by"
+                        value={collectedBySelect}
+                        onChange={(val) => {
+                          setCollectedBySelect(val);
+                          clearFieldError("collectedBy");
+                        }}
+                        options={Array.from(new Set(["Self / Lab Staff", ...phlebotomists, collectedBySelect].filter(Boolean)))}
+                        placeholder="Search staff / phlebotomist..."
+                        emptyText="No matching phlebotomist found"
+                        allowCustomValue={true}
+                        onCreateNew={(typed) => {
+                          setNewPhleboInput(typed);
+                          setIsPhleboModalOpen(true);
+                        }}
+                        createNewLabel="Add Phlebotomist"
+                        disabled={registering || (!!newPatient && !isEditMode)}
+                        error={!!fieldErrors.collectedBy}
+                      />
+                      {fieldErrors.collectedBy && (
+                        <p className="text-xs text-rose-500 font-semibold flex items-center gap-1 mt-1 animate-shake">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>{fieldErrors.collectedBy}</span>
+                        </p>
+                      )}
                     </div>
 
-                    {/* Collection Date & Time */}
+                    {/* Registration Date & Time */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between min-h-[22px] h-[22px] gap-1">
-                        <label className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider truncate whitespace-nowrap">
-                          Collection Date &amp; Time
+                        <label
+                          htmlFor="input-registration-datetime"
+                          className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider truncate whitespace-nowrap"
+                        >
+                          Registration Date &amp; Time
                         </label>
                       </div>
                       <div className="relative">
                         <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <input
+                          id="input-registration-datetime"
                           type="datetime-local"
                           suppressHydrationWarning
                           className="w-full pl-9 pr-3 h-11 bg-background border border-zinc-400 dark:border-zinc-600 rounded-xl text-xs font-semibold focus:border-zinc-900 dark:focus:border-white focus:ring-1 outline-none text-foreground transition-all shadow-2xs cursor-pointer [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
@@ -4988,7 +5046,7 @@ function RegisterPatientPage() {
                               (e.target as HTMLInputElement).showPicker?.();
                             } catch (_) { }
                           }}
-                          disabled={registering || (!!newPatient && !isEditMode)}
+                          disabled={registering}
                         />
                       </div>
                     </div>
@@ -5447,24 +5505,16 @@ function RegisterPatientPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const configuredSeries =
-                              reportSettings?.barcodeSeries ||
-                              labInfo?.report_settings?.barcodeSeries ||
-                              labInfo?.report_settings?.barcode_series ||
-                              labInfo?.reportSettings?.barcodeSeries ||
-                              labInfo?.reportSettings?.barcode_series;
+                            const effectiveRs =
+                              reportSettings || labInfo?.report_settings || labInfo?.reportSettings || {};
                             const currentLabId = labInfo?.id || "default";
                             const existingInModal = Object.values(vialBarcodes).filter(Boolean);
-                            const { barcodes } = await requestAtomicSequentialBarcodes(
-                              specimenTubes.length,
-                              configuredSeries,
+                            const updated = await generateSequentialBarcodesForTubes(
+                              specimenTubes.map((t) => t.tubeType),
+                              effectiveRs,
                               currentLabId,
                               existingInModal
                             );
-                            const updated: Record<string, string> = {};
-                            specimenTubes.forEach((t, idx) => {
-                              updated[t.tubeType] = barcodes[idx] || getNextSequentialBarcode(configuredSeries, currentLabId);
-                            });
                             setVialBarcodes((prev) => ({ ...prev, ...updated }));
                           }}
                           className="px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 transition-all flex items-center gap-1 cursor-pointer"
@@ -5592,21 +5642,20 @@ function RegisterPatientPage() {
                                 type="button"
                                 title="Auto-generate vial barcode from configured series"
                                 onClick={async () => {
-                                  const configuredSeries =
-                              reportSettings?.barcodeSeries ||
-                              labInfo?.report_settings?.barcodeSeries ||
-                              labInfo?.report_settings?.barcode_series ||
-                              labInfo?.reportSettings?.barcodeSeries ||
-                              labInfo?.reportSettings?.barcode_series;
+                                  const effectiveRs =
+                                    reportSettings || labInfo?.report_settings || labInfo?.reportSettings || {};
                                   const currentLabId = labInfo?.id || "default";
                                   const existingInModal = Object.values(vialBarcodes).filter(Boolean);
+                                  const vialSeries = resolveSeriesForVialType(effectiveRs, tube.tubeType);
                                   const { barcodes } = await requestAtomicSequentialBarcodes(
                                     1,
-                                    configuredSeries,
+                                    vialSeries,
                                     currentLabId,
-                                    existingInModal
+                                    existingInModal,
+                                    tube.tubeType
                                   );
-                                  const autoCode = barcodes[0] || getNextSequentialBarcode(configuredSeries, currentLabId);
+                                  const autoCode =
+                                    barcodes[0] || getNextSequentialBarcode(vialSeries, currentLabId, tube.tubeType);
                                   setVialBarcodes(prev => ({ ...prev, [tube.tubeType]: autoCode }));
                                 }}
                                 className="px-2.5 py-2 text-[11px] font-bold rounded-lg border border-border bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all shrink-0 flex items-center gap-1 cursor-pointer"

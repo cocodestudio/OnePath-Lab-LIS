@@ -28,6 +28,15 @@ import {
   getSavedThermalLabelPreset,
 } from "@/lib/print-barcode";
 import { requestAtomicSequentialBarcodes } from "@/lib/report-settings";
+import {
+  ACCESSION_VIAL_META,
+  buildAccessionPrintLabels,
+  detectRequiredVialKeysForPatient,
+  getVialMeta,
+  resolvePatientVialBarcodes,
+  type VialBarcodeEntry,
+} from "@/lib/accession-vial-utils";
+import { AccessionVialDetailsModal } from "@/components/accession-vial-details-modal";
 
 type AccessionStatus = "PENDING" | "COLLECTED" | "RECEIVED" | "REJECTED";
 
@@ -194,9 +203,11 @@ export default function SampleAccessionPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
 
-  // Barcode Modal
+  // Barcode Modal (Edit & Vial-Wise Details)
   const [editBarcodePatient, setEditBarcodePatient] = useState<any | null>(null);
   const [barcodeInput, setBarcodeInput] = useState("");
+  const [vialBarcodeEdits, setVialBarcodeEdits] = useState<Record<string, string>>({});
+  const [barcodeDetailPatient, setBarcodeDetailPatient] = useState<any | null>(null);
 
   // Single Flexible Status + Timestamps Modal (reusable unlimited times)
   const [statusModalPatient, setStatusModalPatient] = useState<any | null>(null);
@@ -334,21 +345,67 @@ export default function SampleAccessionPage() {
     }
   };
 
+  const openEditBarcodeModal = (p: any) => {
+    const entries = resolvePatientVialBarcodes(p);
+    const reqKeys = detectRequiredVialKeysForPatient(p);
+    const map: Record<string, string> = {};
+    reqKeys.forEach((vk, idx) => {
+      const found = entries.find((e) => e.vialKey === vk) || entries[idx];
+      map[vk] = found?.barcode || "";
+    });
+    setVialBarcodeEdits(map);
+    const firstNonEmpty = Object.values(map).find(Boolean) || p.vial_barcode || p.vialBarcode || p.custom_id || "";
+    setBarcodeInput(String(firstNonEmpty));
+    setEditBarcodePatient(p);
+  };
+
   const handleSaveBarcode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editBarcodePatient) return;
-    const trimmed = barcodeInput.trim();
-    if (!trimmed) {
-      toast.error("Barcode Required", "Please enter or scan a barcode.");
-      return;
+
+    const reqKeys = detectRequiredVialKeysForPatient(editBarcodePatient);
+    const isMultiVial = reqKeys.length > 1;
+
+    let finalCombined = "";
+    let finalMap: Record<string, string> | undefined;
+
+    if (isMultiVial) {
+      const cleanedMap: Record<string, string> = {};
+      const orderedCodes: string[] = [];
+      reqKeys.forEach((vk) => {
+        const val = String(vialBarcodeEdits[vk] || "").trim();
+        if (val) {
+          cleanedMap[vk] = val;
+          orderedCodes.push(val);
+        }
+      });
+      if (orderedCodes.length === 0) {
+        toast.error("Barcode Required", "Please enter or scan at least one vial barcode.");
+        return;
+      }
+      finalCombined = orderedCodes.join(",");
+      finalMap = cleanedMap;
+    } else {
+      const trimmed = barcodeInput.trim();
+      if (!trimmed) {
+        toast.error("Barcode Required", "Please enter or scan a barcode.");
+        return;
+      }
+      const primaryKey = reqKeys[0] || "SST";
+      finalCombined = trimmed;
+      finalMap = { [primaryKey]: trimmed };
     }
+
     setSavingStatus(true);
     try {
       await fetchFromLaravel(`/accession/${editBarcodePatient.id}/barcode`, {
         method: "POST",
-        body: JSON.stringify({ vial_barcode: trimmed }),
+        body: JSON.stringify({
+          vial_barcode: finalCombined,
+          vial_barcodes: finalMap,
+        }),
       });
-      toast.success("Barcode Assigned", `Barcode ${trimmed} linked to ${editBarcodePatient.name}.`);
+      toast.success("Barcode Assigned", `Barcode ${finalCombined} linked to ${editBarcodePatient.name}.`);
       setEditBarcodePatient(null);
       await fetchAccessionList(true);
     } catch (err: any) {
@@ -358,36 +415,83 @@ export default function SampleAccessionPage() {
     }
   };
 
-  const handlePrintBarcode = async (p: any) => {
-    let code = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || "";
-    if (!code) {
-      const seqRes = await requestAtomicSequentialBarcodes(1, p.custom_id || p.customId || undefined);
-      code = seqRes?.barcodes?.[0] || p.reports?.[0]?.custom_id || p.custom_id || "SAMPLE";
-      try {
-        await fetchFromLaravel(`/accession/${p.id}/barcode`, {
-          method: "POST",
-          body: JSON.stringify({ vial_barcode: code }),
-        });
-        await fetchAccessionList(true);
-      } catch {}
-    }
-
-    const rep = p.reports?.[0];
+  const handlePrintSingleVialBarcode = (p: any, entry: VialBarcodeEntry) => {
+    const rep = p?.reports?.[0];
     const preset = getSavedThermalLabelPreset();
     printThermalBarcodeLabels({
       labels: [
         {
-          code: String(code),
-          patientName: p.name,
-          patientAge: p.age,
-          patientGender: p.gender,
-          patientId: rep?.custom_id || rep?.customId || p.custom_id || p.customId,
-          refDoctor: p.ref_doctor || p.refDoctor || "Self",
-          collectionCenter: p.collected_at || p.collectedAt || "Lab",
-          tubeType: "EDTA / SERUM",
+          code: entry.barcode,
+          patientName: p?.name || "Patient",
+          patientAge: p?.age,
+          patientGender: p?.gender,
+          patientId: rep?.custom_id || rep?.customId || p?.custom_id || p?.customId || "",
+          refDoctor: p?.ref_doctor || p?.refDoctor || "Self",
+          collectionCenter: p?.collected_at || p?.collectedAt || "Main Lab",
+          tubeType: entry.printBadge,
+          specimenType: entry.specimenType,
         },
       ],
       thermalPreset: preset,
+      sheetTitle: `${entry.printBadge}_${entry.barcode}`,
+    });
+  };
+
+  const handlePrintBarcode = async (p: any) => {
+    let targetPatient = p;
+    let labels = buildAccessionPrintLabels(p);
+
+    if (labels.length === 0) {
+      const reqKeys = detectRequiredVialKeysForPatient(p);
+      const firstVialKey = reqKeys[0] || undefined;
+      const issuedMap: Record<string, string> = {};
+      const issuedCodes: string[] = [];
+
+      for (let i = 0; i < reqKeys.length; i++) {
+        const vk = reqKeys[i] || firstVialKey;
+        const seqRes = await requestAtomicSequentialBarcodes(
+          1,
+          undefined,
+          p?.lab_id || undefined,
+          issuedCodes,
+          vk
+        );
+        const fallbackCode = `${p.reports?.[0]?.custom_id || p.custom_id || "SAMPLE"}${reqKeys.length > 1 ? `-${i + 1}` : ""}`;
+        const code = seqRes?.barcodes?.[0] || fallbackCode;
+        if (vk) issuedMap[vk] = code;
+        issuedCodes.push(code);
+      }
+
+      const combinedCode = issuedCodes.join(",");
+      try {
+        await fetchFromLaravel(`/accession/${p.id}/barcode`, {
+          method: "POST",
+          body: JSON.stringify({
+            vial_barcode: combinedCode,
+            vial_barcodes: issuedMap,
+          }),
+        });
+        await fetchAccessionList(true);
+      } catch {}
+
+      targetPatient = {
+        ...p,
+        vial_barcode: combinedCode,
+        meta: {
+          ...(typeof p.meta === "object" && p.meta ? p.meta : {}),
+          vial_barcode: combinedCode,
+          vial_barcodes: issuedMap,
+        },
+      };
+      labels = buildAccessionPrintLabels(targetPatient);
+    }
+
+    const rep = targetPatient.reports?.[0];
+    const preset = getSavedThermalLabelPreset();
+    printThermalBarcodeLabels({
+      labels,
+      thermalPreset: preset,
+      sheetTitle: `Barcodes_${rep?.custom_id || targetPatient?.custom_id || "Patient"}`,
     });
   };
 
@@ -524,6 +628,7 @@ export default function SampleAccessionPage() {
                     const reportCustomId = rep?.custom_id || rep?.customId || "-";
                     const pid = p.custom_id || p.customId || "-";
                     const barcodeVal = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || "";
+                    const vialEntries = resolvePatientVialBarcodes(p);
                     const accStatus = resolveAccessionStatus(p);
 
                     const rawCol =
@@ -553,11 +658,38 @@ export default function SampleAccessionPage() {
                         </td>
 
                         <td className="py-3 px-3">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold px-2 py-1 rounded bg-muted border border-border text-foreground inline-flex items-center gap-1">
-                              <Barcode className="h-3.5 w-3.5 text-primary" />
-                              <span>{barcodeVal || "Unassigned"}</span>
-                            </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {vialEntries.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1 max-w-[260px]">
+                                {vialEntries.map((ve, vIdx) => (
+                                  <button
+                                    key={`${ve.vialKey}-${ve.barcode}-${vIdx}`}
+                                    type="button"
+                                    onClick={() => setBarcodeDetailPatient(p)}
+                                    title={`Click to view ${ve.vialLabel} details & tests`}
+                                    className="font-mono font-bold px-2 py-1 rounded-md bg-muted/80 hover:bg-primary/10 border border-border hover:border-primary/40 text-foreground inline-flex items-center gap-1.5 text-[11px] transition-colors cursor-pointer"
+                                  >
+                                    <span
+                                      className="h-2 w-2 rounded-full shrink-0"
+                                      style={{ backgroundColor: ve.capColor }}
+                                    />
+                                    <span>{ve.barcode}</span>
+                                    <span className="text-[9.5px] font-sans font-semibold text-muted-foreground">
+                                      {ve.vialKey}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setBarcodeDetailPatient(p)}
+                                className="font-mono font-bold px-2 py-1 rounded bg-muted hover:bg-muted/80 border border-border text-muted-foreground inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Barcode className="h-3.5 w-3.5 text-primary" />
+                                <span>Unassigned</span>
+                              </button>
+                            )}
                             {barcodeVal && (
                               <button
                                 type="button"
@@ -567,27 +699,24 @@ export default function SampleAccessionPage() {
                                   setTimeout(() => setCopiedId(null), 1500);
                                 }}
                                 title="Copy Barcode"
-                                className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                                className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
                               >
                                 {copiedId === p.id ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                               </button>
                             )}
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditBarcodePatient(p);
-                                setBarcodeInput(barcodeVal || p.custom_id || "");
-                              }}
+                              onClick={() => openEditBarcodeModal(p)}
                               title="Assign / Scan Barcode"
-                              className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                              className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handlePrintBarcode(p)}
-                              title="Print Barcode Sticker"
-                              className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-primary hover:bg-primary/10 cursor-pointer"
+                              title={vialEntries.length > 1 ? `Print ${vialEntries.length} Separate Vial Stickers` : "Print Barcode Sticker"}
+                              className="h-7 w-7 rounded border border-border bg-card flex items-center justify-center text-primary hover:bg-primary/10 cursor-pointer shrink-0"
                             >
                               <Printer className="h-3.5 w-3.5" />
                             </button>
@@ -660,7 +789,7 @@ export default function SampleAccessionPage() {
             <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-3 sm:p-4 bg-muted/15">
               {patients.map((p) => {
                 const rep = p.reports?.[0];
-                const barcodeVal = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || "";
+                const mobileVialEntries = resolvePatientVialBarcodes(p);
                 const accStatus = resolveAccessionStatus(p);
                 const regTime = formatShortNablTime(p.created_at || p.createdAt);
                 const colTime = formatShortNablTime(rep?.collected_at_time || p.meta?.collected_at_time || p.meta?.collection_date_time);
@@ -691,15 +820,38 @@ export default function SampleAccessionPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs bg-muted/40 p-2 rounded-lg border border-border">
-                      <span className="font-mono font-bold truncate">Barcode: {barcodeVal || "Unassigned"}</span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
+                        {mobileVialEntries.length > 0 ? (
+                          mobileVialEntries.map((ve, vIdx) => (
+                            <button
+                              key={`${ve.vialKey}-${ve.barcode}-${vIdx}`}
+                              type="button"
+                              onClick={() => setBarcodeDetailPatient(p)}
+                              className="font-mono font-bold px-1.5 py-0.5 rounded bg-background hover:bg-primary/10 border border-border hover:border-primary/40 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: ve.capColor }}
+                              />
+                              <span>{ve.barcode}</span>
+                              <span className="text-[9.5px] font-sans text-muted-foreground">{ve.vialKey}</span>
+                            </button>
+                          ))
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setBarcodeDetailPatient(p)}
+                            className="font-mono font-bold text-muted-foreground truncate cursor-pointer"
+                          >
+                            Barcode: Unassigned
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => {
-                            setEditBarcodePatient(p);
-                            setBarcodeInput(barcodeVal || p.custom_id || "");
-                          }}
+                          onClick={() => openEditBarcodeModal(p)}
                           className="h-7 px-2 text-[11px] cursor-pointer"
                         >
                           Edit
@@ -708,6 +860,7 @@ export default function SampleAccessionPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => handlePrintBarcode(p)}
+                          title={mobileVialEntries.length > 1 ? `Print ${mobileVialEntries.length} Separate Stickers` : "Print Barcode Sticker"}
                           className="h-7 px-2 text-[11px] cursor-pointer"
                         >
                           <Printer className="h-3.5 w-3.5" />
@@ -764,6 +917,16 @@ export default function SampleAccessionPage() {
         )}
       </div>
 
+      {/* Vial-Wise Barcode Details Dialog */}
+      <AccessionVialDetailsModal
+        patient={barcodeDetailPatient}
+        open={barcodeDetailPatient !== null}
+        onClose={() => setBarcodeDetailPatient(null)}
+        onPrintSingleVial={handlePrintSingleVialBarcode}
+        onPrintAllVials={handlePrintBarcode}
+        onEditBarcodes={openEditBarcodeModal}
+      />
+
       {/* Assign / Scan Barcode Modal */}
       <Dialog open={editBarcodePatient !== null} onOpenChange={(o) => !o && setEditBarcodePatient(null)}>
         <DialogContent className="sm:max-w-md">
@@ -771,17 +934,55 @@ export default function SampleAccessionPage() {
             <DialogTitle>Assign / Scan Sample Barcode</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveBarcode} className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2.5">
               <p className="text-xs text-muted-foreground">
                 Patient: <strong className="text-foreground">{editBarcodePatient?.name}</strong>
               </p>
-              <Input
-                value={barcodeInput}
-                onChange={(e) => setBarcodeInput(e.target.value)}
-                placeholder="Scan or enter unique tube barcode..."
-                autoFocus
-                className="font-mono"
-              />
+              {(() => {
+                const reqKeys = editBarcodePatient ? detectRequiredVialKeysForPatient(editBarcodePatient) : [];
+                if (reqKeys.length > 1) {
+                  return (
+                    <div className="space-y-2.5">
+                      {reqKeys.map((vk, idx) => {
+                        const vm = ACCESSION_VIAL_META[vk] || getVialMeta(vk);
+                        return (
+                          <div key={vk} className="space-y-1">
+                            <label className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: vm.capColor }}
+                              />
+                              <span>{vm.vialLabel}</span>
+                              <span className="text-muted-foreground font-normal">({vm.capLabel})</span>
+                            </label>
+                            <Input
+                              value={vialBarcodeEdits[vk] ?? ""}
+                              onChange={(e) =>
+                                setVialBarcodeEdits((prev) => ({
+                                  ...prev,
+                                  [vk]: e.target.value,
+                                }))
+                              }
+                              placeholder={`Scan or enter ${vk} barcode...`}
+                              autoFocus={idx === 0}
+                              className="font-mono"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                }
+                return (
+                  <Input
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    placeholder="Scan or enter unique tube barcode..."
+                    autoFocus
+                    className="font-mono"
+                  />
+                );
+              })()}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditBarcodePatient(null)}>

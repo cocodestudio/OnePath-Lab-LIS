@@ -513,6 +513,137 @@ export interface ReportLayoutSettings {
   barcodeSeries?: string;
   /** Counter tracking the sequential progression for this series */
   barcodeCounter?: number;
+  /** Per-vial barcode series map (e.g. { EDTA: "ED-0001", SST: "PL-0001", FLUORIDE: "FL-0001" }) */
+  vialBarcodeSeries?: Record<string, string>;
+  /** Isolated per-vial atomic counter snapshot synced with server */
+  vialBarcodeCounters?: Record<string, { series: string; counter: number }>;
+}
+
+export interface SpecimenVialTypeMeta {
+  key: "EDTA" | "SST" | "FLUORIDE" | "CITRATE" | "URINE" | "STOOL" | "OTHER";
+  label: string;
+  shortLabel: string;
+  capLabel: string;
+  capColor: string;
+  accentBg: string;
+  accentBorder: string;
+  accentText: string;
+  exampleSeries: string;
+  commonTests: string;
+}
+
+export const SPECIMEN_VIAL_TYPES: SpecimenVialTypeMeta[] = [
+  {
+    key: "EDTA",
+    label: "EDTA Vial",
+    shortLabel: "EDTA Whole Blood",
+    capLabel: "Purple / Lavender Cap",
+    capColor: "#8b5cf6",
+    accentBg: "bg-purple-500/10",
+    accentBorder: "border-purple-500/30",
+    accentText: "text-purple-700 dark:text-purple-300",
+    exampleSeries: "ED-0001",
+    commonTests: "CBC, ESR, HbA1c, Blood Group",
+  },
+  {
+    key: "SST",
+    label: "Plain / Serum (SST)",
+    shortLabel: "Plain Serum / Clot Activator",
+    capLabel: "Red / Gold Cap",
+    capColor: "#e11d48",
+    accentBg: "bg-rose-500/10",
+    accentBorder: "border-rose-500/30",
+    accentText: "text-rose-700 dark:text-rose-300",
+    exampleSeries: "SR-0001",
+    commonTests: "LFT, KFT, Lipid, Thyroid, Serology",
+  },
+  {
+    key: "FLUORIDE",
+    label: "Fluoride Vial",
+    shortLabel: "Fluoride / Glucose Plasma",
+    capLabel: "Grey Cap",
+    capColor: "#64748b",
+    accentBg: "bg-slate-500/10",
+    accentBorder: "border-slate-500/30",
+    accentText: "text-slate-700 dark:text-slate-300",
+    exampleSeries: "FL-0001",
+    commonTests: "FBS, PPBS, RBS, GTT Sugar",
+  },
+  {
+    key: "CITRATE",
+    label: "Citrate Vial",
+    shortLabel: "Sodium Citrate 3.2%",
+    capLabel: "Light Blue Cap",
+    capColor: "#0284c7",
+    accentBg: "bg-sky-500/10",
+    accentBorder: "border-sky-500/30",
+    accentText: "text-sky-700 dark:text-sky-300",
+    exampleSeries: "CT-0001",
+    commonTests: "PT/INR, APTT, D-Dimer",
+  },
+  {
+    key: "URINE",
+    label: "Urine Container",
+    shortLabel: "Sterile Urine Container",
+    capLabel: "Yellow Cap",
+    capColor: "#eab308",
+    accentBg: "bg-amber-500/10",
+    accentBorder: "border-amber-500/30",
+    accentText: "text-amber-700 dark:text-amber-300",
+    exampleSeries: "UR-0001",
+    commonTests: "Urine R/M, Culture, Microalbumin",
+  },
+  {
+    key: "STOOL",
+    label: "Stool Container",
+    shortLabel: "Sterile Stool Container",
+    capLabel: "Amber / Brown Cap",
+    capColor: "#92400e",
+    accentBg: "bg-orange-500/10",
+    accentBorder: "border-orange-500/30",
+    accentText: "text-orange-700 dark:text-orange-300",
+    exampleSeries: "ST-0001",
+    commonTests: "Stool R/M, Occult Blood",
+  },
+  {
+    key: "OTHER",
+    label: "Heparin / Biopsy / Other",
+    shortLabel: "Green Cap / Tissue / Fluid",
+    capLabel: "Green / Emerald Cap",
+    capColor: "#059669",
+    accentBg: "bg-emerald-500/10",
+    accentBorder: "border-emerald-500/30",
+    accentText: "text-emerald-700 dark:text-emerald-300",
+    exampleSeries: "OT-0001",
+    commonTests: "Heparin Plasma, Biopsy, Body Fluid",
+  },
+];
+
+export function normalizeVialTypeKey(raw?: string | null): string {
+  const clean = String(raw || "").trim().toUpperCase();
+  if (!clean) return "";
+  if (clean.includes("EDTA") || clean.includes("LAVENDER") || clean.includes("PURPLE")) return "EDTA";
+  if (clean.includes("SST") || clean.includes("PLAIN") || clean.includes("SERUM") || clean.includes("CLOT") || clean.includes("GOLD") || clean.includes("RED")) return "SST";
+  if (clean.includes("FLUORIDE") || clean.includes("OXALATE") || clean.includes("GREY") || clean.includes("GRAY")) return "FLUORIDE";
+  if (clean.includes("CITRATE") || clean.includes("BLUE")) return "CITRATE";
+  if (clean.includes("URINE")) return "URINE";
+  if (clean.includes("STOOL")) return "STOOL";
+  if (clean.includes("OTHER") || clean.includes("BIOPSY") || clean.includes("HEPARIN") || clean.includes("FLUID") || clean.includes("GREEN")) return "OTHER";
+  return clean.replace(/[^A-Z0-9_]/g, "");
+}
+
+export function resolveSeriesForVialType(
+  reportSettings: Partial<ReportLayoutSettings> | any,
+  vialType?: string | null
+): string {
+  const rs = reportSettings || {};
+  const vialKey = normalizeVialTypeKey(vialType);
+  const vialMap = rs.vialBarcodeSeries || rs.vial_barcode_series || {};
+  if (vialKey && vialMap && typeof vialMap === "object") {
+    const specific = String(vialMap[vialKey] || "").trim();
+    if (specific) return specific;
+  }
+  return String(rs.barcodeSeries ?? rs.barcode_series ?? "").trim();
 }
 
 export const DEFAULT_DEPARTMENT_ORDER = [
@@ -561,6 +692,8 @@ export const defaultReportLayoutSettings: ReportLayoutSettings = {
   smartReport: { ...defaultSmartReportSettings },
   barcodeSeries: "",
   barcodeCounter: 0,
+  vialBarcodeSeries: {},
+  vialBarcodeCounters: {},
   typography: {
     fontFamily: "Arial",
     departmentFontSize: 13,
@@ -1027,7 +1160,38 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
     ? raw.barcodeCounter
     : (typeof raw.barcode_counter === "number" ? raw.barcode_counter : 0);
 
+  const rawVialSeries = raw.vialBarcodeSeries || raw.vial_barcode_series;
+  const cleanVialSeries: Record<string, string> = {};
+  if (rawVialSeries && typeof rawVialSeries === "object" && !Array.isArray(rawVialSeries)) {
+    Object.entries(rawVialSeries).forEach(([k, v]) => {
+      const vk = normalizeVialTypeKey(k);
+      const val = typeof v === "string" ? v.trim().toUpperCase() : "";
+      if (vk && val) cleanVialSeries[vk] = val;
+    });
+  }
+  res.vialBarcodeSeries = cleanVialSeries;
+
+  const rawVialCounters = raw.vialBarcodeCounters || raw.vial_barcode_counters;
+  const cleanVialCounters: Record<string, { series: string; counter: number }> = {};
+  if (rawVialCounters && typeof rawVialCounters === "object" && !Array.isArray(rawVialCounters)) {
+    Object.entries(rawVialCounters).forEach(([k, v]: [string, any]) => {
+      const vk = normalizeVialTypeKey(k);
+      if (vk && v && typeof v === "object") {
+        cleanVialCounters[vk] = {
+          series: typeof v.series === "string" ? v.series.trim() : "",
+          counter: typeof v.counter === "number" ? v.counter : 0,
+        };
+      }
+    });
+  }
+  res.vialBarcodeCounters = cleanVialCounters;
+
   return res;
+}
+
+function getBarcodeStorageKey(labId?: string | number | null, vialType?: string | null): string {
+  const vk = normalizeVialTypeKey(vialType);
+  return vk ? `lis_barcode_seq_${labId || "default"}_${vk}` : `lis_barcode_seq_${labId || "default"}`;
 }
 
 /**
@@ -1039,7 +1203,11 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
  * - If no series is configured:
  *   Generates a clean 7-digit random numeric string (e.g. "6839201").
  */
-export function getNextSequentialBarcode(barcodeSeries?: string | null, labId?: string | number | null): string {
+export function getNextSequentialBarcode(
+  barcodeSeries?: string | null,
+  labId?: string | number | null,
+  vialType?: string | null
+): string {
   const trimmed = (barcodeSeries || "").trim();
   if (!trimmed) {
     // Default fallback: Pure 7-digit random numeric code (e.g. 5839201)
@@ -1057,7 +1225,7 @@ export function getNextSequentialBarcode(barcodeSeries?: string | null, labId?: 
   const padLength = digitsStr.length;
   const initialNum = parseInt(digitsStr, 10);
 
-  const storageKey = `lis_barcode_seq_${labId || "default"}`;
+  const storageKey = getBarcodeStorageKey(labId, vialType);
   let currentNum = initialNum;
 
   try {
@@ -1097,7 +1265,11 @@ export function getNextSequentialBarcode(barcodeSeries?: string | null, labId?: 
 /**
  * Peeks at the next barcode that will be generated for a series without incrementing its counter.
  */
-export function peekNextBarcode(barcodeSeries?: string | null, labId?: string | number | null): string {
+export function peekNextBarcode(
+  barcodeSeries?: string | null,
+  labId?: string | number | null,
+  vialType?: string | null
+): string {
   const trimmed = (barcodeSeries || "").trim();
   if (!trimmed) {
     return "Random 7-digit numeric (e.g. 6849201)";
@@ -1113,7 +1285,7 @@ export function peekNextBarcode(barcodeSeries?: string | null, labId?: string | 
   const padLength = digitsStr.length;
   const initialNum = parseInt(digitsStr, 10);
 
-  const storageKey = `lis_barcode_seq_${labId || "default"}`;
+  const storageKey = getBarcodeStorageKey(labId, vialType);
   let currentNum = initialNum;
 
   try {
@@ -1144,7 +1316,8 @@ export function syncBarcodeSequence(
   highestExistingBarcode?: string | null,
   barcodeSeries?: string | null,
   labId?: string | number | null,
-  forceSync: boolean = false
+  forceSync: boolean = false,
+  vialType?: string | null
 ): void {
   const trimmed = (barcodeSeries || "").trim();
   const rawBarcode = (highestExistingBarcode || "").trim();
@@ -1172,7 +1345,7 @@ export function syncBarcodeSequence(
 
   try {
     if (typeof window !== "undefined") {
-      const storageKey = `lis_barcode_seq_${labId || "default"}`;
+      const storageKey = getBarcodeStorageKey(labId, vialType);
       const stored = localStorage.getItem(storageKey);
       let currentLastNum = initialNum - 1;
       if (stored) {
@@ -1203,10 +1376,14 @@ export function syncBarcodeSequence(
 /**
  * Resets the sequence counter for a lab back to the starting series number.
  */
-export function resetBarcodeSequence(barcodeSeries?: string | null, labId?: string | number | null): void {
+export function resetBarcodeSequence(
+  barcodeSeries?: string | null,
+  labId?: string | number | null,
+  vialType?: string | null
+): void {
   try {
     if (typeof window !== "undefined") {
-      const storageKey = `lis_barcode_seq_${labId || "default"}`;
+      const storageKey = getBarcodeStorageKey(labId, vialType);
       localStorage.removeItem(storageKey);
       try {
         if ("BroadcastChannel" in window) {
@@ -1227,7 +1404,8 @@ export function resetBarcodeSequence(barcodeSeries?: string | null, labId?: stri
 export function generateUniqueSequentialBarcode(
   barcodeSeries?: string | null,
   labId?: string | number | null,
-  existingBarcodes: Array<string | null | undefined> = []
+  existingBarcodes: Array<string | null | undefined> = [],
+  vialType?: string | null
 ): string {
   const trimmed = (barcodeSeries || "").trim();
   const usedSet = new Set<string>();
@@ -1246,14 +1424,14 @@ export function generateUniqueSequentialBarcode(
 
   const maxAttempts = trimmed ? Math.max(500, usedSet.size + 50) : 50;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const candidate = getNextSequentialBarcode(trimmed, labId);
+    const candidate = getNextSequentialBarcode(trimmed, labId, vialType);
     if (!usedSet.has(candidate)) {
       return candidate;
     }
   }
 
   // Defensive fallback if an extreme collision streak occurs
-  return getNextSequentialBarcode(trimmed, labId);
+  return getNextSequentialBarcode(trimmed, labId, vialType);
 }
 
 /**
@@ -1266,10 +1444,12 @@ export async function requestAtomicSequentialBarcodes(
   count = 1,
   barcodeSeries?: string | null,
   labId?: string | number | null,
-  existingBarcodes: Array<string | null | undefined> = []
+  existingBarcodes: Array<string | null | undefined> = [],
+  vialType?: string | null
 ): Promise<{ barcodes: string[]; series: string; source: "server" | "local" }> {
   const safeCount = Math.max(1, Math.min(500, Math.floor(count || 1)));
   const trimmedSeries = (barcodeSeries || "").trim();
+  const normalizedVial = normalizeVialTypeKey(vialType);
   const cleanExisting = existingBarcodes
     .map((b) => String(b || "").trim())
     .filter(Boolean)
@@ -1286,7 +1466,7 @@ export async function requestAtomicSequentialBarcodes(
         try {
           const freshLab = await fetchFromLaravel("/lab", { skipCache: true, timeoutMs: 5000 });
           const rawRs = freshLab?.report_settings || freshLab?.reportSettings || {};
-          const serverSeries = String(rawRs.barcodeSeries ?? rawRs.barcode_series ?? "").trim();
+          const serverSeries = resolveSeriesForVialType(rawRs, normalizedVial);
           if (serverSeries) {
             effectiveFallbackSeries = serverSeries;
             try {
@@ -1303,6 +1483,7 @@ export async function requestAtomicSequentialBarcodes(
         body: JSON.stringify({
           count: safeCount,
           series: effectiveFallbackSeries || undefined,
+          vial_type: normalizedVial || undefined,
           existing: cleanExisting,
         }),
         skipCache: true,
@@ -1312,8 +1493,17 @@ export async function requestAtomicSequentialBarcodes(
       if (res && Array.isArray(res.barcodes) && res.barcodes.length >= safeCount) {
         const effectiveSeries = String(res.series ?? effectiveFallbackSeries).trim();
         const issued = res.barcodes.slice(0, safeCount).map((c: any) => String(c).trim());
+        const useVialStorageKey =
+          normalizedVial &&
+          Boolean(res?.used_vial_slot || res?.vial_type);
         if (effectiveSeries && issued.length > 0) {
-          syncBarcodeSequence(issued[issued.length - 1], effectiveSeries, labId, true);
+          syncBarcodeSequence(
+            issued[issued.length - 1],
+            effectiveSeries,
+            labId,
+            true,
+            useVialStorageKey ? normalizedVial : undefined
+          );
         }
         return { barcodes: issued, series: effectiveSeries, source: "server" };
       }
@@ -1325,9 +1515,50 @@ export async function requestAtomicSequentialBarcodes(
   const localBarcodes: string[] = [];
   const workingExisting = [...cleanExisting];
   for (let i = 0; i < safeCount; i++) {
-    const code = generateUniqueSequentialBarcode(effectiveFallbackSeries, labId, workingExisting);
+    const code = generateUniqueSequentialBarcode(
+      effectiveFallbackSeries,
+      labId,
+      workingExisting,
+      normalizedVial || undefined
+    );
     localBarcodes.push(code);
     workingExisting.push(code);
   }
   return { barcodes: localBarcodes, series: effectiveFallbackSeries, source: "local" };
+}
+
+/**
+ * Generates sequential barcodes for a batch of distinct specimen tube types while
+ * honoring each tube's own configured series (or falling back cleanly to the global series).
+ */
+export async function generateSequentialBarcodesForTubes(
+  tubeTypes: string[],
+  reportSettings: Partial<ReportLayoutSettings> | any,
+  labId?: string | number | null,
+  existingBarcodes: Array<string | null | undefined> = []
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const workingExisting = existingBarcodes.map((b) => String(b || "").trim()).filter(Boolean);
+
+  for (const rawType of tubeTypes) {
+    const vk = normalizeVialTypeKey(rawType) || rawType;
+    const vialSpecific =
+      reportSettings?.vialBarcodeSeries?.[vk] ||
+      reportSettings?.vial_barcode_series?.[vk] ||
+      "";
+    const series = resolveSeriesForVialType(reportSettings, vk);
+    const { barcodes } = await requestAtomicSequentialBarcodes(
+      1,
+      series,
+      labId,
+      workingExisting,
+      vialSpecific ? vk : undefined
+    );
+    const code =
+      barcodes[0] ||
+      generateUniqueSequentialBarcode(series, labId, workingExisting, vialSpecific ? vk : undefined);
+    result[rawType] = code;
+    workingExisting.push(code);
+  }
+  return result;
 }

@@ -58,15 +58,13 @@ import Barcode from "@icons-d2/react/icons/barcode-linear";
 import Printer from "@icons-d2/react/icons/printer-linear";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
-  printThermalBarcodeLabels,
-  generateBatchBarcodeRange,
-  THERMAL_LABEL_PRESETS,
   getSavedThermalLabelPreset,
   saveThermalLabelPreset,
   type ThermalLabelPresetId,
 } from "@/lib/print-barcode";
 import { ReportSheet, type PrintSettings, type ReportSheetData } from "@/components/report-sheet";
 import { DoctorSignatureSettings } from "@/components/doctor-signature-settings";
+import { VialBarcodeSeriesSettings } from "@/components/vial-barcode-series-settings";
 import { InvoiceSheet, type InvoiceData } from "@/components/invoice-sheet";
 import { CollectionCentersTab } from "@/components/collection-centers-tab";
 import { PaymentGatewayTab } from "@/components/payment-gateway-tab";
@@ -89,8 +87,6 @@ import {
   safePersistLocalSettings,
   REPORT_FONTS,
   getReportFontStack,
-  peekNextBarcode,
-  resetBarcodeSequence,
   syncBarcodeSequence,
 } from "@/lib/report-settings";
 import { REPORT_COLUMN_PRESETS, resolveReportColumnOrder, type ReportColumnKey } from "@/lib/reference-range";
@@ -456,13 +452,6 @@ function SettingsContent() {
   });
   const [isSaving, setIsSaving] = useState(false);
   const [labDisplayName, setLabDisplayName] = useState<string>("ONEPATH LAB");
-  const [batchFromCode, setBatchFromCode] = useState<string>("");
-  const [batchToCode, setBatchToCode] = useState<string>("");
-  const [batchThermalPreset, setBatchThermalPreset] = useState<ThermalLabelPresetId>(() => getSavedThermalLabelPreset());
-  const [isPrintingBatchBarcodes, setIsPrintingBatchBarcodes] = useState(false);
-  const [isResettingBarcodeCounter, setIsResettingBarcodeCounter] = useState(false);
-  const [isSavingBarcodeSeries, setIsSavingBarcodeSeries] = useState(false);
-  const [barcodeUiTick, setBarcodeUiTick] = useState(0);
   const [clientLabId, setClientLabId] = useState("default");
   const [showDeleteLetterheadConfirm, setShowDeleteLetterheadConfirm] = useState(false);
 
@@ -793,14 +782,25 @@ function SettingsContent() {
           parsedLayout.defaultDesignation = normalizeDesignation(lab.default_designation || lab.defaultDesignation);
         }
         setLayoutSettings(parsedLayout);
+        const curLabId = getStoredUser()?.lab_id || getStoredUser()?.labId || "default";
         if (parsedLayout.barcodeSeries && rawServerRs && typeof rawServerRs.barcodeCounter === "number") {
           const match = parsedLayout.barcodeSeries.trim().match(/^(.*?)(\d+)$/);
           if (match) {
             const formattedLast = `${match[1]}${String(rawServerRs.barcodeCounter).padStart(match[2].length, "0")}`;
-            const curLabId = getStoredUser()?.lab_id || getStoredUser()?.labId || "default";
             syncBarcodeSequence(formattedLast, parsedLayout.barcodeSeries, curLabId);
-            setBarcodeUiTick((t) => t + 1);
           }
+        }
+        if (parsedLayout.vialBarcodeSeries && parsedLayout.vialBarcodeCounters) {
+          Object.entries(parsedLayout.vialBarcodeSeries).forEach(([vKey, vSeries]) => {
+            const ctrObj = parsedLayout.vialBarcodeCounters?.[vKey];
+            if (vSeries && ctrObj && ctrObj.series === vSeries && typeof ctrObj.counter === "number" && ctrObj.counter > 0) {
+              const m = vSeries.trim().match(/^(.*?)(\d+)$/);
+              if (m) {
+                const formattedVialLast = `${m[1]}${String(ctrObj.counter).padStart(m[2].length, "0")}`;
+                syncBarcodeSequence(formattedVialLast, vSeries, curLabId, true, vKey);
+              }
+            }
+          });
         }
         try {
           localStorage.setItem("lis_cached_report_settings", JSON.stringify(parsedLayout));
@@ -1949,315 +1949,16 @@ function SettingsContent() {
             </div>
           </div>
 
-          {/* SECTION: SPECIMEN VIAL BARCODE AUTO-GENERATION SERIES */}
-          <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <Barcode className="h-4 w-4 text-primary shrink-0" />
-                  <span>Specimen Vial Barcode Auto-Generation Series</span>
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Define the starting barcode series for vacutainer tubes (e.g. 0000001). Auto Fill across Admin, Reception &amp; Collection Centers reserves unique sequential IDs atomically. You can also print pre-printed barcode sticker rolls below.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto" data-tick={barcodeUiTick}>
-                <span className="text-xs font-mono font-bold px-2.5 py-1 bg-primary/10 text-primary rounded-lg border border-primary/20">
-                  Next Barcode: {peekNextBarcode(layoutSettings.barcodeSeries, clientLabId)}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 items-end">
-              <div className="md:col-span-2 space-y-1.5">
-                <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span>Starting Barcode Series / Sequence</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">(e.g., 0000001, 100001, OPL-0001)</span>
-                </label>
-                <div className="relative">
-                  <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                  <input
-                    type="text"
-                    value={layoutSettings.barcodeSeries ?? ""}
-                    onChange={(e) => {
-                      const val = e.target.value.trim();
-                      setLayoutSettings((prev) => ({ ...prev, barcodeSeries: val }));
-                    }}
-                    placeholder="e.g. 0000001"
-                    className="w-full pl-9 pr-3 py-2 text-xs font-mono font-bold rounded-xl border border-border/80 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent uppercase placeholder:font-sans placeholder:font-normal placeholder:text-muted-foreground/50 shadow-2xs"
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  {layoutSettings.barcodeSeries?.trim()
-                    ? `Active Series: Starts from "${layoutSettings.barcodeSeries.trim()}" and increments +1 on every auto-generated vial barcode.`
-                    : "Default Series: Pure 7-digit random numeric barcodes (no lab/tube text prefix)."}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  disabled={isSavingBarcodeSeries}
-                  onClick={async () => {
-                    const activeSeries = layoutSettings.barcodeSeries?.trim() || "";
-                    setIsSavingBarcodeSeries(true);
-                    try {
-                      const updatedLab = await fetchFromLaravel("/lab/letterhead", {
-                        method: "POST",
-                        body: JSON.stringify({
-                          report_settings: { ...layoutSettings, barcodeSeries: activeSeries },
-                        }),
-                      });
-                      const returnedRs = updatedLab?.report_settings || updatedLab?.reportSettings;
-                      const synced = returnedRs ? normalizeReportSettings(returnedRs) : { ...layoutSettings, barcodeSeries: activeSeries };
-                      setLayoutSettings(synced);
-                      clearApiCache("/lab");
-                      clearApiCache("/reports");
-                      safePersistLocalSettings("lis_cached_report_settings", synced);
-                      try {
-                        window.dispatchEvent(new Event("lis_settings_updated"));
-                      } catch {}
-                      setToast({
-                        text: activeSeries
-                          ? `Saved Barcode Series "${activeSeries}" for all Collection Centers & terminals!`
-                          : "Cleared custom Barcode Series (switched to default random 7-digit IDs).",
-                        type: "success",
-                      });
-                      setTimeout(() => setToast(null), 3500);
-                    } catch (e: any) {
-                      setToast({ text: e?.message || "Failed to save barcode series.", type: "error" });
-                      setTimeout(() => setToast(null), 3500);
-                    } finally {
-                      setIsSavingBarcodeSeries(false);
-                      setBarcodeUiTick((t) => t + 1);
-                    }
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs disabled:opacity-60"
-                  title="Save Barcode Series immediately to server for Admin & Collection Centers"
-                >
-                  {isSavingBarcodeSeries ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  <span>Save Series</span>
-                </button>
-                {layoutSettings.barcodeSeries?.trim() && (
-                  <button
-                    type="button"
-                    disabled={isResettingBarcodeCounter}
-                    onClick={async () => {
-                      const currentLabId = getStoredUser()?.lab_id || getStoredUser()?.labId || "default";
-                      const activeSeries = layoutSettings.barcodeSeries?.trim() || "";
-                      setIsResettingBarcodeCounter(true);
-                      resetBarcodeSequence(activeSeries, currentLabId);
-                      try {
-                        await fetchFromLaravel("/lab/letterhead", {
-                          method: "POST",
-                          body: JSON.stringify({
-                            reset_barcode_counter: true,
-                            report_settings: { ...layoutSettings, barcodeSeries: activeSeries },
-                          }),
-                        });
-                        clearApiCache("/lab");
-                        try {
-                          const cachedRsRaw = localStorage.getItem("lis_cached_report_settings");
-                          if (cachedRsRaw) {
-                            const parsedRs = JSON.parse(cachedRsRaw);
-                            delete parsedRs.barcodeCounter;
-                            delete parsedRs.barcodeCounterSeries;
-                            localStorage.setItem("lis_cached_report_settings", JSON.stringify(parsedRs));
-                          }
-                        } catch {}
-                      } catch {
-                        // Local reset already completed
-                      } finally {
-                        setIsResettingBarcodeCounter(false);
-                        setBarcodeUiTick((t) => t + 1);
-                      }
-                      setToast({ text: `Barcode sequence counter reset to ${activeSeries} across all centers!`, type: "success" });
-                      setTimeout(() => setToast(null), 3000);
-                    }}
-                    className="px-3.5 py-2 rounded-xl border border-border bg-muted/60 hover:bg-muted text-foreground font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs disabled:opacity-60"
-                    title="Reset sequence counter back to initial starting number"
-                  >
-                    {isResettingBarcodeCounter ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                    ) : (
-                      <RotateCcw className="h-3.5 w-3.5 text-muted-foreground" />
-                    )}
-                    <span>Reset Counter</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Hybrid Pre-Printed Batch Barcode Roll (From -> To) */}
-            <div className="mt-2 pt-4 border-t border-border/70 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Printer className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Pre-Printed Batch Barcode Roll (From → To)</span>
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Print adhesive sticker rolls in bulk for vacutainers. Printing a roll automatically reserves those numbers so live Auto Fill never collides with them.
-                  </p>
-                </div>
-                {layoutSettings.barcodeSeries?.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const currentLabId = getStoredUser()?.lab_id || getStoredUser()?.labId || "default";
-                      const activeSeries = layoutSettings.barcodeSeries?.trim() || "";
-                      const nextCode = peekNextBarcode(activeSeries, currentLabId);
-                      const match = nextCode.match(/^(.*?)(\d+)$/);
-                      if (match) {
-                        const startNum = parseInt(match[2], 10);
-                        const padLen = match[2].length;
-                        const endCode = `${match[1]}${String(startNum + 49).padStart(padLen, "0")}`;
-                        setBatchFromCode(nextCode);
-                        setBatchToCode(endCode);
-                      }
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 text-[11px] font-bold transition-colors cursor-pointer self-start sm:self-auto shrink-0"
-                  >
-                    Quick Fill Next 50
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">From Barcode</label>
-                  <input
-                    type="text"
-                    value={batchFromCode}
-                    onChange={(e) => setBatchFromCode(e.target.value)}
-                    placeholder={`e.g. ${peekNextBarcode(layoutSettings.barcodeSeries, getStoredUser()?.lab_id || getStoredUser()?.labId || "default")}`}
-                    className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border border-border/80 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary uppercase placeholder:font-sans placeholder:font-normal placeholder:text-muted-foreground/50"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">To Barcode (Max 500)</label>
-                  <input
-                    type="text"
-                    value={batchToCode}
-                    onChange={(e) => setBatchToCode(e.target.value)}
-                    placeholder="e.g. OPL-0050"
-                    className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border border-border/80 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary uppercase placeholder:font-sans placeholder:font-normal placeholder:text-muted-foreground/50"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-foreground">Thermal Sticker Size</label>
-                  <select
-                    value={batchThermalPreset}
-                    onChange={(e) => {
-                      const nextPreset = e.target.value as ThermalLabelPresetId;
-                      setBatchThermalPreset(nextPreset);
-                      saveThermalLabelPreset(nextPreset);
-                    }}
-                    className="w-full h-[34px] px-2.5 rounded-xl border border-border/80 bg-background text-xs font-semibold text-foreground cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    {THERMAL_LABEL_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isPrintingBatchBarcodes || !batchFromCode.trim() || !batchToCode.trim()}
-                  onClick={async () => {
-                    const currentLabId = getStoredUser()?.lab_id || getStoredUser()?.labId || "default";
-                    const range = generateBatchBarcodeRange(batchFromCode, batchToCode, 500);
-                    if (range.error || range.barcodes.length === 0) {
-                      setToast({ text: range.error || "Invalid From/To barcode range.", type: "error" });
-                      setTimeout(() => setToast(null), 3500);
-                      return;
-                    }
-
-                    setIsPrintingBatchBarcodes(true);
-                    try {
-                      const activeSeries = layoutSettings.barcodeSeries?.trim() || range.barcodes[0];
-                      const firstMatch = range.barcodes[0].match(/^(.*?)(\d+)$/);
-                      const startNum = firstMatch ? parseInt(firstMatch[2], 10) : undefined;
-
-                      // Advance server sequence atomically so live Auto Fill never reuses this roll
-                      try {
-                        await fetchFromLaravel("/lab/next-vial-barcodes", {
-                          method: "POST",
-                          body: JSON.stringify({
-                            count: range.barcodes.length,
-                            series: activeSeries,
-                            start_from: startNum,
-                            advance_counter: true,
-                          }),
-                          skipCache: true,
-                        });
-                        clearApiCache("/lab");
-                      } catch {
-                        // Proceed with local sync + print even if network hiccups
-                      }
-
-                      if (layoutSettings.barcodeSeries?.trim()) {
-                        syncBarcodeSequence(range.barcodes[range.barcodes.length - 1], layoutSettings.barcodeSeries.trim(), currentLabId);
-                        setBarcodeUiTick((t) => t + 1);
-                      }
-
-                      printThermalBarcodeLabels({
-                        labels: range.barcodes.map((code) => ({
-                          code,
-                          labName: labDisplayName || "ONEPATH LAB",
-                          isBatchRoll: true,
-                        })),
-                        thermalPreset: batchThermalPreset,
-                        sheetTitle: `Pre-Printed Vial Barcodes (${range.barcodes[0]} to ${range.barcodes[range.barcodes.length - 1]})`,
-                      });
-
-                      setToast({
-                        text: `Prepared ${range.barcodes.length} pre-printed thermal barcode stickers (${range.barcodes[0]} → ${range.barcodes[range.barcodes.length - 1]}).`,
-                        type: "success",
-                      });
-                      setTimeout(() => setToast(null), 4000);
-                    } finally {
-                      setIsPrintingBatchBarcodes(false);
-                    }
-                  }}
-                  className="h-[34px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isPrintingBatchBarcodes ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <Printer className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span className="truncate">Print Batch Stickers</span>
-                </button>
-              </div>
-
-              {batchFromCode.trim() && batchToCode.trim() && (() => {
-                const previewRange = generateBatchBarcodeRange(batchFromCode, batchToCode, 500);
-                if (previewRange.error) {
-                  return (
-                    <p className="text-[11px] font-semibold text-destructive">
-                      {previewRange.error}
-                    </p>
-                  );
-                }
-                return (
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-                    Ready to print <strong className="font-mono">{previewRange.barcodes.length}</strong> stickers (
-                    <span className="font-mono font-bold">{previewRange.barcodes[0]}</span> →{" "}
-                    <span className="font-mono font-bold">{previewRange.barcodes[previewRange.barcodes.length - 1]}</span>). Auto Fill sequence will automatically skip past this roll.
-                  </p>
-                );
-              })()}
-            </div>
-          </div>
+          {/* SECTION: SPECIMEN VIAL BARCODE AUTO-GENERATION SERIES (Per-Vial Colorful Setup) */}
+          <VialBarcodeSeriesSettings
+            layoutSettings={layoutSettings}
+            clientLabId={clientLabId}
+            onUpdateLayoutSettings={setLayoutSettings}
+            onToast={(msg) => {
+              setToast(msg);
+              setTimeout(() => setToast(null), 3500);
+            }}
+          />
 
           {/* SECTION 2: REPORT SETTING & FLAGS */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">

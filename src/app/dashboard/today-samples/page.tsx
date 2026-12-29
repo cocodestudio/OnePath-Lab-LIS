@@ -45,6 +45,8 @@ import {
   normalizeReportSettings,
   generateUniqueSequentialBarcode,
   requestAtomicSequentialBarcodes,
+  resolveSeriesForVialType,
+  generateSequentialBarcodesForTubes,
   type ReportLayoutSettings,
 } from "@/lib/report-settings";
 import {
@@ -715,26 +717,22 @@ export default function TodaySamplesPage() {
     setTubeBarcodeInputs(barcodeMap);
   };
 
-  const resolveConfiguredBarcodeSeries = (): string => {
-    const directSeries =
-      reportSettings?.barcodeSeries ||
-      labInfo?.report_settings?.barcodeSeries ||
-      labInfo?.report_settings?.barcode_series ||
-      labInfo?.reportSettings?.barcodeSeries ||
-      labInfo?.reportSettings?.barcode_series;
-    if (directSeries && String(directSeries).trim()) {
-      return String(directSeries).trim();
+  const resolveEffectiveReportSettings = (): Partial<ReportLayoutSettings> => {
+    const directRs = reportSettings || labInfo?.report_settings || labInfo?.reportSettings;
+    if (directRs && (directRs.barcodeSeries || directRs.barcode_series || directRs.vialBarcodeSeries || directRs.vial_barcode_series)) {
+      return directRs;
     }
     if (typeof window !== "undefined") {
       try {
         const cachedRaw = localStorage.getItem("lis_cached_report_settings");
-        if (cachedRaw) {
-          const parsed = normalizeReportSettings(JSON.parse(cachedRaw));
-          if (parsed.barcodeSeries) return parsed.barcodeSeries;
-        }
+        if (cachedRaw) return normalizeReportSettings(JSON.parse(cachedRaw));
       } catch { }
     }
-    return "";
+    return directRs || {};
+  };
+
+  const resolveConfiguredBarcodeSeries = (tubeType?: string): string => {
+    return resolveSeriesForVialType(resolveEffectiveReportSettings(), tubeType);
   };
 
   const collectKnownBarcodes = (extraInputs?: Record<string, string>): string[] => {
@@ -797,15 +795,22 @@ export default function TodaySamplesPage() {
   };
 
   const handleAutoGenerateTubeBarcode = async (tubeType: string) => {
-    const configuredSeries = resolveConfiguredBarcodeSeries();
+    const configuredSeries = resolveConfiguredBarcodeSeries(tubeType);
     const knownBarcodes = collectKnownBarcodes(tubeBarcodeInputs);
-    const { barcodes } = await requestAtomicSequentialBarcodes(1, configuredSeries, currentLabId, knownBarcodes);
-    const generated = barcodes[0] || generateUniqueSequentialBarcode(configuredSeries, currentLabId, knownBarcodes);
+    const { barcodes } = await requestAtomicSequentialBarcodes(
+      1,
+      configuredSeries,
+      currentLabId,
+      knownBarcodes,
+      tubeType
+    );
+    const generated =
+      barcodes[0] || generateUniqueSequentialBarcode(configuredSeries, currentLabId, knownBarcodes, tubeType);
     setTubeBarcodeInputs((prev) => ({ ...prev, [tubeType]: generated }));
   };
 
   const handleAutoFillAllBarcodes = async () => {
-    const configuredSeries = resolveConfiguredBarcodeSeries();
+    const effectiveRs = resolveEffectiveReportSettings();
     const updated = { ...tubeBarcodeInputs };
     const knownBarcodes = collectKnownBarcodes(updated);
     const emptyTubes = activeTubeTypes.filter((tubeKey) => !updated[tubeKey] || !updated[tubeKey].trim());
@@ -815,24 +820,24 @@ export default function TodaySamplesPage() {
       return;
     }
 
-    const { barcodes } = await requestAtomicSequentialBarcodes(
-      emptyTubes.length,
-      configuredSeries,
+    const generatedMap = await generateSequentialBarcodesForTubes(
+      emptyTubes,
+      effectiveRs,
       currentLabId,
       knownBarcodes
     );
 
-    emptyTubes.forEach((tubeKey, idx) => {
-      const nextCode = barcodes[idx] || generateUniqueSequentialBarcode(configuredSeries, currentLabId, knownBarcodes);
+    emptyTubes.forEach((tubeKey) => {
+      const fallbackSeries = resolveSeriesForVialType(effectiveRs, tubeKey);
+      const nextCode =
+        generatedMap[tubeKey] || generateUniqueSequentialBarcode(fallbackSeries, currentLabId, knownBarcodes, tubeKey);
       updated[tubeKey] = nextCode;
       knownBarcodes.push(nextCode);
     });
     setTubeBarcodeInputs(updated);
     toast.success(
       "Barcodes Generated",
-      configuredSeries
-        ? `Generated sequential barcodes using lab series (${configuredSeries}).`
-        : "Auto-generated barcodes for all active vacutainer tubes."
+      "Generated unique sequential barcodes using each vial's configured lab series."
     );
   };
 

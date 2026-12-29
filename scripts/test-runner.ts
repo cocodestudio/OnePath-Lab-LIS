@@ -72,8 +72,25 @@ import {
   filterSignaturesForDepartments,
   departmentsMatch,
   computeSignaturesHashString,
+  SPECIMEN_VIAL_TYPES,
+  normalizeVialTypeKey,
+  resolveSeriesForVialType,
+  getNextSequentialBarcode,
+  peekNextBarcode,
+  resetBarcodeSequence,
+  generateSequentialBarcodesForTubes,
 } from "../src/lib/report-settings";
 import { generateBatchBarcodeRange } from "../src/lib/print-barcode";
+import {
+  normalizeComboboxOptions,
+  filterComboboxOptions,
+  hasExactComboboxMatch,
+} from "../src/lib/combobox-utils";
+import {
+  resolvePatientVialBarcodes,
+  buildAccessionPrintLabels,
+  detectRequiredVialKeysForPatient,
+} from "../src/lib/accession-vial-utils";
 import { isChunkLoadError } from "../src/lib/chunk-recovery";
 import {
   ADMIN_MODULE_DEFINITIONS,
@@ -6427,12 +6444,14 @@ assert(
 
 // 77.6 Settings Page Report Layout Barcode Card
 const settingsPageSrc77 = fs.readFileSync(path.join(process.cwd(), "src/app/dashboard/settings/page.tsx"), "utf8");
+const vialBarcodeSettingsSrc77 = fs.readFileSync(path.join(process.cwd(), "src/components/vial-barcode-series-settings.tsx"), "utf8");
 assert(
-  settingsPageSrc77.includes("Specimen Vial Barcode Auto-Generation Series") &&
-  settingsPageSrc77.includes("layoutSettings.barcodeSeries") &&
-  settingsPageSrc77.includes("peekNextBarcode") &&
-  settingsPageSrc77.includes("resetBarcodeSequence"),
-  "[SETTINGS UI BARCODE SERIES] Settings page includes dedicated Barcode Series input card and reset action"
+  settingsPageSrc77.includes("<VialBarcodeSeriesSettings") &&
+  vialBarcodeSettingsSrc77.includes("Specimen Vial Barcode Series") &&
+  vialBarcodeSettingsSrc77.includes("layoutSettings.barcodeSeries") &&
+  vialBarcodeSettingsSrc77.includes("peekNextBarcode") &&
+  vialBarcodeSettingsSrc77.includes("resetBarcodeSequence"),
+  "[SETTINGS UI BARCODE SERIES] Settings page includes dedicated VialBarcodeSeriesSettings card and reset action"
 );
 
 // 77.7 Registration Auto-Generation Integration
@@ -6513,19 +6532,21 @@ assert(
   "[REGISTRATION EDIT ISOLATION] Register page mount useEffect skips overwriting collection date with now when editId is present"
 );
 
-// 78.7 Demographics Extraction Preserves Original Collection Date & Age Details
+// 78.7 Demographics Extraction Preserves Registration / Fallback Collection Date & Age Details
 assert(
+  registerPageSrc78.includes("patientData.registered_at_time ||") &&
   registerPageSrc78.includes("patientData.collection_date_time ||") &&
   registerPageSrc78.includes("patMeta?.collection_date_time") &&
   registerPageSrc78.includes("patientData.age_months ?? patientData.ageMonths ?? patMeta?.age_months"),
-  "[DEMOGRAPHICS RECOVERY] applyPatientDemographics extracts and preserves collection timestamp and age months/days from record"
+  "[DEMOGRAPHICS RECOVERY] applyPatientDemographics extracts and preserves registration/fallback timestamp and age months/days from record"
 );
 
-// 78.8 Update Payloads Retain Effective Collection Date-Time
+// 78.8 Update Payloads Retain Effective Registration Date-Time
 assert(
-  registerPageSrc78.includes("collection_date_time: effectiveCollectionDateTime") &&
-  registerPageSrc78.includes("collectionDateTime: effectiveCollectionDateTime"),
-  "[UPDATE PAYLOAD COLLECTION PRESERVATION] Both PUT and booking payloads pass effectiveCollectionDateTime and sync to report meta"
+  registerPageSrc78.includes("registered_at_time: effectiveRegistrationDateTime") &&
+  registerPageSrc78.includes("registeredAtTime: effectiveRegistrationDateTime") &&
+  registerPageSrc78.includes("created_at: effectiveRegistrationDateTime"),
+  "[UPDATE PAYLOAD REGISTRATION PRESERVATION] Both PUT and booking payloads pass effectiveRegistrationDateTime without overwriting collection timestamps"
 );
 
 // 78.9 Backend PatientController Synchronizes Collection Date to Reports
@@ -8899,13 +8920,17 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "utf8"
   );
 
+  const vialBarcodeSettingsSrc109 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/vial-barcode-series-settings.tsx"),
+    "utf8"
+  );
   assert(
-    settingsSrc109.includes("Pre-Printed Batch Barcode Roll") &&
-    settingsSrc109.includes("generateBatchBarcodeRange") &&
-    settingsSrc109.includes("isBatchRoll: true") &&
-    settingsSrc109.includes("reset_barcode_counter: true") &&
-    settingsSrc109.includes("/lab/next-vial-barcodes"),
-    "[HYBRID SETTINGS ROLL & SYNC] Settings page supports From->To thermal roll printing, server counter advance, and cross-center counter reset"
+    settingsSrc109.includes("<VialBarcodeSeriesSettings") &&
+    !settingsSrc109.includes("Pre-Printed Batch Barcode Roll") &&
+    vialBarcodeSettingsSrc109.includes("/lab/letterhead") &&
+    vialBarcodeSettingsSrc109.includes("reset_barcode_counter: true") &&
+    vialBarcodeSettingsSrc109.includes("reset_vial_barcode_counter"),
+    "[HYBRID SETTINGS SERIES & SYNC] Settings mounts VialBarcodeSeriesSettings without From->To batch print UI and supports per-vial + cross-center counter reset"
   );
 
   assert(
@@ -10743,7 +10768,7 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     editPageSrc133.includes("Received Date:") &&
     todaySamplesSrc133.includes("resolveCollectionTimeDisplay") &&
     trackSamplesSrc133.includes("collectedDateStr") &&
-    registerSrc133.includes("firstReport?.collected_at_time"),
+    registerSrc133.includes("patientData.registered_at_time ||"),
     "[NABL ACCESSION & SPLIT MACHINE FETCH] Sample Accession, Enter Results, Today Samples, Track Samples, and Edit Patient all prioritize authoritative NABL timestamps without stale camelCase drift"
   );
 
@@ -10977,6 +11002,285 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     settingsPageSrc136.includes("sigPreviewDept") &&
     settingsPageSrc136.includes("interactiveSignatures={true}"),
     "[SIMPLIFIED SIGNATURE DRAG UI] Modular DoctorSignatureSettings replaces margin clutter, ReportSheet renders live draggable canvas coords + per-page department filtering, and Settings embeds live side-by-side preview"
+  );
+
+  // =========================================================================
+  // MODULE 137: PER-VIAL-TYPE COLORED BARCODE SERIES & MULTI-TENANT ISOLATION
+  // =========================================================================
+  console.log("\n🧪 MODULE 137: Per-Vial-Type Colored Barcode Series & Multi-Tenant Isolation");
+
+  assert(
+    SPECIMEN_VIAL_TYPES.length === 7 &&
+    SPECIMEN_VIAL_TYPES.every((v) => /^#[0-9a-fA-F]{6}$/.test(v.capColor) && v.capLabel.length > 0 && v.commonTests.length > 0) &&
+    normalizeVialTypeKey("EDTA Whole Blood") === "EDTA" &&
+    normalizeVialTypeKey("PLAIN") === "SST" &&
+    normalizeVialTypeKey("Serum Clot Activator") === "SST" &&
+    normalizeVialTypeKey("Gray NaF") === "FLUORIDE" &&
+    normalizeVialTypeKey("Sodium Citrate") === "CITRATE" &&
+    normalizeVialTypeKey("Urine Container") === "URINE" &&
+    normalizeVialTypeKey("Stool Container") === "STOOL" &&
+    normalizeVialTypeKey("Biopsy Fluid") === "OTHER",
+    "[PER-VIAL TAXONOMY & COLORS] SPECIMEN_VIAL_TYPES exposes 7 color-coded vial metadata definitions and normalizes synonyms cleanly"
+  );
+
+  const perVialSettings137 = normalizeReportSettings({
+    barcodeSeries: "GEN-0100",
+    vialBarcodeSeries: {
+      EDTA: "ed-0001",
+      PLAIN: "sr-0001",
+      FLUORIDE: "",
+    },
+  });
+
+  assert(
+    perVialSettings137.vialBarcodeSeries?.EDTA === "ED-0001" &&
+    perVialSettings137.vialBarcodeSeries?.SST === "SR-0001" &&
+    resolveSeriesForVialType(perVialSettings137, "EDTA") === "ED-0001" &&
+    resolveSeriesForVialType(perVialSettings137, "PLAIN") === "SR-0001" &&
+    resolveSeriesForVialType(perVialSettings137, "FLUORIDE") === "GEN-0100",
+    "[PER-VIAL SERIES NORMALIZATION & FALLBACK] Normalizes vial keys uppercase and falls back to global barcodeSeries when vial slot is blank"
+  );
+
+  // Independent per-vial and per-lab counters without cross-pollution
+  resetBarcodeSequence("ED-0001", "lab_137_a", "EDTA");
+  resetBarcodeSequence("SR-0001", "lab_137_a", "SST");
+  resetBarcodeSequence("GEN-0100", "lab_137_a", "FLUORIDE");
+  resetBarcodeSequence("ED-0001", "lab_137_b", "EDTA");
+
+  const aEdta1 = getNextSequentialBarcode("ED-0001", "lab_137_a", "EDTA");
+  const aEdta2 = getNextSequentialBarcode("ED-0001", "lab_137_a", "EDTA");
+  const aSst1 = getNextSequentialBarcode("SR-0001", "lab_137_a", "SST");
+  const bEdta1 = getNextSequentialBarcode("ED-0001", "lab_137_b", "EDTA");
+  const aFluo1 = getNextSequentialBarcode("GEN-0100", "lab_137_a", "FLUORIDE");
+
+  // Reset only Lab A EDTA -> must not alter Lab A SST or Lab B EDTA
+  resetBarcodeSequence("ED-0001", "lab_137_a", "EDTA");
+  const aEdtaAfterReset = peekNextBarcode("ED-0001", "lab_137_a", "EDTA");
+  const aSstAfterReset = peekNextBarcode("SR-0001", "lab_137_a", "SST");
+  const bEdtaAfterReset = peekNextBarcode("ED-0001", "lab_137_b", "EDTA");
+
+  assert(
+    aEdta1 === "ED-0001" &&
+    aEdta2 === "ED-0002" &&
+    aSst1 === "SR-0001" &&
+    bEdta1 === "ED-0001" &&
+    aFluo1 === "GEN-0100" &&
+    aEdtaAfterReset === "ED-0001" &&
+    aSstAfterReset === "SR-0002" &&
+    bEdtaAfterReset === "ED-0002",
+    "[PER-VIAL & PER-LAB COUNTER ISOLATION] Each vial type and each lab maintains an isolated sequence counter and reset affects only that specific vial & lab"
+  );
+
+  // Batch multi-tube reservation assigns independent vial series offline
+  resetBarcodeSequence("ED-0001", "lab_137_multi", "EDTA");
+  resetBarcodeSequence("SR-0001", "lab_137_multi", "SST");
+  const multiTubesRes137 = await generateSequentialBarcodesForTubes(
+    ["EDTA", "SST", "FLUORIDE"],
+    perVialSettings137,
+    "lab_137_multi",
+    []
+  );
+  assert(
+    multiTubesRes137["EDTA"] === "ED-0001" &&
+    multiTubesRes137["SST"] === "SR-0001" &&
+    multiTubesRes137["FLUORIDE"] === "GEN-0100",
+    "[MULTI-TUBE VIAL DISPATCH] generateSequentialBarcodesForTubes resolves mixed EDTA/SST/FLUORIDE tubes cleanly per configured series"
+  );
+
+  // UI & caller wiring check (Settings removes From->To batch roll; callers route per-vial)
+  const settingsPageSrc137 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"), "utf8");
+  const vialCompSrc137 = fs.readFileSync(path.resolve(__dirname, "../src/components/vial-barcode-series-settings.tsx"), "utf8");
+  const registerSrc137 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  const todaySrc137 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/today-samples/page.tsx"), "utf8");
+  const accessionSrc137 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/accession/page.tsx"), "utf8");
+
+  assert(
+    settingsPageSrc137.includes("<VialBarcodeSeriesSettings") &&
+    !settingsPageSrc137.includes("batchFromCode") &&
+    !settingsPageSrc137.includes("Print Batch Stickers") &&
+    vialCompSrc137.includes("VacutainerTubeIcon") &&
+    vialCompSrc137.includes("SPECIMEN_VIAL_TYPES") &&
+    vialCompSrc137.includes("reset_vial_barcode_counter") &&
+    registerSrc137.includes("generateSequentialBarcodesForTubes") &&
+    registerSrc137.includes("resolveSeriesForVialType") &&
+    todaySrc137.includes("generateSequentialBarcodesForTubes") &&
+    todaySrc137.includes("resolveSeriesForVialType") &&
+    accessionSrc137.includes("firstVialKey"),
+    "[PER-VIAL WIRING] Settings embeds colorful VialBarcodeSeriesSettings without batch-print roll, and Register/TodaySamples/Accession wire per-vial series"
+  );
+
+  // =========================================================================
+  // MODULE 138: SEARCHABLE COMBOBOX FOR ADD PATIENT REFERRAL & COLLECTION DROPDOWNS
+  // =========================================================================
+  console.log("\n🔍 MODULE 138: Searchable Combobox for Refer Doctor, Collection Center/Main Lab & Phlebotomist");
+
+  const sampleDoctors138 = [
+    "Self",
+    "Dr. Visharmavati Clinic",
+    "Dr. Amit Sharma",
+    "Dr. R. K. Verma",
+    "  Dr. amit sharma  ",
+    "City Care Hospital",
+  ];
+  const dedupedDocs138 = normalizeComboboxOptions(sampleDoctors138, "Dr. Custom External");
+  const fullOnOpen138 = filterComboboxOptions(dedupedDocs138, "Self", false);
+  const wordRanked138 = filterComboboxOptions(dedupedDocs138, "sharma", true);
+  const multiToken138 = filterComboboxOptions(dedupedDocs138, "dr ver", true);
+
+  assert(
+    dedupedDocs138.length === 6 &&
+    dedupedDocs138[dedupedDocs138.length - 1] === "Dr. Custom External" &&
+    fullOnOpen138.length === 6 &&
+    wordRanked138[0] === "Dr. Amit Sharma" &&
+    multiToken138.length === 1 &&
+    multiToken138[0] === "Dr. R. K. Verma" &&
+    hasExactComboboxMatch(dedupedDocs138, "  dr. amit sharma ") === true &&
+    hasExactComboboxMatch(dedupedDocs138, "Dr. New One") === false,
+    "[COMBOBOX FILTER & RANKING] Opening without typing shows full list, multi-token/word-boundary search ranks exact/word hits first, and exact match detection prevents duplicate custom entries"
+  );
+
+  const comboboxSrc138 = fs.readFileSync(path.resolve(__dirname, "../src/components/ui/searchable-combobox.tsx"), "utf8");
+  assert(
+    comboboxSrc138.includes('role="combobox"') &&
+    comboboxSrc138.includes('role="listbox"') &&
+    comboboxSrc138.includes("@icons-d2/react/") &&
+    !comboboxSrc138.includes("lucide-react") &&
+    comboboxSrc138.includes('e.key === "ArrowDown"') &&
+    comboboxSrc138.includes('e.key === "Enter"') &&
+    comboboxSrc138.includes('e.key === "Escape"') &&
+    comboboxSrc138.includes("createPortal"),
+    "[COMBOBOX UI & KEYBOARD] SearchableCombobox renders portal listbox with @icons-d2/react icons, keyboard navigation, and safe form-submit prevention"
+  );
+
+  assert(
+    registerSrc137.includes("<SearchableCombobox") &&
+    registerSrc137.includes('id="input-ref-doctor"') &&
+    registerSrc137.includes('id="input-collected-at"') &&
+    registerSrc137.includes('id="input-collected-by"') &&
+    registerSrc137.includes("Search Main Lab / Collection Center...") &&
+    registerSrc137.includes("setNewDoctorInput(typed)") &&
+    registerSrc137.includes("setNewCollectionInput(typed)") &&
+    registerSrc137.includes("setNewPhleboInput(typed)"),
+    "[ADD PATIENT COMBOBOX WIRING] Refer Doctor, Collection Center/Main Lab, and Collected By (Phlebotomist) all use SearchableCombobox with modal quick-create"
+  );
+
+  // =========================================================================
+  // MODULE 139: SAMPLE ACCESSION PER-VIAL SEPARATE PRINT & VIAL BREAKDOWN MODAL
+  // =========================================================================
+  console.log("\n🧪 MODULE 139: Sample Accession Separate Per-Vial Printing & Barcode Breakdown Modal");
+
+  const multiVialPatient139 = {
+    id: "pat-139",
+    custom_id: "PID-139",
+    name: "Aarav Verma",
+    age: 34,
+    gender: "Male",
+    vial_barcode: "ED-0001,SR-0001,CT-0001",
+    meta: JSON.stringify({
+      vial_barcodes: {
+        EDTA: "ED-0001",
+        SST: "SR-0001",
+        CITRATE: "CT-0001",
+      },
+    }),
+    reports: [
+      {
+        id: "rep-139",
+        custom_id: "OPL-139",
+        results: [
+          { test: { id: "t1", name: "Complete Blood Count (CBC)", category: "Hematology" } },
+          { test: { id: "t2", name: "Liver Function Test (LFT)", category: "Biochemistry" } },
+          { test: { id: "t3", name: "Prothrombin Time (PT/INR)", category: "Coagulation" } },
+        ],
+      },
+    ],
+  };
+
+  const resolvedEntries139 = resolvePatientVialBarcodes(multiVialPatient139);
+  const printLabels139 = buildAccessionPrintLabels(multiVialPatient139, "Prime Lab");
+  const legacyCommaPatient139 = {
+    id: "pat-139-legacy",
+    name: "Legacy Comma Patient",
+    vial_barcode: "1001,1002,1003",
+    meta: {},
+    reports: multiVialPatient139.reports,
+  };
+  const legacyLabels139 = buildAccessionPrintLabels(legacyCommaPatient139);
+  const reqVials139 = detectRequiredVialKeysForPatient(legacyCommaPatient139);
+
+  assert(
+    resolvedEntries139.length === 3 &&
+    printLabels139.length === 3 &&
+    printLabels139.every((lbl) => !lbl.code.includes(",")) &&
+    printLabels139[0].code === "ED-0001" &&
+    printLabels139[0].tubeType === "EDTA" &&
+    resolvedEntries139[0].tests.includes("Complete Blood Count (CBC)") &&
+    printLabels139[1].code === "SR-0001" &&
+    printLabels139[1].tubeType === "PLAIN TOP (SST)" &&
+    resolvedEntries139[1].tests.includes("Liver Function Test (LFT)") &&
+    printLabels139[2].code === "CT-0001" &&
+    printLabels139[2].tubeType === "SODIUM CITRATE" &&
+    resolvedEntries139[2].tests.includes("Prothrombin Time (PT/INR)") &&
+    legacyLabels139.length === 3 &&
+    legacyLabels139.every((lbl) => !lbl.code.includes(",")) &&
+    reqVials139.includes("EDTA") &&
+    reqVials139.includes("SST") &&
+    reqVials139.includes("CITRATE"),
+    "[ACCESSION MULTI-VIAL SPLIT] Multi-vial and legacy comma-joined barcodes always split into individual per-vial stickers (EDTA, PLAIN TOP, SODIUM CITRATE) with mapped tests"
+  );
+
+  const accessionSrc139 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/accession/page.tsx"), "utf8");
+  const vialModalSrc139 = fs.readFileSync(path.resolve(__dirname, "../src/components/accession-vial-details-modal.tsx"), "utf8");
+
+  assert(
+    accessionSrc139.includes("buildAccessionPrintLabels") &&
+    accessionSrc139.includes("resolvePatientVialBarcodes") &&
+    accessionSrc139.includes("setBarcodeDetailPatient(p)") &&
+    accessionSrc139.includes("<AccessionVialDetailsModal") &&
+    !accessionSrc139.includes('tubeType: "EDTA / SERUM"') &&
+    !accessionSrc139.includes("lucide-react") &&
+    vialModalSrc139.includes("Vial-Wise Barcode Breakdown") &&
+    vialModalSrc139.includes("<BarcodeSVG") &&
+    vialModalSrc139.includes("Print All Separately") &&
+    !vialModalSrc139.includes("lucide-react"),
+    "[ACCESSION CLICKABLE BARCODE & MODAL] Clicking any barcode opens AccessionVialDetailsModal with SVG preview, cap color, additive & mapped tests, and Print issues separate stickers"
+  );
+
+  // =========================================================================
+  // MODULE 140: EDITABLE REGISTRATION DATE & TIME (ADD PATIENT & EDIT PATIENT)
+  // =========================================================================
+  console.log("\n🗓️ MODULE 140: Editable Registration Date & Time on Add Patient & Edit Patient");
+
+  const regPageSrc140 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  const backendBookingSrc140 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/BookingController.php"),
+    "utf8"
+  );
+  const backendPatientSrc140 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/PatientController.php"),
+    "utf8"
+  );
+
+  assert(
+    regPageSrc140.includes('id="input-registration-datetime"') &&
+    regPageSrc140.includes("Registration Date &amp; Time") &&
+    !regPageSrc140.includes("Collection Date &amp; Time") &&
+    regPageSrc140.includes("registered_at_time: effectiveRegistrationDateTime") &&
+    regPageSrc140.includes("registration_date_time: effectiveRegistrationDateTime") &&
+    regPageSrc140.includes("created_at: effectiveRegistrationDateTime") &&
+    /id="input-registration-datetime"[\s\S]*?disabled=\{registering\}/.test(regPageSrc140),
+    "[REGISTER REGISTRATION DATETIME UI] Add Patient replaces Collection Date & Time with always-editable Registration Date & Time and sends registered_at_time/created_at"
+  );
+
+  assert(
+    backendBookingSrc140.includes("\$mergedMeta['registered_at_time'] = \$regIso;") &&
+    backendBookingSrc140.includes("\$patient->created_at = \$parsedRegTime;") &&
+    backendBookingSrc140.includes("\$bill->created_at = \$parsedRegTime;") &&
+    backendBookingSrc140.includes("\$report->created_at = \$parsedRegTime;") &&
+    backendPatientSrc140.includes("\$mergedMeta['registered_at_time'] = \$regIso;") &&
+    backendPatientSrc140.includes("\$rep->created_at = \$parsedRegTime;") &&
+    backendPatientSrc140.includes("\$bill->created_at = \$parsedRegTime;"),
+    "[BACKEND REGISTRATION DATETIME SYNC] BookingController & PatientController store and update patient/bill/report created_at & registered_at_time without touching Sample Accession collected_at_time"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
