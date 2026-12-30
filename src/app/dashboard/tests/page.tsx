@@ -811,118 +811,186 @@ export default function TestMasterPage() {
     setDialogOpen(true);
   };
 
-  const handleOpenEditDialog = (test: Test) => {
-    setSaving(false);
-    setEditingTest(test);
-    setName(test.name);
-    setTestCode(test.testCode || "");
-    setCategory(standardCategories.includes(test.category) ? test.category : "Other");
-    setCustomCategory(standardCategories.includes(test.category) ? "" : test.category);
-    setType(test.type || "Pathology");
-    setPrice(test.price ? test.price.toString() : "");
-    setAutoCalculationEnabled(isTestAutoCalculationEnabled(test as any));
-
-    // 1. Separate customLayout for the result table
-    const initialLayout = test.customLayout || test.custom_layout || getCustomEditorInitialTemplate(test) || "";
-    setCustomLayout(initialLayout);
-    latestLayoutRef.current = initialLayout;
-
-    // 2. Separate clean medical clinical interpretation (never the table!)
-    const rawInterp = test.interpretation ?? (test as any).interpretation ?? "";
-    const cleanInterp = isMeaningfulContent(rawInterp)
-      ? (getClinicalInterpretation(test.name, rawInterp, test.category) || rawInterp)
-      : (getClinicalInterpretation(test.name, "", test.category) || "");
-    setInterpretation(cleanInterp);
-    latestInterpretationRef.current = cleanInterp;
-
-    setComment(test.comment || "");
-    setNotes(test.notes || "");
-
-    const isCustom = test.fieldType === "Custom Editor" ||
-      (test as any).field_type === "Custom Editor" ||
-      Boolean(test.customLayout && test.customLayout.trim().length > 0 && test.customLayout !== "<p></p>") ||
-      Boolean((test as any).custom_layout && (test as any).custom_layout.trim().length > 0 && (test as any).custom_layout !== "<p></p>") ||
-      isGenuineCustomEditorTest(test);
-
-    setReportFormat(isCustom ? "custom_editor" : "standard");
-
-    if (isCustom) {
-      setSubTests([]);
-    } else if (test.subTests && test.subTests.length > 0) {
-      setSubTests(test.subTests.map(sub => ({
-        id: sub.id,
-        name: sub.name,
-        method: sub.method || "",
-        unit: sub.unit || "",
-        genderRefType: sub.genderRefType || "BOTH",
-        rangeType: (sub.rangeType as "numeric" | "text") || "numeric",
-        textRefRange: sub.textRefRange || "",
-        refRangeMin: sub.refRangeMin?.toString() || "",
-        refRangeMax: sub.refRangeMax?.toString() || "",
-        refRangeMinMale: sub.refRangeMinMale?.toString() || "",
-        refRangeMaxMale: sub.refRangeMaxMale?.toString() || "",
-        refRangeMinFemale: sub.refRangeMinFemale?.toString() || "",
-        refRangeMaxFemale: sub.refRangeMaxFemale?.toString() || "",
-        refRangeMinChild: sub.refRangeMinChild?.toString() || "",
-        refRangeMaxChild: sub.refRangeMaxChild?.toString() || "",
-        refRangeMinNewborn: sub.refRangeMinNewborn?.toString() || "",
-        refRangeMaxNewborn: sub.refRangeMaxNewborn?.toString() || "",
-        ageRanges: Array.isArray(sub.ageRanges ?? (sub as any).age_ranges) ? (sub.ageRanges ?? (sub as any).age_ranges) : [],
-        fieldType: sub.fieldType || "Single Field",
-        valueType: sub.valueType || "Numeric",
-        customOptions: sub.customOptions ? (typeof sub.customOptions === "string" ? JSON.parse(sub.customOptions) : sub.customOptions) : [],
-        subTests: sub.subTests ? sub.subTests.map(ss => ({
-          id: ss.id,
-          name: ss.name,
-          method: ss.method || "",
-          unit: ss.unit || "",
-          genderRefType: ss.genderRefType || "BOTH",
-          rangeType: (ss.rangeType as "numeric" | "text") || "numeric",
-          textRefRange: ss.textRefRange || "",
-          refRangeMin: ss.refRangeMin?.toString() || "",
-          refRangeMax: ss.refRangeMax?.toString() || "",
-          refRangeMinMale: ss.refRangeMinMale?.toString() || "",
-          refRangeMaxMale: ss.refRangeMaxMale?.toString() || "",
-          refRangeMinFemale: ss.refRangeMinFemale?.toString() || "",
-          refRangeMaxFemale: ss.refRangeMaxFemale?.toString() || "",
-          refRangeMinChild: ss.refRangeMinChild?.toString() || "",
-          refRangeMaxChild: ss.refRangeMaxChild?.toString() || "",
-          refRangeMinNewborn: ss.refRangeMinNewborn?.toString() || "",
-          refRangeMaxNewborn: ss.refRangeMaxNewborn?.toString() || "",
-          ageRanges: Array.isArray(ss.ageRanges ?? (ss as any).age_ranges) ? (ss.ageRanges ?? (ss as any).age_ranges) : [],
-          fieldType: "Single Field",
-          valueType: ss.valueType || "Numeric",
-          customOptions: ss.customOptions ? (typeof ss.customOptions === "string" ? JSON.parse(ss.customOptions) : ss.customOptions) : [],
-        })) : []
-      })));
-    } else {
-      setSubTests([{
-        name: test.name,
-        method: test.method || "",
-        unit: test.unit || "",
-        genderRefType: test.genderRefType || "BOTH",
-        rangeType: (test.rangeType as "numeric" | "text") || "numeric",
-        textRefRange: test.textRefRange || "",
-        refRangeMin: test.refRangeMin?.toString() || "",
-        refRangeMax: test.refRangeMax?.toString() || "",
-        refRangeMinMale: test.refRangeMinMale?.toString() || "",
-        refRangeMaxMale: test.refRangeMaxMale?.toString() || "",
-        refRangeMinFemale: test.refRangeMinFemale?.toString() || "",
-        refRangeMaxFemale: test.refRangeMaxFemale?.toString() || "",
-        refRangeMinChild: test.refRangeMinChild?.toString() || "",
-        refRangeMaxChild: test.refRangeMaxChild?.toString() || "",
-        refRangeMinNewborn: test.refRangeMinNewborn?.toString() || "",
-        refRangeMaxNewborn: test.refRangeMaxNewborn?.toString() || "",
-        ageRanges: Array.isArray(test.ageRanges ?? (test as any).age_ranges) ? (test.ageRanges ?? (test as any).age_ranges) : [],
-        fieldType: "Single Field",
-        valueType: test.valueType || "Numeric",
-        customOptions: test.customOptions ? (typeof test.customOptions === "string" ? JSON.parse(test.customOptions) : test.customOptions) : [],
-        subTests: []
-      }]);
+  const safeParseCustomOptions = (raw: any): string[] => {
+    if (Array.isArray(raw)) {
+      return raw.map((v) => String(v ?? "").trim()).filter(Boolean);
     }
+    if (typeof raw === "string") {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map((v) => String(v ?? "").trim()).filter(Boolean);
+        }
+      } catch {
+        // Fallback cleanly for comma-separated legacy custom option strings
+        return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+      }
+    }
+    return [];
+  };
 
-    setError(null);
-    setDialogOpen(true);
+  const safeParseAgeRanges = (raw: any): AgeRangeBand[] => {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string" && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
+  const handleOpenEditDialog = (initialTest: Test) => {
+    const populateAndOpen = (test: Test) => {
+      try {
+        setSaving(false);
+        setEditingTest(test);
+        setName(test.name || "");
+        setTestCode(test.testCode || (test as any).test_code || "");
+
+        const rawCat = String(test.category || "General").trim();
+        const matchedCat = standardCategories.find(
+          (c) => c.toLowerCase() === rawCat.toLowerCase()
+        );
+        setCategory(matchedCat ? matchedCat : "Other");
+        setCustomCategory(matchedCat ? "" : rawCat);
+        setType(test.type || "Pathology");
+        setPrice(test.price !== undefined && test.price !== null ? String(test.price) : "");
+        setAutoCalculationEnabled(isTestAutoCalculationEnabled(test as any));
+
+        // 1. Separate customLayout for the result table
+        const initialLayout = test.customLayout || test.custom_layout || getCustomEditorInitialTemplate(test) || "";
+        setCustomLayout(initialLayout);
+        latestLayoutRef.current = initialLayout;
+
+        // 2. Separate clean medical clinical interpretation (never the table!)
+        const rawInterp = test.interpretation ?? (test as any).interpretation ?? "";
+        const cleanInterp = isMeaningfulContent(rawInterp)
+          ? (getClinicalInterpretation(test.name, rawInterp, test.category) || rawInterp)
+          : (getClinicalInterpretation(test.name, "", test.category) || "");
+        setInterpretation(cleanInterp);
+        latestInterpretationRef.current = cleanInterp;
+
+        setComment(test.comment || "");
+        setNotes(test.notes || "");
+
+        const isCustom = test.fieldType === "Custom Editor" ||
+          (test as any).field_type === "Custom Editor" ||
+          Boolean(test.customLayout && test.customLayout.trim().length > 0 && test.customLayout !== "<p></p>") ||
+          Boolean((test as any).custom_layout && (test as any).custom_layout.trim().length > 0 && (test as any).custom_layout !== "<p></p>") ||
+          isGenuineCustomEditorTest(test);
+
+        setReportFormat(isCustom ? "custom_editor" : "standard");
+
+        const rawSubs = Array.isArray(test.subTests)
+          ? test.subTests
+          : (Array.isArray((test as any).sub_tests) ? (test as any).sub_tests : []);
+
+        if (isCustom) {
+          setSubTests([]);
+        } else if (rawSubs.length > 0) {
+          setSubTests(rawSubs.filter(Boolean).map((sub: any) => {
+            const rawNested = Array.isArray(sub.subTests)
+              ? sub.subTests
+              : (Array.isArray(sub.sub_tests) ? sub.sub_tests : []);
+            return {
+              id: sub.id,
+              name: sub.name || "",
+              method: sub.method || "",
+              unit: sub.unit || "",
+              genderRefType: sub.genderRefType || sub.gender_ref_type || "BOTH",
+              rangeType: ((sub.rangeType || sub.range_type || "numeric") as "numeric" | "text"),
+              textRefRange: sub.textRefRange ?? sub.text_ref_range ?? "",
+              refRangeMin: sub.refRangeMin?.toString() ?? sub.ref_range_min?.toString() ?? "",
+              refRangeMax: sub.refRangeMax?.toString() ?? sub.ref_range_max?.toString() ?? "",
+              refRangeMinMale: sub.refRangeMinMale?.toString() ?? sub.ref_range_min_male?.toString() ?? "",
+              refRangeMaxMale: sub.refRangeMaxMale?.toString() ?? sub.ref_range_max_male?.toString() ?? "",
+              refRangeMinFemale: sub.refRangeMinFemale?.toString() ?? sub.ref_range_min_female?.toString() ?? "",
+              refRangeMaxFemale: sub.refRangeMaxFemale?.toString() ?? sub.ref_range_max_female?.toString() ?? "",
+              refRangeMinChild: sub.refRangeMinChild?.toString() ?? sub.ref_range_min_child?.toString() ?? "",
+              refRangeMaxChild: sub.refRangeMaxChild?.toString() ?? sub.ref_range_max_child?.toString() ?? "",
+              refRangeMinNewborn: sub.refRangeMinNewborn?.toString() ?? sub.ref_range_min_newborn?.toString() ?? "",
+              refRangeMaxNewborn: sub.refRangeMaxNewborn?.toString() ?? sub.ref_range_max_newborn?.toString() ?? "",
+              ageRanges: safeParseAgeRanges(sub.ageRanges ?? sub.age_ranges),
+              fieldType: sub.fieldType || sub.field_type || "Single Field",
+              valueType: sub.valueType || sub.value_type || "Numeric",
+              customOptions: safeParseCustomOptions(sub.customOptions ?? sub.custom_options),
+              subTests: rawNested.filter(Boolean).map((ss: any) => ({
+                id: ss.id,
+                name: ss.name || "",
+                method: ss.method || "",
+                unit: ss.unit || "",
+                genderRefType: ss.genderRefType || ss.gender_ref_type || "BOTH",
+                rangeType: ((ss.rangeType || ss.range_type || "numeric") as "numeric" | "text"),
+                textRefRange: ss.textRefRange ?? ss.text_ref_range ?? "",
+                refRangeMin: ss.refRangeMin?.toString() ?? ss.ref_range_min?.toString() ?? "",
+                refRangeMax: ss.refRangeMax?.toString() ?? ss.ref_range_max?.toString() ?? "",
+                refRangeMinMale: ss.refRangeMinMale?.toString() ?? ss.ref_range_min_male?.toString() ?? "",
+                refRangeMaxMale: ss.refRangeMaxMale?.toString() ?? ss.ref_range_max_male?.toString() ?? "",
+                refRangeMinFemale: ss.refRangeMinFemale?.toString() ?? ss.ref_range_min_female?.toString() ?? "",
+                refRangeMaxFemale: ss.refRangeMaxFemale?.toString() ?? ss.ref_range_max_female?.toString() ?? "",
+                refRangeMinChild: ss.refRangeMinChild?.toString() ?? ss.ref_range_min_child?.toString() ?? "",
+                refRangeMaxChild: ss.refRangeMaxChild?.toString() ?? ss.ref_range_max_child?.toString() ?? "",
+                refRangeMinNewborn: ss.refRangeMinNewborn?.toString() ?? ss.ref_range_min_newborn?.toString() ?? "",
+                refRangeMaxNewborn: ss.refRangeMaxNewborn?.toString() ?? ss.ref_range_max_newborn?.toString() ?? "",
+                ageRanges: safeParseAgeRanges(ss.ageRanges ?? ss.age_ranges),
+                fieldType: "Single Field",
+                valueType: ss.valueType || ss.value_type || "Numeric",
+                customOptions: safeParseCustomOptions(ss.customOptions ?? ss.custom_options),
+              }))
+            };
+          }));
+        } else {
+          setSubTests([{
+            name: test.name || "",
+            method: test.method || "",
+            unit: test.unit || "",
+            genderRefType: test.genderRefType || (test as any).gender_ref_type || "BOTH",
+            rangeType: ((test.rangeType || (test as any).range_type || "numeric") as "numeric" | "text"),
+            textRefRange: test.textRefRange ?? (test as any).text_ref_range ?? "",
+            refRangeMin: test.refRangeMin?.toString() ?? (test as any).ref_range_min?.toString() ?? "",
+            refRangeMax: test.refRangeMax?.toString() ?? (test as any).ref_range_max?.toString() ?? "",
+            refRangeMinMale: test.refRangeMinMale?.toString() ?? (test as any).ref_range_min_male?.toString() ?? "",
+            refRangeMaxMale: test.refRangeMaxMale?.toString() ?? (test as any).ref_range_max_male?.toString() ?? "",
+            refRangeMinFemale: test.refRangeMinFemale?.toString() ?? (test as any).ref_range_min_female?.toString() ?? "",
+            refRangeMaxFemale: test.refRangeMaxFemale?.toString() ?? (test as any).ref_range_max_female?.toString() ?? "",
+            refRangeMinChild: test.refRangeMinChild?.toString() ?? (test as any).ref_range_min_child?.toString() ?? "",
+            refRangeMaxChild: test.refRangeMaxChild?.toString() ?? (test as any).ref_range_max_child?.toString() ?? "",
+            refRangeMinNewborn: test.refRangeMinNewborn?.toString() ?? (test as any).ref_range_min_newborn?.toString() ?? "",
+            refRangeMaxNewborn: test.refRangeMaxNewborn?.toString() ?? (test as any).ref_range_max_newborn?.toString() ?? "",
+            ageRanges: safeParseAgeRanges(test.ageRanges ?? (test as any).age_ranges),
+            fieldType: "Single Field",
+            valueType: test.valueType || (test as any).value_type || "Numeric",
+            customOptions: safeParseCustomOptions(test.customOptions ?? (test as any).custom_options),
+            subTests: []
+          }]);
+        }
+
+        setError(null);
+        setDialogOpen(true);
+      } catch (err) {
+        console.error("Failed to open edit dialog:", err);
+        setError("Some parameters on this test had legacy formatting; please review and save.");
+        setDialogOpen(true);
+      }
+    };
+
+    populateAndOpen(initialTest);
+
+    // If clicked while only lightweight picker cache was hydrated, fetch full details seamlessly
+    if ((initialTest as any)?.isPickerOnly && initialTest?.id) {
+      fetchFromLaravel(`/tests/${initialTest.id}`, { skipCache: true })
+        .then((fullTest) => {
+          if (fullTest && fullTest.id) {
+            populateAndOpen(fullTest);
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleAiGenerateInterpretation = async () => {
@@ -1465,9 +1533,10 @@ export default function TestMasterPage() {
       }
     }
 
-    // Map sub tests (supporting nested sub-tests with sequential sort_order)
+    // Map sub tests (supporting nested sub-tests with sequential sort_order and preserved IDs)
     payload.sub_tests = subTests.map((sub, sIdx) => {
       const mappedSub: any = {
+        id: sub.id || undefined,
         name: sub.name.trim(),
         category: finalCategory,
         type: type,
@@ -1498,6 +1567,7 @@ export default function TestMasterPage() {
 
       if (sub.subTests && sub.subTests.length > 0) {
         mappedSub.sub_tests = sub.subTests.map((ss, ssIdx) => ({
+          id: ss.id || undefined,
           name: ss.name.trim(),
           category: finalCategory,
           type: type,
@@ -1844,7 +1914,11 @@ export default function TestMasterPage() {
                               <Eye className="h-3.5 w-3.5" />
                             </button>
                             <button
-                              onClick={() => handleOpenEditDialog(test)}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenEditDialog(test);
+                              }}
                               className="p-1.5 rounded-md border border-border/80 bg-background text-foreground hover:bg-accent cursor-pointer shadow-xs"
                               title="Edit test"
                             >
@@ -1982,7 +2056,11 @@ export default function TestMasterPage() {
                         <Eye className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => handleOpenEditDialog(test)}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenEditDialog(test);
+                        }}
                         className="p-1.5 rounded-md border border-border/80 bg-background text-foreground hover:bg-accent cursor-pointer shadow-xs"
                         title="Edit test"
                       >

@@ -194,13 +194,69 @@ export function resolveSampleType(testObj: any): string {
   return rawSample || "Serum";
 }
 
-export const InvoiceSheet = React.forwardRef<
-  HTMLDivElement,
-  { invoice: InvoiceData; settings?: BillLayoutSettings; scale?: number }
->(({ invoice, settings: propSettings, scale }, ref) => {
+export interface InvoiceSheetProps {
+  invoice: InvoiceData;
+  settings?: BillLayoutSettings;
+  scale?: number;
+  interactive?: boolean;
+  previewScaleFactor?: number;
+  showGridGuides?: boolean;
+  onStampPositionChange?: (coords: { customX: number; customY: number }) => void;
+  onSignaturePositionChange?: (sigIndex: number, coords: { customX: number; customY: number }) => void;
+  onUpiPositionChange?: (coords: { customX: number; customY: number }) => void;
+}
+
+export const InvoiceSheet = React.forwardRef<HTMLDivElement, InvoiceSheetProps>(
+  (
+    {
+      invoice,
+      settings: propSettings,
+      scale,
+      interactive = false,
+      previewScaleFactor = 1,
+      showGridGuides = false,
+      onStampPositionChange,
+      onSignaturePositionChange,
+      onUpiPositionChange,
+    },
+    forwardedRef
+  ) => {
   const lab = (invoice.lab || {}) as any;
   const billSettings = propSettings || normalizeBillSettings(lab.bill_settings || lab.billSettings);
   const patient = (invoice.patient || {}) as any;
+  const app = billSettings.appearance || defaultBillLayoutSettings.appearance;
+  const sheetDomRef = React.useRef<HTMLDivElement | null>(null);
+
+  const setCombinedRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      sheetDomRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef && typeof forwardedRef === "object") {
+        (forwardedRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      }
+    },
+    [forwardedRef]
+  );
+
+  type DragKind =
+    | { kind: "stamp" }
+    | { kind: "signature"; index: number }
+    | { kind: "upi" };
+
+  const [dragState, setDragState] = React.useState<{
+    target: DragKind;
+    x: number;
+    y: number;
+  } | null>(null);
+  const cleanupDragRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+      cleanupDragRef.current = null;
+    };
+  }, []);
 
   const wlBranding = resolveWhiteLabelBranding(lab);
 
@@ -243,6 +299,25 @@ export const InvoiceSheet = React.forwardRef<
     ? "PAID"
     : (effectivePaidAmount > 0 ? "PARTIAL" : (invoice.status || "UNPAID"));
   const isA5 = billSettings.size === "A5";
+  const sheetW = isA5 ? 559 : 794;
+  const sheetH = isA5 ? 794 : 1123;
+  const resolvedFontStack =
+    app.fontFamily === "Inter"
+      ? 'Inter, "Segoe UI", Roboto, sans-serif'
+      : app.fontFamily === "Georgia"
+        ? 'Georgia, "Times New Roman", serif'
+        : app.fontFamily === "Roboto Mono"
+          ? '"Roboto Mono", ui-monospace, SFMono-Regular, monospace'
+          : 'Arial, "Segoe UI", Roboto, sans-serif';
+  const fontScaleClass =
+    app.fontScale === "compact"
+      ? "text-[10px]"
+      : app.fontScale === "large"
+        ? "text-[12px]"
+        : "text-[11px]";
+  const accentColor = app.accentColor || "#18181b";
+  const isMinimalTable = app.tableStyle === "minimal";
+  const isStripedTable = app.tableStyle === "striped";
   const rawAbha = patient.abhaAddress || patient.abhaNumber || patient.abha_address || patient.abha_number || patient.meta?.abha_address || patient.meta?.abha_number || "";
   const rawVial = patient.vialBarcode || patient.vial_barcode || patient.meta?.vial_barcode || "";
 
@@ -382,6 +457,107 @@ export const InvoiceSheet = React.forwardRef<
   const effectiveHeaderHeight = (hasHeaderBanner || hasBg) ? (billSettings.headerHeight || 110) : (billSettings.margins?.top || 16);
   const effectiveFooterHeight = (hasFooterBanner || hasBg) ? (billSettings.footerHeight || 70) : (billSettings.margins?.bottom || 16);
 
+  const stampCfg = billSettings.stamp || defaultBillLayoutSettings.stamp;
+  const stampWidth = Math.max(48, Math.min(240, Number(stampCfg.width || 110)));
+  const defaultStampX = Math.max(12, sheetW - (billSettings.margins?.right ?? 24) - stampWidth - 14);
+  const defaultStampY = Math.max(
+    effectiveHeaderHeight + 20,
+    sheetH - effectiveFooterHeight - Math.round(stampWidth * 0.72) - 18
+  );
+
+  const startCanvasDrag = (
+    e: React.PointerEvent<HTMLElement>,
+    target: DragKind,
+    currentX: number | null | undefined,
+    currentY: number | null | undefined,
+    boxW: number,
+    boxH: number
+  ) => {
+    if (!interactive) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    cleanupDragRef.current?.();
+    const scaleFactor = Math.max(0.2, Number(previewScaleFactor || scale || 1));
+
+    let initX = typeof currentX === "number" && !Number.isNaN(currentX) ? currentX : NaN;
+    let initY = typeof currentY === "number" && !Number.isNaN(currentY) ? currentY : NaN;
+
+    if (Number.isNaN(initX) || Number.isNaN(initY)) {
+      const sheetRect = sheetDomRef.current?.getBoundingClientRect();
+      const targetRect = e.currentTarget.getBoundingClientRect();
+      if (sheetRect) {
+        initX = Math.round((targetRect.left - sheetRect.left) / scaleFactor);
+        initY = Math.round((targetRect.top - sheetRect.top) / scaleFactor);
+      } else {
+        initX = defaultStampX;
+        initY = defaultStampY;
+      }
+    }
+
+    const startPointerX = e.clientX;
+    const startPointerY = e.clientY;
+    const maxX = Math.max(8, sheetW - boxW - 8);
+    const maxY = Math.max(8, sheetH - boxH - 8);
+
+    const clampCoords = (clientX: number, clientY: number) => {
+      const dx = (clientX - startPointerX) / scaleFactor;
+      const dy = (clientY - startPointerY) / scaleFactor;
+      return {
+        x: Math.max(8, Math.min(maxX, Math.round(initX + dx))),
+        y: Math.max(8, Math.min(maxY, Math.round(initY + dy))),
+      };
+    };
+
+    setDragState({ target, x: initX, y: initY });
+
+    const onMove = (ev: PointerEvent) => {
+      const next = clampCoords(ev.clientX, ev.clientY);
+      setDragState({ target, x: next.x, y: next.y });
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      cleanupDragRef.current?.();
+      cleanupDragRef.current = null;
+      const final = clampCoords(ev.clientX, ev.clientY);
+      setDragState(null);
+      if (target.kind === "stamp") {
+        onStampPositionChange?.({ customX: final.x, customY: final.y });
+      } else if (target.kind === "signature") {
+        onSignaturePositionChange?.(target.index, { customX: final.x, customY: final.y });
+      } else if (target.kind === "upi") {
+        onUpiPositionChange?.({ customX: final.x, customY: final.y });
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    cleanupDragRef.current = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  };
+
+  const resolvedSignatures = (
+    billSettings.signatures && billSettings.signatures.length > 0
+      ? billSettings.signatures
+      : [{ id: "def", name: "Authorized Signatory", designation: "Cashier / Staff", customX: null, customY: null }]
+  ).map((s, idx) => ({ sig: s, rawIndex: idx }));
+
+  const inlineSignatures = resolvedSignatures.filter(
+    ({ sig }) => typeof sig.customX !== "number" || typeof sig.customY !== "number"
+  );
+  const floatingSignatures = resolvedSignatures.filter(
+    ({ sig }) => typeof sig.customX === "number" && typeof sig.customY === "number"
+  );
+
+  const isUpiFloating = typeof billSettings.upi?.customX === "number" && typeof billSettings.upi?.customY === "number";
+  const hasVisibleUpi = Boolean(
+    billSettings.upi?.show && (billSettings.upi.qrImageUrl || (billSettings.upi.upiId && (balance > 0 || interactive)))
+  );
+
   return (
     <>
       <style
@@ -409,13 +585,13 @@ export const InvoiceSheet = React.forwardRef<
         }}
       />
       <div
-        ref={ref}
+        ref={setCombinedRef}
         className={`bg-white text-black mx-auto relative invoice-print-sheet shadow-xs overflow-hidden ${
           isA5 ? "w-[559px] min-h-[794px]" : "w-[794px] min-h-[1123px]"
         } print:max-w-none print:w-full print:min-h-0 flex flex-col justify-between`}
         style={{
           boxSizing: "border-box",
-          fontFamily: 'Arial, "Segoe UI", Roboto, sans-serif',
+          fontFamily: resolvedFontStack,
           position: "relative",
           paddingLeft: `${billSettings.margins?.left ?? 24}px`,
           paddingRight: `${billSettings.margins?.right ?? 24}px`,
@@ -425,6 +601,22 @@ export const InvoiceSheet = React.forwardRef<
           transformOrigin: scale ? "top center" : undefined,
         }}
       >
+        {/* ── INTERACTIVE MARGIN & GRID GUIDES (Settings Preview Only) ── */}
+        {interactive && showGridGuides && (
+          <div className="print:hidden pointer-events-none absolute inset-0 z-30">
+            <div
+              className="absolute border border-dashed border-sky-400/60"
+              style={{
+                left: `${billSettings.margins?.left ?? 24}px`,
+                right: `${billSettings.margins?.right ?? 24}px`,
+                top: `${effectiveHeaderHeight}px`,
+                bottom: `${effectiveFooterHeight}px`,
+              }}
+            />
+            <div className="absolute left-1/2 top-0 bottom-0 border-l border-dashed border-sky-300/40" />
+            <div className="absolute top-1/2 left-0 right-0 border-t border-dashed border-sky-300/40" />
+          </div>
+        )}
         {/* ── BACKGROUND LAYER: Full Letterhead Stationery (if enabled) ── */}
         {hasBg && (
           <img
@@ -467,8 +659,17 @@ export const InvoiceSheet = React.forwardRef<
           <div>
             {/* ── 1. HEADER SECTION (STANDARD LOGO & BRANDING WHEN NO BANNER IS PRESENT) ── */}
             {!hasHeaderBanner && !hasBg && (
-              <div className="flex justify-between items-start border-b-2 border-zinc-900 pb-3 mb-3">
-                <div className="flex items-center gap-3">
+              <div
+                className={`flex justify-between items-start pb-3 mb-3 ${
+                  app.logoPosition === "right" ? "flex-row-reverse" : ""
+                }`}
+                style={{ borderBottom: `2px solid ${accentColor}` }}
+              >
+                <div
+                  className={`flex items-center gap-3 ${
+                    app.logoPosition === "center" ? "flex-col text-center mx-auto" : ""
+                  }`}
+                >
                   {showLogo && (
                     <div
                       className="relative rounded overflow-hidden shrink-0 flex items-center justify-center"
@@ -480,9 +681,9 @@ export const InvoiceSheet = React.forwardRef<
 
                   {showLabAddress && (
                     <div>
-                      <h1 className="text-xl font-black text-black tracking-tight uppercase leading-none">{labName}</h1>
+                      <h1 className="text-xl font-black text-black tracking-tight uppercase leading-none" style={{ color: accentColor }}>{labName}</h1>
                       <p className="text-[11px] text-zinc-700 leading-tight mt-1">{labAddress}</p>
-                      <div className="flex items-center gap-3 text-[10px] text-zinc-600 font-mono mt-0.5">
+                      <div className={`flex items-center gap-3 text-[10px] text-zinc-600 font-mono mt-0.5 ${app.logoPosition === "center" ? "justify-center" : ""}`}>
                         {labPhone && <span>Ph: {labPhone}</span>}
                         {labEmail && <span>Email: {labEmail}</span>}
                         {billSettings.gst?.show && labGstin && (
@@ -493,8 +694,15 @@ export const InvoiceSheet = React.forwardRef<
                   )}
                 </div>
 
-                <div className="text-right shrink-0">
-                  <h2 className="text-sm font-extrabold text-zinc-900 tracking-wider uppercase bg-zinc-100 px-2.5 py-1 rounded border border-zinc-300 inline-block">
+                <div className={`shrink-0 ${app.headingPosition === "center" ? "text-center" : app.headingPosition === "left" ? "text-left" : "text-right"}`}>
+                  <h2
+                    className="text-sm font-extrabold tracking-wider uppercase px-2.5 py-1 rounded border inline-block"
+                    style={{
+                      color: accentColor,
+                      borderColor: `${accentColor}40`,
+                      backgroundColor: `${accentColor}10`,
+                    }}
+                  >
                     {billSettings.heading || "Invoice-cum-receipt"}
                   </h2>
                   <div className="text-[10px] text-zinc-700 mt-1 space-y-0.5">
@@ -584,20 +792,27 @@ export const InvoiceSheet = React.forwardRef<
 
             {/* ── 3. TEST INVESTIGATION CHARGES TABLE ── */}
             <div className="mb-4">
-              <table className="w-full text-left border-collapse border border-zinc-300">
+              <table className={`w-full text-left border-collapse ${isMinimalTable ? "border-t border-b border-zinc-300" : "border border-zinc-300"}`}>
                 <thead>
-                  <tr className="bg-zinc-100 border-b border-zinc-300 text-[10px] font-extrabold text-zinc-900 uppercase tracking-wider">
-                    <th className="py-2 px-2.5 w-10 text-center border-r border-zinc-300">#</th>
-                    {billSettings.showTestCode && <th className="py-2 px-2.5 w-20 border-r border-zinc-300">Code</th>}
-                    <th className="py-2 px-2.5 border-r border-zinc-300">Investigation / Package Name</th>
-                    {billSettings.showSampleColumn && <th className="py-2 px-2.5 w-28 border-r border-zinc-300">Sample Type</th>}
+                  <tr
+                    className="border-b border-zinc-300 text-[10px] font-extrabold uppercase tracking-wider"
+                    style={{
+                      backgroundColor: isMinimalTable ? "transparent" : `${accentColor}12`,
+                      color: accentColor,
+                      borderBottomColor: accentColor,
+                    }}
+                  >
+                    <th className={`py-2 px-2.5 w-10 text-center ${isMinimalTable ? "" : "border-r border-zinc-300"}`}>#</th>
+                    {billSettings.showTestCode && <th className={`py-2 px-2.5 w-20 ${isMinimalTable ? "" : "border-r border-zinc-300"}`}>Code</th>}
+                    <th className={`py-2 px-2.5 ${isMinimalTable ? "" : "border-r border-zinc-300"}`}>Investigation / Package Name</th>
+                    {billSettings.showSampleColumn && <th className={`py-2 px-2.5 w-28 ${isMinimalTable ? "" : "border-r border-zinc-300"}`}>Sample Type</th>}
                     {(billSettings.showBarcode || billSettings.showVialBarcode) && (
-                      <th className="py-2 px-2 w-36 text-center border-r border-zinc-300">Specimen Barcode</th>
+                      <th className={`py-2 px-2 w-36 text-center ${isMinimalTable ? "" : "border-r border-zinc-300"}`}>Specimen Barcode</th>
                     )}
                     <th className="py-2 px-2.5 text-right w-24">Amount (₹)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 text-[11px]">
+                <tbody className={`divide-y divide-zinc-200 ${fontScaleClass}`}>
                   {groupedTests.map((group, idx) => {
                     const testObj = group.mainTest;
                     const hasSub = Boolean(billSettings.showPackageTests && invoice.packageName && group.subTests.length > 0);
@@ -606,28 +821,28 @@ export const InvoiceSheet = React.forwardRef<
 
                     return (
                       <React.Fragment key={idx}>
-                        <tr className="hover:bg-zinc-50/50">
-                          <td className="py-2 px-2.5 text-center font-mono text-zinc-500 border-r border-zinc-200">{idx + 1}</td>
+                        <tr className={isStripedTable && idx % 2 === 1 ? "bg-zinc-50" : "hover:bg-zinc-50/50"}>
+                          <td className={`py-2 px-2.5 text-center font-mono text-zinc-500 ${isMinimalTable ? "" : "border-r border-zinc-200"}`}>{idx + 1}</td>
                           {billSettings.showTestCode && (
-                            <td className="py-2 px-2.5 font-mono text-zinc-700 font-semibold border-r border-zinc-200">
+                            <td className={`py-2 px-2.5 font-mono text-zinc-700 font-semibold ${isMinimalTable ? "" : "border-r border-zinc-200"}`}>
                               {testObj.code || testObj.testCode || testObj.test_code || testObj.custom_id || `T-${(testObj.name || "").substring(0, 3).toUpperCase()}`}
                             </td>
                           )}
-                          <td className="py-2 px-2.5 font-bold text-zinc-900 border-r border-zinc-200">
+                          <td className={`py-2 px-2.5 font-bold text-zinc-900 ${isMinimalTable ? "" : "border-r border-zinc-200"}`}>
                             <span>{testObj.isPackage ? sanitizePackageDisplayTitle(testObj.name) : testObj.name}</span>
                             {testObj.category && !testObj.isPackage && (
                               <span className="text-[9.5px] font-normal text-zinc-500 ml-2">({testObj.category})</span>
                             )}
                           </td>
                           {billSettings.showSampleColumn && (
-                            <td className="py-2 px-2.5 text-zinc-700 text-[10.5px] border-r border-zinc-200">
+                            <td className={`py-2 px-2.5 text-zinc-700 text-[10.5px] ${isMinimalTable ? "" : "border-r border-zinc-200"}`}>
                               <span className="font-semibold px-2 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-800 text-[10px] inline-block">
                                 {sampleTypeLabel}
                               </span>
                             </td>
                           )}
                           {(billSettings.showBarcode || billSettings.showVialBarcode) && (
-                            <td className="py-1.5 px-2 text-center border-r border-zinc-200">
+                            <td className={`py-1.5 px-2 text-center ${isMinimalTable ? "" : "border-r border-zinc-200"}`}>
                               {rowBarcode ? (
                                 <div className="flex flex-col items-center justify-center">
                                   <BarcodeSVG value={rowBarcode} width={0.7} height={14} fontSize={7} />
@@ -667,8 +882,25 @@ export const InvoiceSheet = React.forwardRef<
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start border-t border-b border-zinc-300 py-3 mb-3">
               {/* Left Side: UPI Payment QR & Logistics */}
               <div className="sm:col-span-7 space-y-2">
-                {billSettings.upi?.show && (billSettings.upi.qrImageUrl || (billSettings.upi.upiId && balance > 0)) && (
-                  <div className="flex items-center gap-3 p-2 bg-emerald-50 border border-emerald-200 rounded-lg w-fit">
+                {hasVisibleUpi && !isUpiFloating && (
+                  <div
+                    onPointerDown={
+                      interactive
+                        ? (e) => startCanvasDrag(e, { kind: "upi" }, null, null, 210, 96)
+                        : undefined
+                    }
+                    title={interactive ? "Drag to move UPI QR box anywhere on bill" : undefined}
+                    style={{
+                      opacity: dragState?.target.kind === "upi" ? 0 : 1,
+                      cursor: interactive ? "grab" : undefined,
+                      touchAction: interactive ? "none" : undefined,
+                    }}
+                    className={`flex items-center gap-3 p-2 bg-emerald-50 border border-emerald-200 rounded-lg w-fit ${
+                      interactive
+                        ? "ring-1 ring-dashed ring-emerald-500/70 hover:ring-2 select-none"
+                        : ""
+                    }`}
+                  >
                     {billSettings.upi.qrImageUrl ? (
                       <div
                         className="rounded overflow-hidden bg-white border border-emerald-300 shrink-0 flex items-center justify-center"
@@ -677,12 +909,12 @@ export const InvoiceSheet = React.forwardRef<
                         <img
                           src={billSettings.upi.qrImageUrl}
                           alt="UPI QR Code"
-                          className="w-full h-full object-contain"
+                          className="w-full h-full object-contain pointer-events-none"
                         />
                       </div>
                     ) : (
                       <QRCodeSVG
-                        value={upiLink}
+                        value={upiLink || "upi://pay"}
                         size={billSettings.upi.qrWidth || 72}
                         level="M"
                         includeMargin={false}
@@ -758,36 +990,261 @@ export const InvoiceSheet = React.forwardRef<
           {/* ── 5. TERMS & CONDITIONS AND SIGNATURES ── */}
           <div className="flex flex-col sm:flex-row justify-between items-end gap-4 pt-2">
             {/* Terms & Conditions */}
-            <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-bold text-zinc-800 uppercase tracking-wider mb-1">Terms & Conditions:</p>
-              <p className="text-[9px] text-zinc-500 whitespace-pre-line leading-relaxed">
-                {billSettings.termsAndConditions}
-              </p>
-            </div>
+            {app.showTerms !== false ? (
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] font-bold text-zinc-800 uppercase tracking-wider mb-1">Terms & Conditions:</p>
+                <p className="text-[9px] text-zinc-500 whitespace-pre-line leading-relaxed">
+                  {billSettings.termsAndConditions}
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1" />
+            )}
 
-            {/* Signatures List */}
-            <div className="shrink-0 flex items-center gap-6 text-center">
-              {(billSettings.signatures && billSettings.signatures.length > 0
-                ? billSettings.signatures
-                : [{ id: "def", name: "Authorized Signatory", designation: "Cashier / Staff" }]
-              ).map((sig) => (
-                <div key={sig.id} className="min-w-[120px]">
-                  {sig.imageUrl ? (
-                    <div className="h-10 w-24 mx-auto mb-1 flex items-center justify-center">
-                      <img src={sig.imageUrl} alt={sig.name} className="max-h-full max-w-full object-contain" />
+            {/* Inline Signatures List (Signatures not yet free-dragged on canvas) */}
+            {app.showSignatures !== false && inlineSignatures.length > 0 && (
+              <div className="shrink-0 flex items-center gap-6 text-center">
+                {inlineSignatures.map(({ sig, rawIndex }) => {
+                  const isBeingDragged =
+                    dragState?.target.kind === "signature" && dragState.target.index === rawIndex;
+                  const sigImgW = Math.max(60, Math.min(180, Number(sig.width || 96)));
+                  return (
+                    <div
+                      key={sig.id}
+                      onPointerDown={
+                        interactive
+                          ? (e) => startCanvasDrag(e, { kind: "signature", index: rawIndex }, null, null, Math.max(120, sigImgW), 72)
+                          : undefined
+                      }
+                      title={interactive ? `Drag to move ${sig.name || "Signatory"} anywhere on bill` : undefined}
+                      style={{
+                        opacity: isBeingDragged ? 0 : 1,
+                        cursor: interactive ? "grab" : undefined,
+                        touchAction: interactive ? "none" : undefined,
+                      }}
+                      className={`min-w-[120px] ${
+                        interactive
+                          ? "rounded-md border border-dashed border-indigo-400/70 bg-indigo-50/30 px-2 py-1 hover:border-indigo-600 select-none transition-colors"
+                          : ""
+                      }`}
+                    >
+                      {interactive && (
+                        <div className="print:hidden text-[7.5px] font-mono font-bold text-indigo-700 mb-0.5 whitespace-nowrap">
+                          Drag Signature
+                        </div>
+                      )}
+                      {sig.imageUrl ? (
+                        <div
+                          className="h-10 mx-auto mb-1 flex items-center justify-center"
+                          style={{ width: `${sigImgW}px` }}
+                        >
+                          <img src={sig.imageUrl} alt={sig.name} className="max-h-full max-w-full object-contain pointer-events-none" />
+                        </div>
+                      ) : (
+                        <div className="h-8" />
+                      )}
+                      <div className="border-t border-zinc-400 pt-1">
+                        <p className="text-[10px] font-bold text-zinc-900">{sig.name}</p>
+                        <p className="text-[8.5px] text-zinc-500">{sig.designation}</p>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="h-8" />
-                  )}
-                  <div className="border-t border-zinc-400 pt-1">
-                    <p className="text-[10px] font-bold text-zinc-900">{sig.name}</p>
-                    <p className="text-[8.5px] text-zinc-500">{sig.designation}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
+
+        {/* ── 6. FLOATING CUSTOM-DRAGGED SIGNATURES LAYER ── */}
+        {app.showSignatures !== false &&
+          floatingSignatures.map(({ sig, rawIndex }) => {
+            const isActiveDrag =
+              dragState?.target.kind === "signature" && dragState.target.index === rawIndex;
+            const xPos = isActiveDrag ? dragState.x : (sig.customX as number);
+            const yPos = isActiveDrag ? dragState.y : (sig.customY as number);
+            const sigImgW = Math.max(60, Math.min(180, Number(sig.width || 96)));
+            return (
+              <div
+                key={`float-sig-${sig.id}`}
+                onPointerDown={
+                  interactive
+                    ? (e) => startCanvasDrag(e, { kind: "signature", index: rawIndex }, xPos, yPos, Math.max(120, sigImgW), 72)
+                    : undefined
+                }
+                title={interactive ? `Drag to reposition ${sig.name || "Signatory"}` : undefined}
+                style={{
+                  position: "absolute",
+                  left: `${xPos}px`,
+                  top: `${yPos}px`,
+                  zIndex: isActiveDrag ? 45 : 22,
+                  pointerEvents: interactive ? "auto" : "none",
+                  cursor: interactive ? (isActiveDrag ? "grabbing" : "grab") : undefined,
+                  touchAction: interactive ? "none" : undefined,
+                }}
+                className={`min-w-[120px] text-center select-none ${
+                  interactive
+                    ? `rounded-md border-2 border-dashed px-2 py-1 transition-colors ${
+                        isActiveDrag
+                          ? "border-indigo-600 bg-indigo-500/15 shadow-lg"
+                          : "border-indigo-400/80 bg-white/80 hover:border-indigo-600"
+                      }`
+                    : ""
+                }`}
+              >
+                {interactive && (
+                  <div className="print:hidden text-[8px] font-mono font-bold text-indigo-700 bg-white/95 border border-indigo-200 px-1.5 rounded mb-0.5 whitespace-nowrap shadow-2xs">
+                    Drag: {sig.name || `Sig #${rawIndex + 1}`} ({Math.round(xPos)}, {Math.round(yPos)})
+                  </div>
+                )}
+                {sig.imageUrl ? (
+                  <div className="h-10 mx-auto mb-1 flex items-center justify-center" style={{ width: `${sigImgW}px` }}>
+                    <img src={sig.imageUrl} alt={sig.name} className="max-h-full max-w-full object-contain pointer-events-none" />
+                  </div>
+                ) : (
+                  <div className="h-8" />
+                )}
+                <div className="border-t border-zinc-400 pt-1">
+                  <p className="text-[10px] font-bold text-zinc-900">{sig.name}</p>
+                  <p className="text-[8.5px] text-zinc-500">{sig.designation}</p>
+                </div>
+              </div>
+            );
+          })}
+
+        {/* ── 7. FLOATING / DRAGGED UPI QR LAYER ── */}
+        {hasVisibleUpi && (isUpiFloating || dragState?.target.kind === "upi") && (() => {
+          const isActiveDrag = dragState?.target.kind === "upi";
+          const xPos = isActiveDrag ? dragState.x : Number(billSettings.upi.customX ?? 24);
+          const yPos = isActiveDrag ? dragState.y : Number(billSettings.upi.customY ?? Math.round(sheetH * 0.65));
+          return (
+            <div
+              onPointerDown={
+                interactive
+                  ? (e) => startCanvasDrag(e, { kind: "upi" }, xPos, yPos, 210, 96)
+                  : undefined
+              }
+              title={interactive ? "Drag to reposition UPI QR box" : undefined}
+              style={{
+                position: "absolute",
+                left: `${xPos}px`,
+                top: `${yPos}px`,
+                zIndex: isActiveDrag ? 45 : 22,
+                pointerEvents: interactive ? "auto" : "none",
+                cursor: interactive ? (isActiveDrag ? "grabbing" : "grab") : undefined,
+                touchAction: interactive ? "none" : undefined,
+              }}
+              className={`flex items-center gap-3 p-2 bg-emerald-50 border border-emerald-200 rounded-lg w-fit select-none ${
+                interactive
+                  ? `ring-2 ring-dashed ${isActiveDrag ? "ring-emerald-600 shadow-lg" : "ring-emerald-500/70"}`
+                  : ""
+              }`}
+            >
+              {billSettings.upi.qrImageUrl ? (
+                <div
+                  className="rounded overflow-hidden bg-white border border-emerald-300 shrink-0 flex items-center justify-center"
+                  style={{ width: `${billSettings.upi.qrWidth || 76}px`, height: `${billSettings.upi.qrHeight || 76}px` }}
+                >
+                  <img src={billSettings.upi.qrImageUrl} alt="UPI QR Code" className="w-full h-full object-contain pointer-events-none" />
+                </div>
+              ) : (
+                <QRCodeSVG
+                  value={upiLink || "upi://pay"}
+                  size={billSettings.upi.qrWidth || 72}
+                  level="M"
+                  includeMargin={false}
+                />
+              )}
+              <div className="text-[10px] text-emerald-900">
+                <span className="font-bold block text-emerald-950 uppercase tracking-wider text-[10.5px]">Scan & Pay via UPI</span>
+                {billSettings.upi.upiId && (
+                  <span className="font-mono text-[9px] text-emerald-800 block">UPI: {billSettings.upi.upiId}</span>
+                )}
+                {balance > 0 && (
+                  <span className="font-bold text-emerald-900 block mt-0.5">Due Amount: ₹{balance.toFixed(2)}</span>
+                )}
+                {interactive && (
+                  <span className="print:hidden block text-[8px] font-mono text-emerald-700 mt-0.5">
+                    ({Math.round(xPos)}, {Math.round(yPos)})
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ── 8. OFFICIAL LAB STAMP LAYER (Upload & Free Drag-and-Drop on Bill Preview) ── */}
+        {stampCfg.enabled && stampCfg.imageUrl && (() => {
+          const isActiveDrag = dragState?.target.kind === "stamp";
+          const xPos = isActiveDrag
+            ? dragState.x
+            : typeof stampCfg.customX === "number"
+              ? stampCfg.customX
+              : defaultStampX;
+          const yPos = isActiveDrag
+            ? dragState.y
+            : typeof stampCfg.customY === "number"
+              ? stampCfg.customY
+              : defaultStampY;
+          return (
+            <div
+              onPointerDown={
+                interactive
+                  ? (e) =>
+                      startCanvasDrag(
+                        e,
+                        { kind: "stamp" },
+                        xPos,
+                        yPos,
+                        stampWidth,
+                        Math.round(stampWidth * 0.85)
+                      )
+                  : undefined
+              }
+              title={interactive ? "Drag Official Stamp anywhere on bill preview" : undefined}
+              style={{
+                position: "absolute",
+                left: `${xPos}px`,
+                top: `${yPos}px`,
+                width: `${stampWidth}px`,
+                zIndex: isActiveDrag ? 50 : 25,
+                pointerEvents: interactive ? "auto" : "none",
+                cursor: interactive ? (isActiveDrag ? "grabbing" : "grab") : undefined,
+                touchAction: interactive ? "none" : undefined,
+              }}
+              className={`select-none flex flex-col items-center ${
+                interactive
+                  ? `rounded-lg border-2 border-dashed p-1 transition-colors ${
+                      isActiveDrag
+                        ? "border-primary bg-primary/10 shadow-xl"
+                        : "border-primary/70 bg-white/40 hover:border-primary hover:bg-primary/5"
+                    }`
+                  : ""
+              }`}
+            >
+              {interactive && (
+                <div className="print:hidden text-[8px] font-mono font-bold text-primary bg-white/95 border border-primary/30 px-1.5 py-0.5 rounded mb-1 whitespace-nowrap shadow-2xs">
+                  Drag Stamp ({Math.round(xPos)}, {Math.round(yPos)})
+                </div>
+              )}
+              <img
+                src={stampCfg.imageUrl}
+                alt={stampCfg.label || "Official Lab Stamp"}
+                style={{
+                  width: "100%",
+                  height: "auto",
+                  opacity: Math.min(1, Math.max(0.15, Number(stampCfg.opacity ?? 0.9))),
+                  transform: `rotate(${Number(stampCfg.rotation ?? 0)}deg)`,
+                }}
+                className="object-contain pointer-events-none select-none"
+              />
+              {stampCfg.label && (
+                <span className="text-[8.5px] font-bold uppercase tracking-wider text-zinc-700 mt-0.5 text-center leading-tight">
+                  {stampCfg.label}
+                </span>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </>
   );

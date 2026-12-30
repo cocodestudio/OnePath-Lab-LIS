@@ -33,6 +33,31 @@ export interface BillSignature {
   name: string;
   designation: string;
   imageUrl?: string | null;
+  width?: number;
+  customX?: number | null;
+  customY?: number | null;
+}
+
+export interface BillStampConfig {
+  enabled: boolean;
+  imageUrl: string | null;
+  label?: string;
+  width: number;
+  opacity: number;
+  rotation: number;
+  customX: number | null;
+  customY: number | null;
+}
+
+export interface BillAppearanceConfig {
+  accentColor: string;
+  fontFamily: "Arial" | "Inter" | "Georgia" | "Roboto Mono";
+  fontScale: "compact" | "standard" | "large";
+  tableStyle: "bordered" | "striped" | "minimal";
+  logoPosition: "left" | "center" | "right";
+  headingPosition: "right" | "center" | "left";
+  showTerms: boolean;
+  showSignatures: boolean;
 }
 
 export interface BillLayoutSettings {
@@ -86,9 +111,13 @@ export interface BillLayoutSettings {
     qrImageUrl: string | null;
     qrWidth: number;
     qrHeight: number;
+    customX?: number | null;
+    customY?: number | null;
   };
   termsAndConditions: string;
   signatures: BillSignature[];
+  stamp: BillStampConfig;
+  appearance: BillAppearanceConfig;
 }
 
 export const defaultBillLayoutSettings: BillLayoutSettings = {
@@ -153,6 +182,8 @@ export const defaultBillLayoutSettings: BillLayoutSettings = {
     qrImageUrl: null,
     qrWidth: 90,
     qrHeight: 90,
+    customX: null,
+    customY: null,
   },
   termsAndConditions: "1. All disputes are subject to local jurisdiction only.\n2. Please collect medical investigation reports on time.\n3. Keep this invoice/receipt safe for test verification and report collection.",
   signatures: [
@@ -160,8 +191,32 @@ export const defaultBillLayoutSettings: BillLayoutSettings = {
       id: "sig-1",
       name: "Authorized Signatory",
       designation: "Accounts / Billing Desk",
+      imageUrl: null,
+      width: 96,
+      customX: null,
+      customY: null,
     },
   ],
+  stamp: {
+    enabled: false,
+    imageUrl: null,
+    label: "",
+    width: 110,
+    opacity: 0.9,
+    rotation: 0,
+    customX: null,
+    customY: null,
+  },
+  appearance: {
+    accentColor: "#18181b",
+    fontFamily: "Arial",
+    fontScale: "standard",
+    tableStyle: "bordered",
+    logoPosition: "left",
+    headingPosition: "right",
+    showTerms: true,
+    showSignatures: true,
+  },
 };
 
 export function normalizeBillSettings(raw: any): BillLayoutSettings {
@@ -172,7 +227,17 @@ export function normalizeBillSettings(raw: any): BillLayoutSettings {
       raw = {};
     }
   }
-  if (!raw || typeof raw !== "object") return { ...defaultBillLayoutSettings };
+  if (!raw || typeof raw !== "object") {
+    return {
+      ...defaultBillLayoutSettings,
+      margins: { ...defaultBillLayoutSettings.margins },
+      gst: { ...defaultBillLayoutSettings.gst },
+      upi: { ...defaultBillLayoutSettings.upi },
+      signatures: defaultBillLayoutSettings.signatures.map((s) => ({ ...s })),
+      stamp: { ...defaultBillLayoutSettings.stamp },
+      appearance: { ...defaultBillLayoutSettings.appearance },
+    };
+  }
   raw = camelizeSettingsKeys(raw);
 
   const res: BillLayoutSettings = {
@@ -180,7 +245,9 @@ export function normalizeBillSettings(raw: any): BillLayoutSettings {
     margins: { ...defaultBillLayoutSettings.margins },
     gst: { ...defaultBillLayoutSettings.gst },
     upi: { ...defaultBillLayoutSettings.upi },
-    signatures: [...defaultBillLayoutSettings.signatures],
+    signatures: defaultBillLayoutSettings.signatures.map((s) => ({ ...s })),
+    stamp: { ...defaultBillLayoutSettings.stamp },
+    appearance: { ...defaultBillLayoutSettings.appearance },
   };
 
   if (raw.heading) res.heading = raw.heading;
@@ -300,6 +367,8 @@ export function normalizeBillSettings(raw: any): BillLayoutSettings {
     res.upi = {
       ...res.upi,
       ...raw.upi,
+      customX: raw.upi.customX !== undefined && raw.upi.customX !== null ? Number(raw.upi.customX) : (raw.upi.custom_x !== undefined && raw.upi.custom_x !== null ? Number(raw.upi.custom_x) : null),
+      customY: raw.upi.customY !== undefined && raw.upi.customY !== null ? Number(raw.upi.customY) : (raw.upi.custom_y !== undefined && raw.upi.custom_y !== null ? Number(raw.upi.custom_y) : null),
     };
   }
 
@@ -309,7 +378,53 @@ export function normalizeBillSettings(raw: any): BillLayoutSettings {
   }
 
   if (Array.isArray(raw.signatures)) {
-    res.signatures = raw.signatures;
+    res.signatures = raw.signatures.map((s: any) => ({
+      id: s?.id || `sig-${Math.random().toString(36).slice(2, 8)}`,
+      name: s?.name ?? "",
+      designation: s?.designation ?? "",
+      imageUrl: s?.imageUrl ?? s?.image_url ?? null,
+      width: s?.width !== undefined && s?.width !== null ? Number(s.width) : 96,
+      customX: s?.customX !== undefined && s?.customX !== null ? Number(s.customX) : (s?.custom_x !== undefined && s?.custom_x !== null ? Number(s.custom_x) : null),
+      customY: s?.customY !== undefined && s?.customY !== null ? Number(s.customY) : (s?.custom_y !== undefined && s?.custom_y !== null ? Number(s.custom_y) : null),
+    }));
+  }
+
+  const rawStamp = raw.stamp ?? raw.billStamp ?? raw.bill_stamp;
+  if (rawStamp && typeof rawStamp === "object") {
+    res.stamp = {
+      enabled: Boolean(rawStamp.enabled ?? Boolean(rawStamp.imageUrl ?? rawStamp.image_url)),
+      imageUrl: (rawStamp.imageUrl ?? rawStamp.image_url) || null,
+      label: typeof rawStamp.label === "string" ? rawStamp.label : "",
+      width: rawStamp.width !== undefined && rawStamp.width !== null ? Number(rawStamp.width) : 110,
+      opacity: rawStamp.opacity !== undefined && rawStamp.opacity !== null ? Math.min(1, Math.max(0.15, Number(rawStamp.opacity))) : 0.9,
+      rotation: rawStamp.rotation !== undefined && rawStamp.rotation !== null ? Number(rawStamp.rotation) : 0,
+      customX: rawStamp.customX !== undefined && rawStamp.customX !== null ? Number(rawStamp.customX) : (rawStamp.custom_x !== undefined && rawStamp.custom_x !== null ? Number(rawStamp.custom_x) : null),
+      customY: rawStamp.customY !== undefined && rawStamp.customY !== null ? Number(rawStamp.customY) : (rawStamp.custom_y !== undefined && rawStamp.custom_y !== null ? Number(rawStamp.custom_y) : null),
+    };
+  }
+
+  const rawApp = raw.appearance;
+  if (rawApp && typeof rawApp === "object") {
+    res.appearance = {
+      accentColor: String(rawApp.accentColor ?? rawApp.accent_color ?? "#18181b") || "#18181b",
+      fontFamily: (["Arial", "Inter", "Georgia", "Roboto Mono"].includes(rawApp.fontFamily ?? rawApp.font_family)
+        ? (rawApp.fontFamily ?? rawApp.font_family)
+        : "Arial") as BillAppearanceConfig["fontFamily"],
+      fontScale: (["compact", "standard", "large"].includes(rawApp.fontScale ?? rawApp.font_scale)
+        ? (rawApp.fontScale ?? rawApp.font_scale)
+        : "standard") as BillAppearanceConfig["fontScale"],
+      tableStyle: (["bordered", "striped", "minimal"].includes(rawApp.tableStyle ?? rawApp.table_style)
+        ? (rawApp.tableStyle ?? rawApp.table_style)
+        : "bordered") as BillAppearanceConfig["tableStyle"],
+      logoPosition: (["left", "center", "right"].includes(rawApp.logoPosition ?? rawApp.logo_position)
+        ? (rawApp.logoPosition ?? rawApp.logo_position)
+        : "left") as BillAppearanceConfig["logoPosition"],
+      headingPosition: (["right", "center", "left"].includes(rawApp.headingPosition ?? rawApp.heading_position)
+        ? (rawApp.headingPosition ?? rawApp.heading_position)
+        : "right") as BillAppearanceConfig["headingPosition"],
+      showTerms: rawApp.showTerms !== undefined ? Boolean(rawApp.showTerms) : (rawApp.show_terms !== undefined ? Boolean(rawApp.show_terms) : true),
+      showSignatures: rawApp.showSignatures !== undefined ? Boolean(rawApp.showSignatures) : (rawApp.show_signatures !== undefined ? Boolean(rawApp.show_signatures) : true),
+    };
   }
 
   return res;

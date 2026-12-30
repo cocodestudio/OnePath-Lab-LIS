@@ -159,3 +159,37 @@ export function buildPackageAwareBillItems({
 
   return [pkgRow, ...extraItems];
 }
+
+export interface ComputePackageInHouseSubtotalInput<T extends { id: string | number }> {
+  selectedPackage: { id?: string | null } | null;
+  packagePrice: number;
+  selectedTests: T[];
+  pkgTestIds: Array<string | number>;
+  getTestPrice: (test: T) => number;
+}
+
+/**
+ * Compute in-house subtotal with constant Package MRP semantics:
+ * - Removing individual constituent tests from a selected package never lowers the package MRP.
+ * - Any extra standalone tests added outside the package are added cleanly on top of packagePrice.
+ */
+export function computePackageAwareInHouseSubtotal<T extends { id: string | number }>({
+  selectedPackage,
+  packagePrice,
+  selectedTests,
+  pkgTestIds,
+  getTestPrice,
+}: ComputePackageInHouseSubtotalInput<T>): number {
+  const safeTests = Array.isArray(selectedTests) ? selectedTests : [];
+  if (!selectedPackage) {
+    return safeTests.reduce((sum, t) => sum + (Number(getTestPrice(t)) || 0), 0);
+  }
+
+  const pkgSet = new Set((pkgTestIds || []).map((id) => String(id)));
+  const extraTestsSum = safeTests.reduce((sum, t) => {
+    if (pkgSet.has(String(t.id))) return sum;
+    return sum + (Number(getTestPrice(t)) || 0);
+  }, 0);
+
+  return Math.max(0, Number(packagePrice) || 0) + extraTestsSum;
+}

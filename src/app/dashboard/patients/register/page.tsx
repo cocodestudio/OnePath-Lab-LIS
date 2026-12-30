@@ -75,6 +75,7 @@ import {
 } from "@/lib/tpa-options";
 import {
   buildPackageAwareBillItems,
+  computePackageAwareInHouseSubtotal,
   sanitizePackageDisplayTitle,
   type PackageBillMeta,
 } from "@/lib/package-bill-items";
@@ -100,6 +101,14 @@ import { printInvoiceElement } from "@/lib/print-invoice";
 import { printBarcodeLabels, getSavedThermalLabelPreset } from "@/lib/print-barcode";
 import { getNativePdfBase64, downloadNativePdf, prefetchNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
+import { IntakeManageItemActions } from "@/components/intake-manage-item-actions";
+import {
+  FALLBACK_INTAKE_DEFAULTS,
+  type IntakeDefaultSelections,
+  isMatchingDefaultItem,
+  loadIntakeDefaults,
+  saveIntakeDefaults,
+} from "@/lib/intake-defaults";
 import type { AbhaVerifiedPatient } from "@/components/abha-link-modal";
 const AbhaLinkModal = dynamic(() => import("@/components/abha-link-modal").then(m => m.AbhaLinkModal), { ssr: false });
 const AbhaQrPosterModal = dynamic(() => import("@/components/abha-qr-poster-modal").then(m => m.AbhaQrPosterModal), { ssr: false });
@@ -665,6 +674,8 @@ function RegisterPatientPage() {
 
   const [phlebotomists, setPhlebotomists] = useState<string[]>(defaultPhlebotomists);
   const [collectedBySelect, setCollectedBySelect] = useState("Self / Lab Staff");
+  const [intakeDefaults, setIntakeDefaults] = useState<IntakeDefaultSelections>(() => ({ ...FALLBACK_INTAKE_DEFAULTS }));
+  const userTouchedIntakeRef = React.useRef({ refDoctor: false, collectedAt: false, collectedBy: false });
   const [isPhleboModalOpen, setIsPhleboModalOpen] = useState(false);
   const [newPhleboInput, setNewPhleboInput] = useState("");
   const [editingPhlebo, setEditingPhlebo] = useState<{ oldName: string; newName: string } | null>(null);
@@ -1431,14 +1442,27 @@ function RegisterPatientPage() {
     } catch { }
 
     const storedUser = getStoredUser();
+    const initialDefaults = loadIntakeDefaults(storedUser?.lab_id || storedUser?.labId);
+    setIntakeDefaults(initialDefaults);
+
     if (storedUser) {
       setCurrentUserRole(storedUser.role || "STAFF");
       setCurrentUserPermissions(Array.isArray(storedUser.permissions) ? storedUser.permissions : undefined);
+      if (!editId) {
+        setRefDoctorSelect(initialDefaults.defaultRefDoctor);
+      }
       if (storedUser.role === "COLLECTION_CENTER" || storedUser.role === "B2B") {
         const centerName = storedUser.lab_name || storedUser.labName || storedUser.name || (storedUser.role === "B2B" ? "B2B Partner" : "Collection Center");
         setCollectedAtSelect(centerName);
         setCollectedBySelect(storedUser.name || centerName);
+      } else if (!editId) {
+        setCollectedAtSelect(initialDefaults.defaultCollectionCenter);
+        setCollectedBySelect(initialDefaults.defaultPhlebotomist);
       }
+    } else if (!editId) {
+      setRefDoctorSelect(initialDefaults.defaultRefDoctor);
+      setCollectedAtSelect(initialDefaults.defaultCollectionCenter);
+      setCollectedBySelect(initialDefaults.defaultPhlebotomist);
     }
 
     const token = getStoredToken();
@@ -1578,7 +1602,7 @@ function RegisterPatientPage() {
         const docRes = docsResult.value;
         if (docRes && docRes.doctors && Array.isArray(docRes.doctors)) {
           const apiDocs = docRes.doctors.map((d: any) => d.name).filter(Boolean);
-          const combined = Array.from(new Set(["Self", ...apiDocs]));
+          const combined = Array.from(new Set(["Self", ...apiDocs, loadIntakeDefaults(storedUser?.lab_id || storedUser?.labId).defaultRefDoctor].filter(Boolean)));
           setDoctorsList(combined);
           localStorage.setItem("lis_referral_doctors", JSON.stringify(combined));
         }
@@ -1590,6 +1614,25 @@ function RegisterPatientPage() {
         setLabInfo(lab);
         activeLabName = (lab.name || "").trim();
         const rawSettings = lab?.report_settings || lab?.reportSettings;
+        const resolvedDefaults = loadIntakeDefaults(lab?.id, (rawSettings as any)?.defaultIntakeSelections || (rawSettings as any)?.default_intake_selections);
+        setIntakeDefaults(resolvedDefaults);
+        if (!editId) {
+          if (!userTouchedIntakeRef.current.refDoctor) {
+            setRefDoctorSelect(resolvedDefaults.defaultRefDoctor);
+            setDoctorsList((prev) => Array.from(new Set(["Self", ...prev, resolvedDefaults.defaultRefDoctor].filter(Boolean))));
+          }
+          const curRole = String(storedUser?.role || "").toUpperCase().trim();
+          if (curRole !== "COLLECTION_CENTER" && curRole !== "COLLECTION_CENTRE" && curRole !== "B2B") {
+            if (!userTouchedIntakeRef.current.collectedAt) {
+              setCollectedAtSelect(resolvedDefaults.defaultCollectionCenter);
+              setCollectionPoints((prev) => Array.from(new Set(["Main Lab", ...prev, resolvedDefaults.defaultCollectionCenter].filter(Boolean))));
+            }
+            if (!userTouchedIntakeRef.current.collectedBy) {
+              setCollectedBySelect(resolvedDefaults.defaultPhlebotomist);
+              setPhlebotomists((prev) => Array.from(new Set(["Self / Lab Staff", ...prev, resolvedDefaults.defaultPhlebotomist].filter(Boolean))));
+            }
+          }
+        }
         if (rawSettings) {
           const normalized = normalizeReportSettings(rawSettings);
           setReportSettings(normalized);
@@ -2199,6 +2242,66 @@ function RegisterPatientPage() {
     return () => window.removeEventListener("lis_reset_patient_registration", handleResetEvent);
   }, []);
 
+  const handleSetIntakeDefault = async (field: keyof IntakeDefaultSelections, value: string) => {
+    const cleanVal = String(value || "").trim();
+    if (!cleanVal) return;
+
+    const next = saveIntakeDefaults({ [field]: cleanVal }, labInfo?.id || getStoredUser()?.lab_id);
+    setIntakeDefaults(next);
+
+    if (!isEditMode && !editPatientId && !editId) {
+      if (field === "defaultRefDoctor") {
+        userTouchedIntakeRef.current.refDoctor = true;
+        setRefDoctorSelect(cleanVal);
+        setDoctorsList((prev) => (prev.includes(cleanVal) ? prev : [...prev, cleanVal]));
+      } else if (field === "defaultCollectionCenter") {
+        userTouchedIntakeRef.current.collectedAt = true;
+        setCollectedAtSelect(cleanVal);
+        setCollectionPoints((prev) => (prev.includes(cleanVal) ? prev : [...prev, cleanVal]));
+      } else if (field === "defaultPhlebotomist") {
+        userTouchedIntakeRef.current.collectedBy = true;
+        setCollectedBySelect(cleanVal);
+        setPhlebotomists((prev) => (prev.includes(cleanVal) ? prev : [...prev, cleanVal]));
+      }
+    }
+
+    const fieldLabel =
+      field === "defaultRefDoctor"
+        ? "Referring Doctor"
+        : field === "defaultCollectionCenter"
+          ? "Collection Center"
+          : "Collected By";
+    toastSuccess("Default Updated", `${cleanVal} set as default ${fieldLabel}.`);
+
+    // Also persist to lab report_settings when the user has Settings permission
+    const storedUser = getStoredUser();
+    if (hasModuleAccess(storedUser, "mod_settings")) {
+      try {
+        let activeLab = labInfo;
+        if (!activeLab) {
+          activeLab = await fetchFromLaravel("/lab", { skipCache: true });
+          if (activeLab) setLabInfo(activeLab);
+        }
+        const currentRs = activeLab?.report_settings || activeLab?.reportSettings || {};
+        const updatedRs = {
+          ...(typeof currentRs === "object" && currentRs ? currentRs : {}),
+          defaultIntakeSelections: next,
+        };
+        const updatedLab = await fetchFromLaravel("/lab", {
+          method: "PUT",
+          body: JSON.stringify({ report_settings: updatedRs }),
+        });
+        if (updatedLab) setLabInfo(updatedLab);
+        clearApiCache("/lab");
+        try {
+          safePersistLocalSettings("lis_cached_report_settings", updatedRs);
+        } catch {}
+      } catch {
+        // localStorage already preserves the default seamlessly
+      }
+    }
+  };
+
   // Doctor Helpers
   const handleAddDoctor = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2254,11 +2357,16 @@ function RegisterPatientPage() {
 
   const handleSaveEditDoctor = () => {
     if (!editingDoctor || !editingDoctor.newName.trim()) return;
-    const updated = doctorsList.map(d => d === editingDoctor.oldName ? editingDoctor.newName.trim() : d);
+    const nextName = editingDoctor.newName.trim();
+    const updated = doctorsList.map(d => d === editingDoctor.oldName ? nextName : d);
     setDoctorsList(updated);
     localStorage.setItem("lis_referral_doctors", JSON.stringify(updated));
     if (refDoctorSelect === editingDoctor.oldName) {
-      setRefDoctorSelect(editingDoctor.newName.trim());
+      setRefDoctorSelect(nextName);
+    }
+    if (isMatchingDefaultItem(editingDoctor.oldName, intakeDefaults.defaultRefDoctor)) {
+      const nextDef = saveIntakeDefaults({ defaultRefDoctor: nextName }, labInfo?.id);
+      setIntakeDefaults(nextDef);
     }
     setEditingDoctor(null);
   };
@@ -2268,7 +2376,11 @@ function RegisterPatientPage() {
     const updated = doctorsList.filter(d => d !== name);
     setDoctorsList(updated);
     localStorage.setItem("lis_referral_doctors", JSON.stringify(updated));
-    if (refDoctorSelect === name) setRefDoctorSelect("Self");
+    if (isMatchingDefaultItem(name, intakeDefaults.defaultRefDoctor)) {
+      const nextDef = saveIntakeDefaults({ defaultRefDoctor: "Self" }, labInfo?.id);
+      setIntakeDefaults(nextDef);
+    }
+    if (refDoctorSelect === name) setRefDoctorSelect(isMatchingDefaultItem(name, intakeDefaults.defaultRefDoctor) ? "Self" : intakeDefaults.defaultRefDoctor);
   };
 
   // Collection Point Helpers
@@ -2287,11 +2399,16 @@ function RegisterPatientPage() {
 
   const handleSaveEditCollectionPoint = () => {
     if (!editingCollectionPoint || !editingCollectionPoint.newName.trim()) return;
-    const updated = collectionPoints.map(c => c === editingCollectionPoint.oldName ? editingCollectionPoint.newName.trim() : c);
+    const nextName = editingCollectionPoint.newName.trim();
+    const updated = collectionPoints.map(c => c === editingCollectionPoint.oldName ? nextName : c);
     setCollectionPoints(updated);
     localStorage.setItem("lis_collection_points", JSON.stringify(updated));
     if (collectedAtSelect === editingCollectionPoint.oldName) {
-      setCollectedAtSelect(editingCollectionPoint.newName.trim());
+      setCollectedAtSelect(nextName);
+    }
+    if (isMatchingDefaultItem(editingCollectionPoint.oldName, intakeDefaults.defaultCollectionCenter)) {
+      const nextDef = saveIntakeDefaults({ defaultCollectionCenter: nextName }, labInfo?.id);
+      setIntakeDefaults(nextDef);
     }
     setEditingCollectionPoint(null);
   };
@@ -2301,7 +2418,11 @@ function RegisterPatientPage() {
     const updated = collectionPoints.filter(c => c !== name);
     setCollectionPoints(updated);
     localStorage.setItem("lis_collection_points", JSON.stringify(updated));
-    if (collectedAtSelect === name) setCollectedAtSelect("Main Lab");
+    if (isMatchingDefaultItem(name, intakeDefaults.defaultCollectionCenter)) {
+      const nextDef = saveIntakeDefaults({ defaultCollectionCenter: "Main Lab" }, labInfo?.id);
+      setIntakeDefaults(nextDef);
+    }
+    if (collectedAtSelect === name) setCollectedAtSelect(isMatchingDefaultItem(name, intakeDefaults.defaultCollectionCenter) ? "Main Lab" : intakeDefaults.defaultCollectionCenter);
   };
 
   // Phlebotomist Helpers
@@ -2320,11 +2441,16 @@ function RegisterPatientPage() {
 
   const handleSaveEditPhlebo = () => {
     if (!editingPhlebo || !editingPhlebo.newName.trim()) return;
-    const updated = phlebotomists.map(p => p === editingPhlebo.oldName ? editingPhlebo.newName.trim() : p);
+    const nextName = editingPhlebo.newName.trim();
+    const updated = phlebotomists.map(p => p === editingPhlebo.oldName ? nextName : p);
     setPhlebotomists(updated);
     localStorage.setItem("lis_phlebotomists", JSON.stringify(updated));
     if (collectedBySelect === editingPhlebo.oldName) {
-      setCollectedBySelect(editingPhlebo.newName.trim());
+      setCollectedBySelect(nextName);
+    }
+    if (isMatchingDefaultItem(editingPhlebo.oldName, intakeDefaults.defaultPhlebotomist)) {
+      const nextDef = saveIntakeDefaults({ defaultPhlebotomist: nextName }, labInfo?.id);
+      setIntakeDefaults(nextDef);
     }
     setEditingPhlebo(null);
   };
@@ -2334,7 +2460,11 @@ function RegisterPatientPage() {
     const updated = phlebotomists.filter(p => p !== name);
     setPhlebotomists(updated);
     localStorage.setItem("lis_phlebotomists", JSON.stringify(updated));
-    if (collectedBySelect === name) setCollectedBySelect("Self / Lab Staff");
+    if (isMatchingDefaultItem(name, intakeDefaults.defaultPhlebotomist)) {
+      const nextDef = saveIntakeDefaults({ defaultPhlebotomist: "Self / Lab Staff" }, labInfo?.id);
+      setIntakeDefaults(nextDef);
+    }
+    if (collectedBySelect === name) setCollectedBySelect(isMatchingDefaultItem(name, intakeDefaults.defaultPhlebotomist) ? "Self / Lab Staff" : intakeDefaults.defaultPhlebotomist);
   };
 
   // Patient Registration Submit
@@ -2968,11 +3098,12 @@ function RegisterPatientPage() {
 
   const handleRemoveSelectedTest = (test: Test) => {
     const idsToRemove = new Set<string>();
-    idsToRemove.add(test.id);
+    idsToRemove.add(String(test.id));
     if (test.subTests && Array.isArray(test.subTests)) {
-      test.subTests.forEach((sub) => idsToRemove.add(sub.id));
+      test.subTests.forEach((sub) => idsToRemove.add(String(sub.id)));
     }
-    setSelectedTests((prev) => prev.filter((id) => !idsToRemove.has(id)));
+    const remainingIds = selectedTests.filter((id) => !idsToRemove.has(String(id)));
+    setSelectedTests(remainingIds);
     setCustomTestPrices((prev) => {
       if (!(test.id in prev)) return prev;
       const next = { ...prev };
@@ -2980,8 +3111,11 @@ function RegisterPatientPage() {
       return next;
     });
     if (selectedPackage) {
-      const pkgTestIds = resolvePackageTestIds(selectedPackage, availableTests);
-      if (pkgTestIds.includes(test.id)) {
+      const pkgTestIdSet = new Set(
+        resolvePackageTestIds(selectedPackage, availableTests).map(String)
+      );
+      const anyPackageTestRemaining = remainingIds.some((id) => pkgTestIdSet.has(String(id)));
+      if (!anyPackageTestRemaining) {
         setSelectedPackage(null);
       }
     }
@@ -3288,11 +3422,22 @@ function RegisterPatientPage() {
   const basePackageSubtotal = selectedPackage
     ? (isEffectiveB2B ? getPackageB2bPrice(selectedPackage).b2bPrice : selectedPackage.price)
     : 0;
-  const inHouseSubtotal = selectedPackage
+  const activePackageMrp = selectedPackage
     ? (!isEffectiveB2B && availablePatientRateLists.length > 0
         ? getDefaultSelectedPackagePrice(selectedPackage)
-        : basePackageSubtotal)
-    : rawSubtotal;
+        : Number(basePackageSubtotal) || 0)
+    : 0;
+  const resolvedSelectedPackageTestIds = useMemo(
+    () => (selectedPackage ? resolvePackageTestIds(selectedPackage, availableTests).map(String) : []),
+    [selectedPackage, availableTests]
+  );
+  const inHouseSubtotal = computePackageAwareInHouseSubtotal({
+    selectedPackage,
+    packagePrice: activePackageMrp,
+    selectedTests: selectedTestObjects,
+    pkgTestIds: resolvedSelectedPackageTestIds,
+    getTestPrice: getEffectiveSelectedTestPrice,
+  });
   const subtotal = inHouseSubtotal + outsourceSubtotal;
   const parsedDiscount = Math.min(subtotal, Math.max(0, parseFloat(discount) || 0));
   const grandTotal = Math.max(0, subtotal - parsedDiscount);
@@ -3420,7 +3565,9 @@ function RegisterPatientPage() {
       });
 
       const pkgTestIdsSnapshot = selectedPackage
-        ? resolvePackageTestIds(selectedPackage, availableTests).map(String)
+        ? resolvePackageTestIds(selectedPackage, availableTests)
+            .map(String)
+            .filter((id) => validTestIds.includes(id))
         : [];
       const pkgResolvedCode = selectedPackage
         ? (resolveRateListTestCode(selectedPackage, activePatientRateList).code || selectedPackage.code || "")
@@ -3430,7 +3577,7 @@ function RegisterPatientPage() {
             id: selectedPackage.id,
             name: sanitizePackageDisplayTitle(selectedPackage.name),
             code: pkgResolvedCode || null,
-            price: inHouseSubtotal,
+            price: activePackageMrp,
             test_ids: pkgTestIdsSnapshot,
           }
         : null;
@@ -3890,7 +4037,8 @@ function RegisterPatientPage() {
     setPhone("");
     setEmail("");
     setAddress("");
-    setRefDoctorSelect("Self");
+    userTouchedIntakeRef.current = { refDoctor: false, collectedAt: false, collectedBy: false };
+    setRefDoctorSelect(intakeDefaults.defaultRefDoctor || "Self");
     const storedUser = getStoredUser();
     if (currentUserRole === "B2B" || storedUser?.role === "B2B") {
       const b2bName = storedUser?.name || storedUser?.lab_name || "B2B Partner";
@@ -3901,8 +4049,8 @@ function RegisterPatientPage() {
       setCollectedAtSelect(centerName);
       setCollectedBySelect(storedUser?.name || centerName);
     } else {
-      setCollectedAtSelect("Main Lab");
-      setCollectedBySelect("Self / Lab Staff");
+      setCollectedAtSelect(intakeDefaults.defaultCollectionCenter || "Main Lab");
+      setCollectedBySelect(intakeDefaults.defaultPhlebotomist || "Self / Lab Staff");
     }
     setAadhaarNo("");
     setHfrId("");
@@ -4916,10 +5064,11 @@ function RegisterPatientPage() {
                           id="input-ref-doctor"
                           value={refDoctorSelect}
                           onChange={(val) => {
+                            userTouchedIntakeRef.current.refDoctor = true;
                             setRefDoctorSelect(val);
                             clearFieldError("refDoctor");
                           }}
-                          options={doctorsList}
+                          options={Array.from(new Set(["Self", ...doctorsList, refDoctorSelect].filter(Boolean)))}
                           placeholder="Search or select doctor..."
                           emptyText="No matching doctor found"
                           allowCustomValue={true}
@@ -4981,6 +5130,7 @@ function RegisterPatientPage() {
                           id="input-collected-at"
                           value={collectedAtSelect}
                           onChange={(val) => {
+                            userTouchedIntakeRef.current.collectedAt = true;
                             setCollectedAtSelect(val);
                             clearFieldError("collectedAt");
                           }}
@@ -5049,6 +5199,7 @@ function RegisterPatientPage() {
                         id="input-collected-by"
                         value={collectedBySelect}
                         onChange={(val) => {
+                          userTouchedIntakeRef.current.collectedBy = true;
                           setCollectedBySelect(val);
                           clearFieldError("collectedBy");
                         }}
@@ -7513,8 +7664,10 @@ function RegisterPatientPage() {
                       id: selectedPackage.id,
                       name: sanitizePackageDisplayTitle(selectedPackage.name),
                       code: resolveRateListTestCode(selectedPackage, activePatientRateList).code || selectedPackage.code || null,
-                      price: inHouseSubtotal,
-                      test_ids: resolvePackageTestIds(selectedPackage, availableTests).map(String),
+                      price: activePackageMrp,
+                      test_ids: resolvePackageTestIds(selectedPackage, availableTests)
+                        .map(String)
+                        .filter((id) => selectedTests.map(String).includes(id)),
                     } : null),
                     patient: {
                       customId: successDetails?.patientCustomId || newPatient?.customId || "",
@@ -7723,7 +7876,7 @@ function RegisterPatientPage() {
 
             <div className="space-y-2 max-h-[300px] overflow-y-auto pt-2">
               {doctorsList.map((doc) => (
-                <div key={doc} className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card">
+                <div key={doc} className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-border/80 bg-card">
                   {editingDoctor?.oldName === doc ? (
                     <div className="flex-1 flex gap-2 mr-2">
                       <input
@@ -7732,30 +7885,21 @@ function RegisterPatientPage() {
                         onChange={(e) => setEditingDoctor({ ...editingDoctor, newName: e.target.value })}
                         className="flex-1 px-2 h-8 bg-background border border-border rounded text-xs outline-none"
                       />
-                      <button onClick={handleSaveEditDoctor} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
-                      <button onClick={() => setEditingDoctor(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
+                      <button type="button" onClick={handleSaveEditDoctor} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
+                      <button type="button" onClick={() => setEditingDoctor(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
                     </div>
                   ) : (
-                    <span className="text-xs font-semibold text-foreground">{doc}</span>
+                    <span className="text-xs font-semibold text-foreground truncate">{doc}</span>
                   )}
 
-                  {doc !== "Self" && !editingDoctor && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingDoctor({ oldName: doc, newName: doc })}
-                        className="p-1 text-muted-foreground hover:text-foreground rounded"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteDoctor(doc)}
-                        className="p-1 text-destructive hover:bg-destructive/10 rounded"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                  {editingDoctor?.oldName !== doc && (
+                    <IntakeManageItemActions
+                      isDefault={isMatchingDefaultItem(doc, intakeDefaults.defaultRefDoctor)}
+                      canModify={doc !== "Self"}
+                      onSetDefault={() => handleSetIntakeDefault("defaultRefDoctor", doc)}
+                      onEdit={() => setEditingDoctor({ oldName: doc, newName: doc })}
+                      onDelete={() => handleDeleteDoctor(doc)}
+                    />
                   )}
                 </div>
               ))}
@@ -7809,7 +7953,7 @@ function RegisterPatientPage() {
 
             <div className="space-y-2 max-h-[300px] overflow-y-auto pt-2">
               {collectionPoints.map((point) => (
-                <div key={point} className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card">
+                <div key={point} className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-border/80 bg-card">
                   {editingCollectionPoint?.oldName === point ? (
                     <div className="flex-1 flex gap-2 mr-2">
                       <input
@@ -7818,30 +7962,21 @@ function RegisterPatientPage() {
                         onChange={(e) => setEditingCollectionPoint({ ...editingCollectionPoint, newName: e.target.value })}
                         className="flex-1 px-2 h-8 bg-background border border-border rounded text-xs outline-none"
                       />
-                      <button onClick={handleSaveEditCollectionPoint} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
-                      <button onClick={() => setEditingCollectionPoint(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
+                      <button type="button" onClick={handleSaveEditCollectionPoint} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
+                      <button type="button" onClick={() => setEditingCollectionPoint(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
                     </div>
                   ) : (
-                    <span className="text-xs font-semibold text-foreground">{point}</span>
+                    <span className="text-xs font-semibold text-foreground truncate">{point}</span>
                   )}
 
-                  {point !== "Main Lab" && !editingCollectionPoint && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingCollectionPoint({ oldName: point, newName: point })}
-                        className="p-1 text-muted-foreground hover:text-foreground rounded"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCollectionPoint(point)}
-                        className="p-1 text-destructive hover:bg-destructive/10 rounded"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                  {editingCollectionPoint?.oldName !== point && (
+                    <IntakeManageItemActions
+                      isDefault={isMatchingDefaultItem(point, intakeDefaults.defaultCollectionCenter)}
+                      canModify={point !== "Main Lab"}
+                      onSetDefault={() => handleSetIntakeDefault("defaultCollectionCenter", point)}
+                      onEdit={() => setEditingCollectionPoint({ oldName: point, newName: point })}
+                      onDelete={() => handleDeleteCollectionPoint(point)}
+                    />
                   )}
                 </div>
               ))}
@@ -7895,7 +8030,7 @@ function RegisterPatientPage() {
 
             <div className="space-y-2 max-h-[300px] overflow-y-auto pt-2">
               {phlebotomists.map((phlebo) => (
-                <div key={phlebo} className="flex items-center justify-between p-2.5 rounded-lg border border-border/80 bg-card">
+                <div key={phlebo} className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-border/80 bg-card">
                   {editingPhlebo?.oldName === phlebo ? (
                     <div className="flex-1 flex gap-2 mr-2">
                       <input
@@ -7904,30 +8039,21 @@ function RegisterPatientPage() {
                         onChange={(e) => setEditingPhlebo({ ...editingPhlebo, newName: e.target.value })}
                         className="flex-1 px-2 h-8 bg-background border border-border rounded text-xs outline-none"
                       />
-                      <button onClick={handleSaveEditPhlebo} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
-                      <button onClick={() => setEditingPhlebo(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
+                      <button type="button" onClick={handleSaveEditPhlebo} className="text-xs font-bold text-primary px-2 bg-primary/10 rounded">Save</button>
+                      <button type="button" onClick={() => setEditingPhlebo(null)} className="text-xs text-muted-foreground px-2">Cancel</button>
                     </div>
                   ) : (
-                    <span className="text-xs font-semibold text-foreground">{phlebo}</span>
+                    <span className="text-xs font-semibold text-foreground truncate">{phlebo}</span>
                   )}
 
-                  {phlebo !== "Self / Lab Staff" && !editingPhlebo && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingPhlebo({ oldName: phlebo, newName: phlebo })}
-                        className="p-1 text-muted-foreground hover:text-foreground rounded"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeletePhlebo(phlebo)}
-                        className="p-1 text-destructive hover:bg-destructive/10 rounded"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                  {editingPhlebo?.oldName !== phlebo && (
+                    <IntakeManageItemActions
+                      isDefault={isMatchingDefaultItem(phlebo, intakeDefaults.defaultPhlebotomist)}
+                      canModify={phlebo !== "Self / Lab Staff"}
+                      onSetDefault={() => handleSetIntakeDefault("defaultPhlebotomist", phlebo)}
+                      onEdit={() => setEditingPhlebo({ oldName: phlebo, newName: phlebo })}
+                      onDelete={() => handleDeletePhlebo(phlebo)}
+                    />
                   )}
                 </div>
               ))}

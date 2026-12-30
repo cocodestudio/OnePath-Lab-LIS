@@ -64,6 +64,7 @@ import {
 } from "@/lib/print-barcode";
 import { ReportSheet, type PrintSettings, type ReportSheetData } from "@/components/report-sheet";
 import { DoctorSignatureSettings } from "@/components/doctor-signature-settings";
+import { BillStampAndLayoutSettings } from "@/components/bill-stamp-and-layout-settings";
 import { VialBarcodeSeriesSettings } from "@/components/vial-barcode-series-settings";
 import { InvoiceSheet, type InvoiceData } from "@/components/invoice-sheet";
 import { CollectionCentersTab } from "@/components/collection-centers-tab";
@@ -454,6 +455,8 @@ function SettingsContent() {
   const [labDisplayName, setLabDisplayName] = useState<string>("ONEPATH LAB");
   const [clientLabId, setClientLabId] = useState("default");
   const [showDeleteLetterheadConfirm, setShowDeleteLetterheadConfirm] = useState(false);
+  const [billCanvasInteractive, setBillCanvasInteractive] = useState(true);
+  const [showBillCanvasGuides, setShowBillCanvasGuides] = useState(false);
 
   useEffect(() => {
     const user = getStoredUser();
@@ -3893,99 +3896,101 @@ function SettingsContent() {
               </div>
             </div>
 
-            {/* 6. Terms and conditions & Signatures (Image 3) */}
-            <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-5">
-              <div className="border-b border-border/80 pb-3">
-                <h3 className="font-bold text-sm text-foreground">Terms and conditions & Signatures</h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Set terms & conditions text and customize authorized signatories printed at the footer.
-                </p>
-              </div>
-
-              {/* Terms and conditions */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">Terms and conditions</label>
-                <textarea
-                  rows={4}
-                  value={billSettings.termsAndConditions}
-                  onChange={(e) => setBillSettings(prev => ({ ...prev, termsAndConditions: e.target.value }))}
-                  placeholder="Enter invoice terms and conditions..."
-                  className="w-full p-3.5 rounded-xl bg-background border border-border text-xs font-medium focus:border-primary outline-none"
-                />
-              </div>
-
-              {/* Signatures List */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground">Authorized Signatures</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsSigModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-xs font-bold text-primary inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <PlusCircle className="h-3.5 w-3.5" />
-                    <span>+ Add Signature</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {(billSettings.signatures || []).map((sig) => (
-                    <div key={sig.id} className="flex items-center justify-between p-3 rounded-xl border border-border bg-background">
-                      <div>
-                        <p className="text-xs font-bold text-foreground">{sig.name}</p>
-                        <p className="text-[11px] text-muted-foreground">{sig.designation}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSignature(sig.id)}
-                        className="p-1 text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer transition-colors"
-                        title="Remove"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            {/* 6. Theme, Official Lab Stamp (Upload & Drag), Terms & Signatures */}
+            <BillStampAndLayoutSettings
+              billSettings={billSettings}
+              onUpdateBillSettings={setBillSettings}
+              onOpenAddSignature={() => setIsSigModalOpen(true)}
+              onRemoveSignature={handleRemoveSignature}
+            />
 
           </div>
 
           {/* Right Side: Live Interactive Invoice Preview */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-card p-3 rounded-xl border border-border/80 shadow-xs">
-              <div className="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto">
-                <span className="text-xs font-bold text-foreground">Interactive Bill Canvas</span>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary shrink-0">
-                  {billSettings.size} ({Math.round(previewScale * 100)}%)
-                </span>
+          <div className="lg:col-span-6 space-y-4 lg:sticky lg:top-4 self-start">
+            <div className="flex flex-col gap-2 bg-card p-3 rounded-xl border border-border/80 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-foreground">Interactive Bill Canvas</span>
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary shrink-0">
+                    {billSettings.size} ({Math.round(previewScale * 100)}%)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5 border border-border/60 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScale(prev => Math.max(0.25, Number((prev - 0.05).toFixed(2))))}
+                    className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScale(getResponsiveResetScale())}
+                    className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    title="Reset Zoom"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScale(prev => Math.min(0.85, Number((prev + 0.05).toFixed(2))))}
+                    className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5 border border-border/60 shrink-0 ml-auto sm:ml-0">
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale(prev => Math.max(0.25, Number((prev - 0.05).toFixed(2))))}
-                  className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale(getResponsiveResetScale())}
-                  className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  title="Reset Zoom"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale(prev => Math.min(0.85, Number((prev + 0.05).toFixed(2))))}
-                  className="p-1 hover:bg-card rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  title="Zoom In"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBillCanvasInteractive((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      billCanvasInteractive
+                        ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                        : "bg-background text-muted-foreground border-border hover:bg-muted"
+                    }`}
+                  >
+                    {billCanvasInteractive ? "Drag & Drop: ON" : "Drag & Drop: OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBillCanvasGuides((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      showBillCanvasGuides
+                        ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40"
+                        : "bg-background text-muted-foreground border-border hover:bg-muted"
+                    }`}
+                  >
+                    {showBillCanvasGuides ? "Guides: ON" : "Grid Guides"}
+                  </button>
+                </div>
+
+                {(typeof billSettings.stamp?.customX === "number" ||
+                  typeof billSettings.upi?.customX === "number" ||
+                  (billSettings.signatures || []).some((s) => typeof s.customX === "number")) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBillSettings((prev) => ({
+                        ...prev,
+                        stamp: { ...(prev.stamp || defaultBillLayoutSettings.stamp), customX: null, customY: null },
+                        upi: { ...prev.upi, customX: null, customY: null },
+                        signatures: (prev.signatures || []).map((s) => ({ ...s, customX: null, customY: null })),
+                      }))
+                    }
+                    className="px-2 py-1 rounded-lg text-[11px] font-semibold text-muted-foreground hover:text-foreground border border-border bg-background hover:bg-muted inline-flex items-center gap-1 cursor-pointer"
+                    title="Reset dragged Stamp, Signatures & UPI QR back to default positions"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset Dragged Positions</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -4003,7 +4008,42 @@ function SettingsContent() {
                   }}
                   className="shadow-2xl ring-1 ring-border bg-white rounded-sm shrink-0 transition-transform duration-200"
                 >
-                  <InvoiceSheet invoice={previewInvoiceData} settings={billSettings} />
+                  <InvoiceSheet
+                    invoice={previewInvoiceData}
+                    settings={billSettings}
+                    interactive={billCanvasInteractive}
+                    previewScaleFactor={previewScale}
+                    showGridGuides={showBillCanvasGuides}
+                    onStampPositionChange={(coords) =>
+                      setBillSettings((prev) => ({
+                        ...prev,
+                        stamp: {
+                          ...(prev.stamp || defaultBillLayoutSettings.stamp),
+                          enabled: true,
+                          customX: coords.customX,
+                          customY: coords.customY,
+                        },
+                      }))
+                    }
+                    onSignaturePositionChange={(sigIdx, coords) =>
+                      setBillSettings((prev) => ({
+                        ...prev,
+                        signatures: (prev.signatures || []).map((s, idx) =>
+                          idx === sigIdx ? { ...s, customX: coords.customX, customY: coords.customY } : s
+                        ),
+                      }))
+                    }
+                    onUpiPositionChange={(coords) =>
+                      setBillSettings((prev) => ({
+                        ...prev,
+                        upi: {
+                          ...prev.upi,
+                          customX: coords.customX,
+                          customY: coords.customY,
+                        },
+                      }))
+                    }
+                  />
                 </div>
               </div>
             </div>

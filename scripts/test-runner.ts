@@ -11453,6 +11453,217 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[ZERO INFINITE SHIMMER & ALL-HIDDEN PREVIEW] Print modal only shows shimmer while isHydrating is true, and Enter Results / Print Modal / ReportSheet all auto-show all-hidden booked tests"
   );
 
+  // =========================================================================
+  // MODULE 144: BILL STAMP & INTERACTIVE CANVAS + ADD PATIENT BY-DEFAULT PINNING
+  // =========================================================================
+  console.log("\n🧾 MODULE 144: Bill Stamp Drag Canvas & Add Patient By-Default Selection");
+
+  const { normalizeBillSettings: normBill144, defaultBillLayoutSettings: defBill144 } = require("../src/lib/bill-settings");
+  const {
+    normalizeIntakeDefaults,
+    loadIntakeDefaults,
+    saveIntakeDefaults,
+    isMatchingDefaultItem,
+    FALLBACK_INTAKE_DEFAULTS,
+  } = require("../src/lib/intake-defaults");
+
+  // 1. Legacy bill_settings stay untouched & default stamp disabled
+  const legacyNormalized = normBill144({ heading: "Diagnostic Receipt", size: "A5" });
+  assert(
+    legacyNormalized.size === "A5" &&
+    legacyNormalized.stamp.enabled === false &&
+    legacyNormalized.stamp.customX === null &&
+    legacyNormalized.appearance.accentColor === defBill144.appearance.accentColor &&
+    legacyNormalized.appearance.tableStyle === "bordered",
+    "[BILL SETTINGS BACKWARD COMPAT] Legacy configs keep existing look with stamp disabled and default bordered style"
+  );
+
+  // 2. Snake_case & camelCase stamp + dragged coordinates + appearance normalize accurately
+  const customNormalized = normBill144({
+    stamp: {
+      enabled: true,
+      image_url: "data:image/png;base64,AAA",
+      width: 145,
+      opacity: 0.75,
+      rotation: -12,
+      custom_x: 420,
+      custom_y: 810,
+    },
+    signatures: [{ id: "s1", name: "Cashier", designation: "Billing", custom_x: 520, custom_y: 900 }],
+    upi: { show: true, upiId: "lab@upi", custom_x: 40, custom_y: 780 },
+    appearance: {
+      accent_color: "#047857",
+      font_family: "Inter",
+      font_scale: "compact",
+      table_style: "striped",
+      logo_position: "center",
+      show_terms: false,
+    },
+  });
+  assert(
+    customNormalized.stamp.enabled === true &&
+    customNormalized.stamp.imageUrl === "data:image/png;base64,AAA" &&
+    customNormalized.stamp.width === 145 &&
+    customNormalized.stamp.rotation === -12 &&
+    customNormalized.stamp.customX === 420 &&
+    customNormalized.stamp.customY === 810 &&
+    customNormalized.signatures[0].customX === 520 &&
+    customNormalized.upi.customY === 780 &&
+    customNormalized.appearance.accentColor === "#047857" &&
+    customNormalized.appearance.tableStyle === "striped" &&
+    customNormalized.appearance.showTerms === false,
+    "[BILL STAMP & DRAG NORMALIZER] Normalizes uploaded stamp, dragged stamp/signature/UPI XY coords, and visual appearance styles"
+  );
+
+  // 3. Intake defaults helper (Referring Doctor, Collection Center, Phlebotomist)
+  const normDefEmpty = normalizeIntakeDefaults({});
+  const normDefCustom = normalizeIntakeDefaults({
+    default_ref_doctor: "Dr. Rajesh Sharma",
+    default_collection_center: "Branch 1 - City Center",
+    default_phlebotomist: "Rahul Phlebotomist",
+  });
+  const savedLabA = saveIntakeDefaults(
+    { defaultRefDoctor: "Dr. Amit Verma", defaultCollectionCenter: "Home Collection" },
+    "lab-a"
+  );
+  const loadedLabB = loadIntakeDefaults("lab-b", {
+    defaultRefDoctor: "Self",
+    defaultCollectionCenter: "Main Lab",
+    defaultPhlebotomist: "Pooja Sharma (Tech)",
+  });
+  assert(
+    normDefEmpty.defaultRefDoctor === FALLBACK_INTAKE_DEFAULTS.defaultRefDoctor &&
+    normDefEmpty.defaultCollectionCenter === "Main Lab" &&
+    normDefCustom.defaultRefDoctor === "Dr. Rajesh Sharma" &&
+    savedLabA.defaultRefDoctor === "Dr. Amit Verma" &&
+    loadedLabB.defaultPhlebotomist === "Pooja Sharma (Tech)" &&
+    isMatchingDefaultItem(" main lab ", "Main Lab"),
+    "[INTAKE DEFAULTS HELPER] Normalizes, persists, and isolates default Referring Doctor, Collection Center, and Phlebotomist safely"
+  );
+
+  // 4. Component & page wiring assertions
+  const invoiceSheetSrc144 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/invoice-sheet.tsx"),
+    "utf8"
+  );
+  const billStampCompSrc144 = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/bill-stamp-and-layout-settings.tsx"),
+    "utf8"
+  );
+  const settingsPageSrc144 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"),
+    "utf8"
+  );
+  assert(
+    invoiceSheetSrc144.includes("onStampPositionChange") &&
+    invoiceSheetSrc144.includes("onSignaturePositionChange") &&
+    invoiceSheetSrc144.includes("onUpiPositionChange") &&
+    billStampCompSrc144.includes("processSignatureImage") &&
+    settingsPageSrc144.includes("<BillStampAndLayoutSettings") &&
+    settingsPageSrc144.includes("interactive={billCanvasInteractive}"),
+    "[BILL INTERACTIVE CANVAS WIRING] Settings Bill Layout embeds BillStampAndLayoutSettings and InvoiceSheet supports direct drag for stamp, signatures, and UPI QR"
+  );
+
+  assert(
+    regPageSrc140.includes("IntakeManageItemActions") &&
+    regPageSrc140.includes('handleSetIntakeDefault("defaultRefDoctor", doc)') &&
+    regPageSrc140.includes('handleSetIntakeDefault("defaultCollectionCenter", point)') &&
+    regPageSrc140.includes('handleSetIntakeDefault("defaultPhlebotomist", phlebo)'),
+    "[ADD PATIENT BY-DEFAULT DIALOGS] Manage Referring Doctors, Collection Centers, and Phlebotomists dialogs all expose right-side Set Default controls including Self & Main Lab"
+  );
+
+  // =========================================================================
+  // MODULE 145: PACKAGE CONSTANT MRP ON TEST REMOVAL & LIS/ADMIN CATALOG PARITY
+  // =========================================================================
+  console.log("\n📦 MODULE 145: Package Constant MRP & Admin/LIS Catalog Edit Guardrails");
+
+  const { computePackageAwareInHouseSubtotal } = require("../src/lib/package-bill-items");
+
+  const pkgMock = { id: "pkg-full-body", name: "Full Body Health Checkup", price: 2000 };
+  const pkgTestsList = [
+    { id: "t-cbc", name: "CBC", price: 400 },
+    { id: "t-lft", name: "LFT", price: 700 },
+    { id: "t-kft", name: "KFT", price: 650 },
+    { id: "t-thyroid", name: "Thyroid Profile", price: 600 },
+  ];
+  const extraTest = { id: "t-vitd", name: "Vitamin D", price: 900 };
+  const pkgIds = pkgTestsList.map((t) => t.id);
+
+  // 1. Removing 1 or 2 constituent tests from a ₹2000 package must keep package MRP constant at ₹2000
+  const afterRemovingOne = pkgTestsList.filter((t) => t.id !== "t-kft");
+  const subtotalOneRemoved = computePackageAwareInHouseSubtotal({
+    selectedPackage: pkgMock,
+    packagePrice: 2000,
+    selectedTests: afterRemovingOne,
+    pkgTestIds: pkgIds,
+    getTestPrice: (t: any) => t.price,
+  });
+  assert(
+    subtotalOneRemoved === 2000,
+    "[PACKAGE CONSTANT MRP ON REMOVAL] Removing constituent test from package keeps Package MRP constant at ₹2000"
+  );
+
+  // 2. Removing a package test AND adding an extra standalone test bills ₹2000 + ₹900 = ₹2900
+  const subtotalWithExtra = computePackageAwareInHouseSubtotal({
+    selectedPackage: pkgMock,
+    packagePrice: 2000,
+    selectedTests: [...afterRemovingOne, extraTest],
+    pkgTestIds: pkgIds,
+    getTestPrice: (t: any) => t.price,
+  });
+  assert(
+    subtotalWithExtra === 2900,
+    "[PACKAGE CONSTANT MRP + EXTRA TEST] Adding extra non-package test bills Package MRP (₹2000) + Extra Test (₹900) = ₹2900"
+  );
+
+  // 3. Register page keeps selectedPackage until zero package tests remain & filters pkgTestIdsSnapshot
+  assert(
+    regPageSrc140.includes("computePackageAwareInHouseSubtotal") &&
+    regPageSrc140.includes("const anyPackageTestRemaining = remainingIds.some((id) => pkgTestIdSet.has(String(id)));") &&
+    regPageSrc140.includes("if (!anyPackageTestRemaining)") &&
+    regPageSrc140.includes(".filter((id) => validTestIds.includes(id))"),
+    "[REGISTER PACKAGE REMOVAL WIRING] handleRemoveSelectedTest preserves selectedPackage when >=1 package test remains and excludes removed test from Enter Results test_ids"
+  );
+
+  // 4. LIS Tests Edit dialog safety & Backend Admin backfill / in-place child sync
+  const testsPageSrc145 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/tests/page.tsx"),
+    "utf8"
+  );
+  const adminCatalogSrc145 = fs.readFileSync(
+    path.resolve(__dirname, "../../OnePath-Lab-Admin/app/dashboard/test-catalog/page.tsx"),
+    "utf8"
+  );
+  const backendMasterSvcSrc145 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Services/MasterCatalogService.php"),
+    "utf8"
+  );
+  const backendTestCtrlSrc145 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/TestController.php"),
+    "utf8"
+  );
+  const backendAdminMasterCtrlSrc145 = fs.readFileSync(
+    path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Admin/AdminMasterTestController.php"),
+    "utf8"
+  );
+
+  assert(
+    testsPageSrc145.includes("safeParseCustomOptions") &&
+    testsPageSrc145.includes("safeParseAgeRanges") &&
+    testsPageSrc145.includes("(initialTest as any)?.isPickerOnly && initialTest?.id") &&
+    !testsPageSrc145.includes("JSON.parse(sub.customOptions)") &&
+    !testsPageSrc145.includes("JSON.parse(test.customOptions)"),
+    "[LIS TESTS EDIT CRASH FIX] Tests page safely parses customOptions/ageRanges and hydrates picker-cached rows cleanly so Edit opens for every test"
+  );
+
+  assert(
+    backendMasterSvcSrc145.includes("MASTER_SEED_HASH_CACHE_KEY") &&
+    backendAdminMasterCtrlSrc145.includes("min(5000") &&
+    adminCatalogSrc145.includes("3000") &&
+    backendTestCtrlSrc145.includes("syncLabSubTestsInPlace"),
+    "[ADMIN FULL CATALOG BACKFILL & LIS TENANT ISOLATION] Admin portal backfills missing standard tests non-destructively, supports viewing all tests, and LIS edits update subtests in place within lab_id"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
