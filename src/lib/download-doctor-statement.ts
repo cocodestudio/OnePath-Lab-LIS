@@ -839,3 +839,226 @@ export async function downloadDoctorStatementPdf(
     throw err;
   }
 }
+
+function escapeDoctorCsvCell(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return '""';
+  const str = String(val).replace(/\r?\n/g, " ").replace(/"/g, '""');
+  return `"${str}"`;
+}
+
+/**
+ * Builds a clean, flat, Excel/WPS-ready UTF-8 BOM CSV for a Doctor Referral Statement,
+ * strictly honoring every checkbox configured in Doctor Statement Print Settings.
+ */
+export function buildDoctorStatementCsv(
+  data: DoctorStatementData,
+  labInfo?: StatementLabInfo,
+  customSettings?: Partial<DoctorStatementPrintSettings>
+): string {
+  const cachedSettings = getSavedStatementPrintSettings();
+  const settings: DoctorStatementPrintSettings = {
+    ...defaultDoctorStatementPrintSettings,
+    ...cachedSettings,
+    ...(data.statement_settings || {}),
+    ...(customSettings || {}),
+  };
+
+  const doc = data.doctor || { name: "Doctor" };
+  const accurate = computeAccurateStatementSummary(data);
+  const periodLabel = formatPeriodLabel(
+    data.period?.filter || "this_month",
+    data.period?.start_date,
+    data.period?.end_date
+  );
+  const isOutsource = data.case_type === "outsource";
+  const isCollectionCenter =
+    data.case_type === "collection_center" ||
+    data.case_type === "cc_all" ||
+    (Boolean(data.case_type) && String(data.case_type).startsWith("cc_"));
+  const scopeLabel = isOutsource
+    ? "Outsource Tests"
+    : isCollectionCenter
+    ? (data.scope || "Collection Centre")
+    : "Main Lab";
+
+  const bills = Array.isArray(data.bills) ? data.bills : [];
+  const totalPaid = bills.length > 0
+    ? bills.reduce((sum, b) => sum + Number(b.paid_amount || 0), 0)
+    : Number(data.summary?.total_paid || 0);
+  const totalDue = bills.length > 0
+    ? bills.reduce((sum, b) => sum + Number(b.due_amount || 0), 0)
+    : Number(data.summary?.total_due || 0);
+  const distinctPatients = bills.length > 0
+    ? new Set(bills.map((b) => b.patient_id || b.patient_code || b.patient_name).filter(Boolean)).size
+    : Number(data.summary?.total_patients || 0);
+
+  type CsvCol = {
+    key: string;
+    header: string;
+    value: (b: DoctorStatementData["bills"][number], idx: number) => string | number;
+    total?: () => string | number;
+  };
+
+  const columns: CsvCol[] = [
+    { key: "sno", header: "S.No", value: (_b, idx) => idx + 1, total: () => "TOTAL" },
+    { key: "date", header: "Date", value: (b) => b.date || "", total: () => periodLabel },
+    {
+      key: "doctor_name",
+      header: "Doctor Name",
+      value: () => doc.name || "Doctor",
+      total: () => `${labInfo?.name || "OnePath Lab"} (${scopeLabel})`,
+    },
+  ];
+
+  if (settings.show_doctor_phone) {
+    columns.push({
+      key: "doctor_phone",
+      header: "Doctor Phone",
+      value: () => doc.phone || "",
+      total: () => doc.phone || "",
+    });
+  }
+
+  columns.push({
+    key: "scope",
+    header: "Scope",
+    value: () => scopeLabel,
+    total: () => `Bills: ${accurate.totalBills}`,
+  });
+
+  if (settings.show_invoice_id) {
+    columns.push(
+      { key: "invoice_id", header: "Invoice No.", value: (b) => b.bill_number || "", total: () => "" },
+      { key: "patient_id", header: "Patient ID", value: (b) => b.patient_code || "", total: () => "" }
+    );
+  }
+  if (settings.show_patient_name) {
+    columns.push({
+      key: "patient_name",
+      header: "Patient Name",
+      value: (b) => b.patient_name || "",
+      total: () => `Patients: ${distinctPatients}`,
+    });
+  }
+  if (settings.show_patient_age_gender) {
+    columns.push({ key: "age_gender", header: "Age / Gender", value: (b) => b.patient_age_gender || "", total: () => "" });
+  }
+  if (settings.show_patient_phone) {
+    columns.push({ key: "patient_phone", header: "Patient Phone", value: (b) => b.patient_phone || "", total: () => "" });
+  }
+  if (settings.show_tests) {
+    columns.push({
+      key: "tests",
+      header: "Diagnostic Tests",
+      value: (b) => (Array.isArray(b.tests) ? b.tests.join("; ") : String(b.tests || "")),
+      total: () => "",
+    });
+  }
+  if (settings.show_gross_total) {
+    columns.push({
+      key: "gross",
+      header: "Gross Amount (INR)",
+      value: (b) => Number(b.gross_total || 0).toFixed(2),
+      total: () => accurate.totalGross.toFixed(2),
+    });
+  }
+  if (settings.show_discount) {
+    columns.push({
+      key: "discount",
+      header: "Discount (INR)",
+      value: (b) => Number(b.discount || 0).toFixed(2),
+      total: () => accurate.totalDiscount.toFixed(2),
+    });
+  }
+
+  columns.push(
+    {
+      key: "net",
+      header: "Net Billed (INR)",
+      value: (b) => Number(b.net_amount || 0).toFixed(2),
+      total: () => accurate.totalNetSales.toFixed(2),
+    },
+    {
+      key: "paid",
+      header: "Paid Amount (INR)",
+      value: (b) => Number(b.paid_amount || 0).toFixed(2),
+      total: () => Number(totalPaid || 0).toFixed(2),
+    },
+    {
+      key: "due",
+      header: "Due Balance (INR)",
+      value: (b) => Number(b.due_amount || 0).toFixed(2),
+      total: () => Number(totalDue || 0).toFixed(2),
+    }
+  );
+
+  if (settings.show_commission_rate) {
+    columns.push({
+      key: "commission_rate",
+      header: "Commission %",
+      value: (b) => `${Number(b.commission_percent || 0).toFixed(2)}%`,
+      total: () => "",
+    });
+  }
+
+  columns.push({
+    key: "doctor_commission",
+    header: "Doctor Cut (INR)",
+    value: (b) => Number(b.doctor_commission || 0).toFixed(2),
+    total: () => accurate.totalDoctorCommission.toFixed(2),
+  });
+
+  if (settings.show_lab_revenue) {
+    columns.push({
+      key: "lab_share",
+      header: "Lab Net Share (INR)",
+      value: (b) => Number(b.lab_net_share || 0).toFixed(2),
+      total: () => accurate.totalLabRevenue.toFixed(2),
+    });
+  }
+
+  columns.push({
+    key: "status",
+    header: "Payment Status",
+    value: (b) => b.status || "",
+    total: () => "",
+  });
+
+  const lines: string[] = [];
+  lines.push(columns.map((c) => escapeDoctorCsvCell(c.header)).join(","));
+
+  bills.forEach((bill, idx) => {
+    lines.push(columns.map((c) => escapeDoctorCsvCell(c.value(bill, idx))).join(","));
+  });
+
+  if (settings.show_kpi_cards) {
+    lines.push(columns.map((c) => escapeDoctorCsvCell(c.total ? c.total() : "")).join(","));
+  }
+
+  return "\uFEFF" + lines.join("\r\n");
+}
+
+/**
+ * Triggers an instant client-side CSV download for a Doctor Referral Statement.
+ */
+export function downloadDoctorStatementCsv(
+  data: DoctorStatementData,
+  labInfo?: StatementLabInfo,
+  customSettings?: Partial<DoctorStatementPrintSettings>
+): void {
+  if (typeof window === "undefined") return;
+  const csvContent = buildDoctorStatementCsv(data, labInfo, customSettings);
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const cleanDoc = String(data.doctor?.name || "Doctor")
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_+|_+$/g, "");
+  const cleanPeriod = String(data.period?.filter || "statement").replace(/[^a-z0-9]+/gi, "_");
+  link.href = url;
+  link.setAttribute("download", `Doctor_Statement_${cleanDoc}_${cleanPeriod}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

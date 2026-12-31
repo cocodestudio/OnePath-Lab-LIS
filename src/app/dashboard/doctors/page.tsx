@@ -34,7 +34,7 @@ import Award from "@icons-d2/react/vadivam/icons/award";
 import ArrowUpRight from "@icons-d2/react/icons/arrow-right-up-linear";
 import BadgePercent from "@icons-d2/react/vadivam/icons/badge-percent";
 import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
-import Printer from "@icons-d2/react/icons/printer-linear";
+import Download from "@icons-d2/react/icons/download-linear";
 import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
 import ExternalLink from "@icons-d2/react/vadivam/icons/external-link";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
@@ -52,7 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { downloadDoctorStatementPdf } from "@/lib/download-doctor-statement";
+import { downloadDoctorStatementCsv } from "@/lib/download-doctor-statement";
 
 interface DoctorStat {
   id: string;
@@ -183,10 +183,10 @@ export default function DoctorsOverviewPage() {
         website: labInfo?.website,
       };
 
-      await downloadDoctorStatementPdf(res, statementLab);
+      downloadDoctorStatementCsv(res, statementLab);
       const isCC = (caseType as string).startsWith("cc_") || (caseType as string) === "collection_center" || (caseType as string) === "cc_all";
       const label = isCC ? "Collection Centre" : (caseType === "outsource" ? "Outsource" : "Main Lab");
-      toast.success("Statement Downloaded", `PDF statement for ${doc.name} (${label}) generated successfully.`);
+      toast.success("CSV Statement Downloaded", `Referral CSV statement for ${doc.name} (${label}) downloaded.`);
     } catch (err: any) {
       console.error("Statement download failed:", err);
       toast.error("Download Failed", err.message || "Failed to generate doctor statement");
@@ -319,35 +319,35 @@ export default function DoctorsOverviewPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-[1600px] mx-auto animate-fade-in pb-16">
-      {/* ── Page Header (Clean, Responsive, Beautiful) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-5">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className={`h-11 w-11 sm:h-12 sm:w-12 rounded-2xl border flex items-center justify-center shadow-xs shrink-0 transition-colors ${
+    <div className="flex flex-col gap-5 max-w-[1600px] mx-auto pb-14">
+      {/* ── Page Header (Unslopped, Consistent Clinical Chrome) ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className={`h-10 w-10 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
             isOutsource
               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
               : isCollectionCenter
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-              : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+              : "bg-primary/10 text-primary border-primary/20"
           }`}>
-            {isCollectionCenter ? <Building2 className="h-5 w-5 sm:h-6 sm:w-6" /> : <Stethoscope className="h-5 w-5 sm:h-6 sm:w-6" />}
+            {isCollectionCenter ? <Building2 className="h-5 w-5" /> : <Stethoscope className="h-5 w-5" />}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground truncate">
-                Doctor Referrals & Revenue
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">
+                Doctor Referrals &amp; Revenue
               </h1>
-              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors shrink-0 ${
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-md border shrink-0 ${
                 isOutsource
-                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
                   : isCollectionCenter
-                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
-                  : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60"
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                  : "bg-muted text-muted-foreground border-border"
               }`}>
                 {scopeBadgeText}
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1 line-clamp-1 sm:line-clamp-none">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 truncate">
               {isCollectionCenter
                 ? selectedCenter
                   ? `Monitor ${selectedCenter.name || selectedCenter.lab_name} collection centre referral performance, doctor cuts, and hub sales`
@@ -359,8 +359,8 @@ export default function DoctorsOverviewPage() {
           </div>
         </div>
 
-        {/* ── Action Toolbar: Dropdown, Refresh & Manage (Aligned & Responsive) ── */}
-        <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0 justify-between sm:justify-end">
+        {/* ── Action Toolbar: Dropdown, Refresh & Manage ── */}
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 justify-between sm:justify-end">
           {/* Main Lab vs Outsource vs Collection Centres Scope Selector */}
           <div className="flex-1 sm:flex-initial min-w-[150px] sm:w-[215px]">
             <Select
@@ -371,12 +371,12 @@ export default function DoctorsOverviewPage() {
               }}
             >
               <SelectTrigger
-                className={`h-9 px-3 rounded-xl text-xs font-semibold border transition-all cursor-pointer shadow-xs select-none w-full ${
+                className={`h-9 px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer select-none w-full ${
                   isOutsource
-                    ? "bg-amber-500/10 hover:bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-400/50 dark:border-amber-600/50"
+                    ? "bg-amber-500/10 hover:bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/30"
                     : isCollectionCenter
-                    ? "bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 border-emerald-400/50 dark:border-emerald-600/50"
-                    : "bg-indigo-500/10 hover:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200 border-indigo-400/50 dark:border-indigo-600/50"
+                    ? "bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 border-emerald-500/30"
+                    : "bg-background hover:bg-muted text-foreground border-border"
                 }`}
                 aria-label="Select Referral Scope: Main Lab, Outsource, or Collection Centres"
               >
@@ -385,29 +385,29 @@ export default function DoctorsOverviewPage() {
                   <span className="truncate">{scopeTriggerLabel}</span>
                 </div>
               </SelectTrigger>
-              <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-xl border-border/80 shadow-xl overflow-y-auto">
-                <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
+              <SelectContent align="end" className="w-64 max-h-80 p-1.5 rounded-lg border-border shadow-md overflow-y-auto">
+                <SelectItem value="main_lab" className="text-xs font-medium cursor-pointer py-2 rounded-md">
                   <div className="flex items-center gap-2">
                     <FlaskConical className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="font-semibold">Main Lab (In-House)</span>
+                    <span className="font-medium">Main Lab (In-House)</span>
                   </div>
                 </SelectItem>
-                <SelectItem value="outsource" className="text-xs font-medium cursor-pointer py-2 rounded-lg">
+                <SelectItem value="outsource" className="text-xs font-medium cursor-pointer py-2 rounded-md">
                   <div className="flex items-center gap-2">
                     <Package className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                    <span className="font-semibold">Outsource Tests</span>
+                    <span className="font-medium">Outsource Tests</span>
                   </div>
                 </SelectItem>
 
                 {/* Collection Centres Section (Only rendered if centres exist) */}
                 {collectionCenters.length > 0 && (
                   <>
-                    <div className="my-1.5 border-t border-border/70 px-2 pt-2 pb-1">
-                      <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Collection Centres</p>
+                    <div className="my-1 border-t border-border/70 px-2 pt-2 pb-1">
+                      <p className="text-[11px] font-medium text-muted-foreground">Collection Centres</p>
                     </div>
 
                     {collectionCenters.map((cc) => (
-                      <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-lg">
+                      <SelectItem key={String(cc.id)} value={`cc_${cc.id}`} className="text-xs font-medium cursor-pointer py-1.5 rounded-md">
                         <div className="flex items-center gap-2 truncate">
                           <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           <span className="truncate">{cc.name || cc.lab_name || "Collection Centre"}</span>
@@ -426,7 +426,7 @@ export default function DoctorsOverviewPage() {
             size="sm"
             onClick={fetchData}
             disabled={isLoading}
-            className="h-9 px-3 rounded-xl border-border/80 hover:bg-accent text-xs font-semibold shrink-0 cursor-pointer transition-all shadow-xs gap-1.5"
+            className="h-9 px-3 rounded-lg border-border hover:bg-muted text-xs font-medium shrink-0 cursor-pointer transition-colors gap-1.5"
             title="Refresh Doctor Referral Data"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin text-primary" : "text-muted-foreground"}`} />
@@ -437,20 +437,20 @@ export default function DoctorsOverviewPage() {
           <Link href="/dashboard/doctors/manage" className="shrink-0">
             <Button
               size="sm"
-              className="h-9 px-3 sm:px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs cursor-pointer text-xs gap-1.5 transition-all"
+              className="h-9 px-3 sm:px-3.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-medium cursor-pointer text-xs gap-1.5 transition-colors"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Manage & Discounts</span>
+              <span className="hidden sm:inline">Manage &amp; Discounts</span>
               <span className="sm:hidden">Manage</span>
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* ── Filter & Search Toolbar (Responsive & Clean) ── */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 bg-card border border-border/80 rounded-2xl p-3 sm:p-3.5 shadow-xs">
-        {/* Date Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none shrink-0">
+      {/* ── Filter & Search Toolbar ── */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3">
+        {/* Date Filter Tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none shrink-0">
           {[
             { label: "Today", value: "today" },
             { label: "Yesterday", value: "yesterday" },
@@ -467,9 +467,9 @@ export default function DoctorsOverviewPage() {
                 setFilter(item.value);
                 setCurrentPage(1);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 filter === item.value
-                  ? "bg-primary text-primary-foreground shadow-xs"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -478,10 +478,10 @@ export default function DoctorsOverviewPage() {
           ))}
         </div>
 
-        {/* Custom Date Pickers & Responsive Search Input */}
+        {/* Custom Date Pickers & Search Input */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
           {filter === "custom" && (
-            <div className="flex items-center gap-1.5 bg-muted/40 p-1.5 rounded-xl border border-border/80 justify-between sm:justify-start">
+            <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border justify-between sm:justify-start">
               <input
                 type="date"
                 value={customStart}
@@ -489,7 +489,7 @@ export default function DoctorsOverviewPage() {
                   setCustomStart(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="bg-background border border-border/80 rounded-lg px-2 py-1 text-xs font-mono font-medium outline-none focus:border-primary text-foreground"
+                className="bg-background border border-border rounded-md px-2 py-1 text-xs font-mono outline-none focus:border-primary text-foreground"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <input
@@ -499,24 +499,24 @@ export default function DoctorsOverviewPage() {
                   setCustomEnd(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="bg-background border border-border/80 rounded-lg px-2 py-1 text-xs font-mono font-medium outline-none focus:border-primary text-foreground"
+                className="bg-background border border-border rounded-md px-2 py-1 text-xs font-mono outline-none focus:border-primary text-foreground"
               />
             </div>
           )}
 
-          {/* Search Input with non-overlapping padding */}
-          <div className="relative w-full sm:w-72 md:w-80 lg:w-96">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          {/* Search Input */}
+          <div className="relative w-full sm:w-72 md:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               type="text"
-              placeholder="Search doctor, specialty, clinic, phone..."
+              placeholder="Search doctor, specialty, clinic, phone"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              style={{ paddingLeft: "2.5rem", paddingRight: "2.5rem" }}
-              className="h-9.5 text-xs rounded-xl bg-background border-border/80 focus:border-primary shadow-2xs w-full transition-all"
+              style={{ paddingLeft: "2.25rem", paddingRight: "2.25rem" }}
+              className="h-9 text-xs rounded-lg bg-background border-border focus:border-primary w-full"
             />
             {search && (
               <button
@@ -525,7 +525,7 @@ export default function DoctorsOverviewPage() {
                   setSearch("");
                   setCurrentPage(1);
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded-full hover:bg-muted transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded-md hover:bg-muted transition-colors"
                 title="Clear search"
               >
                 <X className="h-3.5 w-3.5" />
@@ -535,135 +535,94 @@ export default function DoctorsOverviewPage() {
         </div>
       </div>
 
-      {/* ── KPI Metric Cards ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {/* Total Referral Sales */}
-        <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Total Sales
-            </span>
-            <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-          </div>
+      {/* ── KPI Summary Strip (Quiet Clinical Hierarchy) ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Total Sales</span>
           <div className="mt-2">
-            <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
+            <div className="text-lg sm:text-xl font-semibold text-foreground font-mono tabular-nums">
               ₹{(summary.total_sales ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              Net billed sales from referrals
+              Net billed from referrals
             </div>
           </div>
         </div>
 
-        {/* Doctor Commission */}
-        <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Doctor Share
-            </span>
-            <div className="h-8 w-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-              <BadgePercent className="h-4 w-4" />
-            </div>
-          </div>
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Doctor Share</span>
           <div className="mt-2">
-            <div className="text-xl sm:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+            <div className="text-lg sm:text-xl font-semibold text-primary font-mono tabular-nums">
               ₹{(summary.total_doctor_commission ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              Total clinician commission cut
+              Clinician commission cut
             </div>
           </div>
         </div>
 
-        {/* Lab Net Revenue */}
-        <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Lab Net Share
-            </span>
-            <div className="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <IndianRupee className="h-4 w-4" />
-            </div>
-          </div>
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Lab Net Share</span>
           <div className="mt-2">
             <div className="flex items-baseline gap-2">
-              <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+              <div className="text-lg sm:text-xl font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
                 ₹{(summary.total_lab_revenue ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded tabular-nums">
+              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-1.5 py-0.5 rounded tabular-nums">
                 {labMarginPercent}%
               </span>
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              Net retained in laboratory
+              Retained in laboratory
             </div>
           </div>
         </div>
 
-        {/* Total Patients */}
-        <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Patients
-            </span>
-            <div className="h-8 w-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Patients</span>
           <div className="mt-2">
-            <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
+            <div className="text-lg sm:text-xl font-semibold text-foreground font-mono tabular-nums">
               {summary.total_patients}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              Total referred registrations
+              Referred registrations
             </div>
           </div>
         </div>
 
-        {/* Active Doctors */}
-        <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs relative overflow-hidden flex flex-col justify-between col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Referring Doctors
-            </span>
-            <div className="h-8 w-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Award className="h-4 w-4" />
-            </div>
-          </div>
+        <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between col-span-2 sm:col-span-1">
+          <span className="text-xs font-medium text-muted-foreground">Referring Doctors</span>
           <div className="mt-2">
-            <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
+            <div className="text-lg sm:text-xl font-semibold text-foreground font-mono tabular-nums">
               {summary.active_doctors}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              Active clinicians in this period
+              Active in this period
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── Doctors Table ── */}
-      <div className="bg-card border border-border/80 rounded-2xl shadow-xs overflow-hidden">
-        <div className="p-4 sm:px-6 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
+      {/* ── Doctors Breakdown Table (Fixed Non-Scrolling Desktop + Mobile Cards) ── */}
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="p-4 sm:px-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
           <div>
-            <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+            <h3 className="font-semibold text-sm sm:text-base text-foreground flex items-center gap-2">
               <span>Doctor Revenue Breakdown</span>
-              <span className="text-xs font-mono font-normal text-muted-foreground">
-                ({filteredDoctors.length} Clinicians)
+              <span className="text-xs font-mono font-normal text-muted-foreground tabular-nums">
+                ({filteredDoctors.length} clinicians)
               </span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Itemized sales and commission shares by referring doctor
+              Itemized sales, commission shares, and downloadable referral statements
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <div className="text-xs text-muted-foreground font-mono">
-              Period: <span className="font-semibold text-foreground capitalize">{filter.replace("_", " ")}</span>
+              Period: <span className="font-medium text-foreground capitalize">{filter.replace("_", " ")}</span>
             </div>
 
-            {/* Page Size Selector */}
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>Rows:</span>
               <select
@@ -672,7 +631,7 @@ export default function DoctorsOverviewPage() {
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="bg-background border border-border/80 rounded-lg px-2 py-1 text-xs font-semibold text-foreground outline-none cursor-pointer"
+                className="bg-background border border-border rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none cursor-pointer"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>
@@ -682,52 +641,61 @@ export default function DoctorsOverviewPage() {
           </div>
         </div>
 
-        <div className="table-responsive-container">
-          <table className="w-full min-w-[780px] text-left border-collapse">
+        {/* Desktop / Tablet Fixed Table (Zero horizontal scroll) */}
+        <div className="hidden md:block w-full overflow-hidden">
+          <table className="w-full table-fixed text-left border-collapse">
+            <colgroup>
+              <col className="w-[27%]" />
+              <col className="w-[9%]" />
+              <col className="w-[13%]" />
+              <col className="w-[9%]" />
+              <col className="w-[13%]" />
+              <col className="w-[13%]" />
+              <col className="w-[16%]" />
+            </colgroup>
             <thead>
-              <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+              <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
                 <th className="py-3 px-4 sm:px-6">Doctor Details</th>
-                <th className="py-3 px-3 text-center">Patients</th>
-                <th className="py-3 px-4 text-right">Total Sales</th>
-                <th className="py-3 px-3 text-center">Comm. %</th>
-                <th className="py-3 px-4 text-right">Doctor Cut</th>
-                <th className="py-3 px-4 text-right">Lab Net Revenue</th>
+                <th className="py-3 px-2 text-center">Patients</th>
+                <th className="py-3 px-3 text-right">Total Sales</th>
+                <th className="py-3 px-2 text-center">Comm. %</th>
+                <th className="py-3 px-3 text-right">Doctor Cut</th>
+                <th className="py-3 px-3 text-right">Lab Net</th>
                 <th className="py-3 px-4 sm:px-6 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 text-xs">
               {isLoading ? (
-                // Shimmer Effect Skeleton Rows
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
-                    <td className="py-3.5 px-4 sm:px-6">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-4 w-32 rounded" />
-                          <Skeleton className="h-3 w-48 rounded" />
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
+                        <div className="space-y-1.5 flex-1">
+                          <Skeleton className="h-3.5 w-32 rounded" />
+                          <Skeleton className="h-3 w-40 rounded" />
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 text-center">
-                      <Skeleton className="h-5 w-8 rounded-full mx-auto" />
+                    <td className="py-3 px-2 text-center">
+                      <Skeleton className="h-5 w-10 rounded-md mx-auto" />
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3 px-3 text-right">
                       <Skeleton className="h-4 w-20 rounded ml-auto" />
                     </td>
-                    <td className="py-3.5 px-3 text-center">
-                      <Skeleton className="h-5 w-12 rounded-lg mx-auto" />
+                    <td className="py-3 px-2 text-center">
+                      <Skeleton className="h-5 w-12 rounded-md mx-auto" />
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3 px-3 text-right">
                       <Skeleton className="h-4 w-16 rounded ml-auto" />
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3 px-3 text-right">
                       <Skeleton className="h-4 w-16 rounded ml-auto" />
                     </td>
                     <td className="py-3.5 px-4 sm:px-6 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Skeleton className="h-7 w-16 rounded-lg" />
-                        <Skeleton className="h-7 w-7 rounded-lg" />
+                        <Skeleton className="h-7 w-16 rounded-md" />
+                        <Skeleton className="h-7 w-7 rounded-md" />
                       </div>
                     </td>
                   </tr>
@@ -736,7 +704,7 @@ export default function DoctorsOverviewPage() {
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     <Stethoscope className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-                    <p className="font-semibold text-sm">No referral doctors or sales found</p>
+                    <p className="font-medium text-sm text-foreground">No referral doctors or sales found</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       Try selecting a broader date range or clear search filters.
                     </p>
@@ -746,113 +714,92 @@ export default function DoctorsOverviewPage() {
                 paginatedDoctors.map((doc) => (
                   <tr
                     key={doc.id}
-                    className="hover:bg-muted/30 transition-colors group"
+                    className="hover:bg-muted/30 transition-colors"
                   >
-                    {/* Doctor Details */}
-                    <td className="py-3.5 px-4 sm:px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 uppercase">
+                    <td className="py-3 px-4 overflow-hidden">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-semibold text-xs shrink-0 uppercase">
                           {doc.name.replace(/^(dr\.?|mr\.?|mrs\.?)\s+/i, "").slice(0, 2) || "DR"}
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-foreground truncate block">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-foreground truncate" title={doc.name}>
                               {doc.name}
                             </span>
                             {doc.id === "self_referral" || doc.name.toLowerCase() === "self" ? (
-                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium border border-emerald-500/20 shrink-0">
                                 Direct Walk-in
                               </span>
                             ) : !doc.is_registered ? (
-                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium border border-amber-500/20 shrink-0">
                                 Historical
                               </span>
                             ) : null}
                           </div>
-                          <div className="text-[11px] text-muted-foreground truncate flex items-center gap-1.5 mt-0.5">
-                            {doc.specialty && <span>{doc.specialty}</span>}
-                            {doc.specialty && doc.clinic_hospital && <span>•</span>}
-                            {doc.clinic_hospital && <span>{doc.clinic_hospital}</span>}
-                            {doc.phone && (
-                              <>
-                                <span>•</span>
-                                <span className="font-mono">{doc.phone}</span>
-                              </>
-                            )}
+                          <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                            {[doc.specialty, doc.clinic_hospital, doc.phone].filter(Boolean).join(" · ") || "Referring Clinician"}
                           </div>
                         </div>
                       </div>
                     </td>
 
-                    {/* Patients Count (Link to separate patient registry) */}
-                    <td className="py-3.5 px-3 text-center">
-                      <Link
-                        href={getDoctorPatientsUrl(doc)}
-                      >
+                    <td className="py-3 px-2 text-center">
+                      <Link href={getDoctorPatientsUrl(doc)}>
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-colors cursor-pointer tabular-nums"
                           title={`View all ${doc.patient_count} patients referred by ${doc.name}`}
                         >
-                          <Users className="h-3 w-3" />
+                          <Users className="h-3 w-3 shrink-0" />
                           <span>{doc.patient_count}</span>
                         </span>
                       </Link>
                     </td>
 
-                    {/* Total Sales */}
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="font-bold text-foreground font-mono">
+                    <td className="py-3 px-3 text-right">
+                      <div className="font-semibold text-foreground font-mono tabular-nums truncate">
                         ₹{(doc.net_sales ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       {(doc.discount_total ?? 0) > 0 && (
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
-                          Gross: ₹{(doc.gross_sales ?? 0).toFixed(0)} | Disc: ₹{(doc.discount_total ?? 0).toFixed(0)}
+                        <div className="text-[11px] text-muted-foreground tabular-nums truncate">
+                          Disc: ₹{(doc.discount_total ?? 0).toFixed(0)}
                         </div>
                       )}
                     </td>
 
-                    {/* Commission % */}
-                    <td className="py-3.5 px-3 text-center">
+                    <td className="py-3 px-2 text-center">
                       <div className="inline-flex flex-col items-center">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono border border-indigo-200/50 dark:border-indigo-800/50 tabular-nums">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-muted text-foreground font-mono border border-border tabular-nums">
                           {doc.commission_percent ?? 0}%
                         </span>
                         {doc.is_using_global_rate && (
-                          <span className="text-[11px] text-muted-foreground mt-0.5">Global</span>
+                          <span className="text-[10px] text-muted-foreground mt-0.5">Global</span>
                         )}
                       </div>
                     </td>
 
-                    {/* Doctor Commission */}
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+                    <td className="py-3 px-3 text-right">
+                      <div className="font-semibold text-primary font-mono tabular-nums truncate">
                         ₹{(doc.doctor_commission ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </td>
 
-                    {/* Lab Net Revenue */}
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                    <td className="py-3 px-3 text-right">
+                      <div className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums truncate">
                         ₹{(doc.lab_net_share ?? Math.max(0, (doc.net_sales ?? 0) - (doc.doctor_commission ?? 0))).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </td>
 
-                    {/* Actions: View Patients (Separate Page) + Set Rates + Print Statement */}
                     <td className="py-3.5 px-4 sm:px-6 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* View Patients Separate Page Link */}
-                        <Link
-                          href={getDoctorPatientsUrl(doc)}
-                        >
+                        <Link href={getDoctorPatientsUrl(doc)}>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 px-2.5 text-xs font-semibold rounded-lg gap-1.5 border-border hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-foreground cursor-pointer transition-colors"
-                            title={`Open separate patient registry for ${doc.name}`}
+                            className="h-8 px-2 text-xs font-medium rounded-md gap-1 border-border hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-foreground cursor-pointer transition-colors"
+                            title={`View patients referred by ${doc.name}`}
                           >
-                            <Users className="h-3.5 w-3.5 text-primary" />
-                            <span className="hidden xl:inline">View Patients</span>
-                            <span className="xl:hidden">Patients</span>
+                            <Users className="h-3.5 w-3.5 text-primary shrink-0" />
+                            <span className="hidden xl:inline">Patients</span>
                           </Button>
                         </Link>
 
@@ -861,30 +808,30 @@ export default function DoctorsOverviewPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 px-2.5 text-xs font-semibold rounded-lg gap-1.5 border-border hover:bg-muted/80 text-foreground cursor-pointer transition-colors"
-                              title="Configure Rates & Discounts for this Doctor"
+                              className="h-8 px-2 text-xs font-medium rounded-md gap-1 border-border hover:bg-muted text-foreground cursor-pointer transition-colors"
+                              title="Configure Rates & Discounts"
                             >
-                              <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                              <span>Set Rates</span>
+                              <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="hidden 2xl:inline">Rates</span>
                             </Button>
                           </Link>
                         )}
 
-                        {/* Direct 1-Click Print PDF Statement */}
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleDownloadStatement(doc)}
                           disabled={Boolean(downloadingDocId)}
-                          className={`h-8 w-8 p-0 rounded-lg border-border hover:bg-muted/80 text-foreground cursor-pointer transition-colors ${
+                          className={`h-8 w-8 p-0 rounded-md border-border hover:bg-primary/10 hover:text-primary hover:border-primary/30 text-foreground cursor-pointer transition-colors shrink-0 ${
                             downloadingDocId === doc.id ? "opacity-75 pointer-events-none" : ""
                           }`}
-                          title="Download Official PDF Statement"
+                          title="Download Doctor Referral CSV Statement"
+                          aria-label={`Download CSV statement for ${doc.name}`}
                         >
                           {downloadingDocId === doc.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
                           ) : (
-                            <Printer className="h-3.5 w-3.5 text-foreground/80 hover:text-foreground" />
+                            <Download className="h-3.5 w-3.5" />
                           )}
                         </Button>
                       </div>
@@ -896,15 +843,106 @@ export default function DoctorsOverviewPage() {
           </table>
         </div>
 
+        {/* Mobile Cards View (< 768px) */}
+        <div className="block md:hidden divide-y divide-border/60">
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="p-4 space-y-2.5">
+                <Skeleton className="h-4 w-40 rounded" />
+                <Skeleton className="h-3 w-56 rounded" />
+                <Skeleton className="h-12 w-full rounded-lg" />
+              </div>
+            ))
+          ) : paginatedDoctors.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <Stethoscope className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm font-medium text-foreground">No referral doctors or sales found</p>
+            </div>
+          ) : (
+            paginatedDoctors.map((doc) => (
+              <div key={doc.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-semibold text-sm text-foreground truncate">{doc.name}</span>
+                      {doc.id === "self_referral" || doc.name.toLowerCase() === "self" ? (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium border border-emerald-500/20">
+                          Direct Walk-in
+                        </span>
+                      ) : !doc.is_registered ? (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium border border-amber-500/20">
+                          Historical
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                      {[doc.specialty, doc.clinic_hospital, doc.phone].filter(Boolean).join(" · ") || "Referring Clinician"}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadStatement(doc)}
+                    disabled={Boolean(downloadingDocId)}
+                    className="h-8 px-2.5 rounded-md border-border text-xs gap-1.5 shrink-0 cursor-pointer"
+                    title="Download CSV Statement"
+                  >
+                    {downloadingDocId === doc.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    <span>CSV</span>
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                  <div className="bg-muted/30 p-2 rounded-lg border border-border/60">
+                    <span className="text-[11px] text-muted-foreground block font-sans">Sales</span>
+                    <span className="font-semibold text-foreground">₹{Math.round(doc.net_sales ?? 0)}</span>
+                  </div>
+                  <div className="bg-muted/30 p-2 rounded-lg border border-border/60">
+                    <span className="text-[11px] text-muted-foreground block font-sans">Cut ({doc.commission_percent ?? 0}%)</span>
+                    <span className="font-semibold text-primary">₹{Math.round(doc.doctor_commission ?? 0)}</span>
+                  </div>
+                  <div className="bg-emerald-500/10 p-2 rounded-lg border border-emerald-500/20">
+                    <span className="text-[11px] text-muted-foreground block font-sans">Lab Net</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      ₹{Math.round(doc.lab_net_share ?? Math.max(0, (doc.net_sales ?? 0) - (doc.doctor_commission ?? 0)))}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link href={getDoctorPatientsUrl(doc)} className="flex-1">
+                    <Button size="sm" variant="outline" className="w-full h-8 text-xs rounded-md gap-1.5 cursor-pointer">
+                      <Users className="h-3.5 w-3.5 text-primary" />
+                      <span>View Patients ({doc.patient_count})</span>
+                    </Button>
+                  </Link>
+                  {doc.id !== "self_referral" && doc.name.toLowerCase() !== "self" && (
+                    <Link href={`/dashboard/doctors/manage?selected_doctor=${encodeURIComponent(doc.name)}`} className="flex-1">
+                      <Button size="sm" variant="outline" className="w-full h-8 text-xs rounded-md gap-1.5 cursor-pointer">
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>Set Rates</span>
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
         {/* ── Table Pagination Bar ── */}
         {!isLoading && filteredDoctors.length > 0 && (
-          <div className="p-3.5 px-4 sm:px-6 border-t border-border/70 bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <span className="text-muted-foreground">
-              Showing <span className="font-bold text-foreground">{(currentPage - 1) * pageSize + 1}</span> to{" "}
-              <span className="font-bold text-foreground">
+          <div className="p-3.5 px-4 sm:px-5 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span className="text-muted-foreground tabular-nums">
+              Showing <span className="font-medium text-foreground">{(currentPage - 1) * pageSize + 1}</span> to{" "}
+              <span className="font-medium text-foreground">
                 {Math.min(currentPage * pageSize, filteredDoctors.length)}
               </span>{" "}
-              of <span className="font-bold text-foreground">{filteredDoctors.length}</span> doctors
+              of <span className="font-medium text-foreground">{filteredDoctors.length}</span> doctors
             </span>
 
             <div className="flex items-center gap-1">
@@ -913,13 +951,13 @@ export default function DoctorsOverviewPage() {
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage <= 1}
-                className="h-8 px-2.5 rounded-lg border-border text-xs cursor-pointer"
+                className="h-8 px-2.5 rounded-md border-border text-xs cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5 mr-1" />
                 Previous
               </Button>
 
-              <div className="px-2 text-xs font-mono font-bold text-foreground">
+              <div className="px-2 text-xs font-mono font-medium text-foreground tabular-nums">
                 {currentPage} / {totalPages}
               </div>
 
@@ -928,7 +966,7 @@ export default function DoctorsOverviewPage() {
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage >= totalPages}
-                className="h-8 px-2.5 rounded-lg border-border text-xs cursor-pointer"
+                className="h-8 px-2.5 rounded-md border-border text-xs cursor-pointer"
               >
                 Next
                 <ChevronRight className="h-3.5 w-3.5 ml-1" />

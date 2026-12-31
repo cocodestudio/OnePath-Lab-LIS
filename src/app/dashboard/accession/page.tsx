@@ -626,7 +626,6 @@ export default function SampleAccessionPage() {
                   {patients.map((p) => {
                     const rep = p.reports?.[0];
                     const reportCustomId = rep?.custom_id || rep?.customId || "-";
-                    const pid = p.custom_id || p.customId || "-";
                     const barcodeVal = p.vial_barcode || p.vialBarcode || p.meta?.vial_barcode || "";
                     const vialEntries = resolvePatientVialBarcodes(p);
                     const accStatus = resolveAccessionStatus(p);
@@ -646,8 +645,6 @@ export default function SampleAccessionPage() {
                         <td className="py-3 px-4">
                           <p className="font-bold text-foreground text-sm">{p.name}</p>
                           <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-muted-foreground font-mono">
-                            <span>{pid}</span>
-                            <span>&bull;</span>
                             <span>{reportCustomId}</span>
                             <span>&bull;</span>
                             <span>{p.age}y / {p.gender}</span>
@@ -801,7 +798,7 @@ export default function SampleAccessionPage() {
                       <div>
                         <p className="font-bold text-sm text-foreground">{p.name}</p>
                         <p className="text-[11px] font-mono text-muted-foreground">
-                          {p.custom_id || p.customId} &bull; {rep?.custom_id || "-"}
+                          {rep?.custom_id || rep?.customId || "-"}
                         </p>
                       </div>
                       <span
@@ -1005,7 +1002,7 @@ export default function SampleAccessionPage() {
             <div className="p-3 rounded-lg bg-muted/40 border border-border text-xs space-y-0.5">
               <p className="font-bold text-foreground text-sm">{statusModalPatient?.name}</p>
               <p className="font-mono text-muted-foreground">
-                PID: {statusModalPatient?.custom_id || statusModalPatient?.customId} &bull; Registered:{" "}
+                Report ID: {statusModalPatient?.reports?.[0]?.custom_id || statusModalPatient?.reports?.[0]?.customId || "-"} &bull; Registered:{" "}
                 {formatShortNablTime(statusModalPatient?.created_at || statusModalPatient?.createdAt)}
               </p>
             </div>

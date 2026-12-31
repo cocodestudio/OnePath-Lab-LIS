@@ -215,81 +215,81 @@ function DoctorPatientsContent() {
   }, [isCollectionCenter, inheritedCaseType, collectionCenters]);
 
   const scopeBadgeText = useMemo(() => {
-    if (isOutsource) return "📦 Outsource Tests";
+    if (isOutsource) return "Outsource Tests";
     if (isCollectionCenter) {
       if (selectedCenter) {
-        return `🏢 ${selectedCenter.name || selectedCenter.lab_name || "Collection Centre"}`;
+        return selectedCenter.name || selectedCenter.lab_name || "Collection Centre";
       }
-      return "🏢 Collection Centre";
+      return "Collection Centre";
     }
-    return "🔬 Main Lab";
+    return "Main Lab";
   }, [isOutsource, isCollectionCenter, selectedCenter]);
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6 w-full max-w-full mx-auto animate-fade-in pb-20">
-      {/* ── Page Header (Clean back button and title, no switcher/refresh/referrals buttons) ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-5">
-        <div className="flex items-center gap-3.5">
+    <div className="flex flex-col gap-5 w-full max-w-[1600px] mx-auto pb-16">
+      {/* ── Page Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Link href={`/dashboard/doctors${inheritedCaseType ? `?case_type=${encodeURIComponent(inheritedCaseType)}` : ""}`}>
             <Button
               variant="outline"
               size="sm"
-              className="h-10 px-3.5 rounded-xl border-border hover:bg-muted text-foreground cursor-pointer shrink-0 transition-colors gap-2 shadow-2xs"
+              className="h-9 px-3 rounded-lg border-border hover:bg-muted text-foreground cursor-pointer shrink-0 transition-colors gap-1.5"
               title="Back to Doctor Referrals"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span className="font-semibold text-xs">Back to Referrals</span>
+              <span className="font-medium text-xs">Back</span>
             </Button>
           </Link>
 
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">
                 {displayDoctorName}
               </h1>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
                 <Calendar className="h-3 w-3" />
-                <span>Period: {periodLabel}</span>
+                <span>{periodLabel}</span>
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md border ${
                   isOutsource
                     ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
                     : isCollectionCenter
                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
-                    : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
+                    : "bg-primary/10 text-primary border-primary/20"
                 }`}
               >
                 <span>{scopeBadgeText}</span>
               </span>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Patients referred by this clinician during the selected filter period
+              Patients referred by this clinician during the selected period
             </p>
           </div>
         </div>
       </div>
 
-      {/* ── Doctor Profile & Inherited Period KPIs ── */}
-      <div className="bg-card border border-border/80 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 relative overflow-hidden">
+      {/* ── Doctor Profile & Period KPIs ── */}
+      <div className="bg-card border border-border rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
         {/* Doctor Info */}
-        <div className="flex items-center gap-4">
-          <div className="h-13 w-13 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center font-bold text-base shrink-0 uppercase shadow-2xs">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-semibold text-sm shrink-0 uppercase">
             {displayDoctorName.replace(/^(dr\.?|mr\.?|mrs\.?)\s+/i, "").slice(0, 2) || "DR"}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-bold text-foreground">
+              <h2 className="text-base sm:text-lg font-semibold text-foreground truncate">
                 {displayDoctorName}
               </h2>
               {doctorProfile?.specialty && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50">
+                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-muted text-foreground border border-border">
                   {doctorProfile.specialty}
                 </span>
               )}
             </div>
 
-            <div className="text-xs text-muted-foreground flex items-center gap-2.5 flex-wrap mt-1">
+            <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap mt-1">
               {doctorProfile?.clinic_hospital && (
                 <span className="flex items-center gap-1">
                   <Building2 className="h-3 w-3" />
@@ -298,8 +298,8 @@ function DoctorPatientsContent() {
               )}
               {doctorProfile?.phone && (
                 <>
-                  <span>•</span>
-                  <span className="flex items-center gap-1 font-mono">
+                  <span>·</span>
+                  <span className="flex items-center gap-1 font-mono tabular-nums">
                     <Phone className="h-3 w-3" />
                     {doctorProfile.phone}
                   </span>
@@ -307,10 +307,10 @@ function DoctorPatientsContent() {
               )}
               {doctorProfile?.default_commission_percent !== undefined && (
                 <>
-                  <span>•</span>
+                  <span>·</span>
                   <span className="flex items-center gap-1">
                     <BadgePercent className="h-3 w-3 text-primary" />
-                    Commission: <strong className="text-foreground">{doctorProfile.default_commission_percent}%</strong>
+                    Commission: <strong className="text-foreground tabular-nums">{doctorProfile.default_commission_percent}%</strong>
                   </span>
                 </>
               )}
@@ -318,46 +318,34 @@ function DoctorPatientsContent() {
           </div>
         </div>
 
-        {/* 4 KPI Metric Cards (Strictly for this inherited period) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full lg:w-auto lg:min-w-[560px]">
-          {/* Total Patients */}
-          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Total Patients
-            </span>
-            <div className="text-xl font-bold text-foreground font-mono tabular-nums mt-1">
+        {/* 4 KPI Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full lg:w-auto lg:min-w-[540px]">
+          <div className="bg-muted/20 border border-border rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Total Patients</span>
+            <div className="text-lg font-semibold text-foreground font-mono tabular-nums mt-1">
               {patientStats.total_patients}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5">{periodLabel}</span>
           </div>
 
-          {/* Gross Billed */}
-          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Gross Billed
-            </span>
-            <div className="text-xl font-bold text-foreground font-mono tabular-nums mt-1">
+          <div className="bg-muted/20 border border-border rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Gross Billed</span>
+            <div className="text-lg font-semibold text-foreground font-mono tabular-nums mt-1">
               ₹{patientStats.total_billed.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5">Net bill sales</span>
           </div>
 
-          {/* Total Paid */}
-          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Total Paid
-            </span>
-            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-1">
+          <div className="bg-muted/20 border border-border rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Total Paid</span>
+            <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-1">
               ₹{patientStats.total_paid.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5">Collected revenue</span>
           </div>
 
-          {/* Balance Due */}
-          <div className="bg-muted/30 border border-border/70 rounded-lg p-3 flex flex-col justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-              Outstanding Due
-            </span>
+          <div className="bg-muted/20 border border-border rounded-lg p-3 flex flex-col justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Outstanding Due</span>
             <div className={`text-xl font-bold font-mono tabular-nums mt-1 ${
               patientStats.total_due > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
             }`}>
@@ -368,15 +356,15 @@ function DoctorPatientsContent() {
         </div>
       </div>
 
-      {/* ── Patients Table (Clean, Stable, Responsive, No Actions/Bill Report) ── */}
-      <div className="bg-card border border-border/80 rounded-2xl shadow-xs overflow-hidden">
+      {/* ── Patients Table (Fixed Desktop Layout + Mobile Cards) ── */}
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         {/* Table Subheader */}
-        <div className="p-4 sm:px-6 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
+        <div className="p-4 sm:px-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
           <div>
-            <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+            <h3 className="font-semibold text-sm sm:text-base text-foreground flex items-center gap-2">
               <span>Patient Registrations</span>
-              <span className="text-xs font-mono font-normal text-muted-foreground">
-                ({pagination.total} Total)
+              <span className="text-xs font-mono font-normal text-muted-foreground tabular-nums">
+                ({pagination.total} total)
               </span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -385,12 +373,11 @@ function DoctorPatientsContent() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-card border border-border/70 px-2.5 py-1 rounded-lg shadow-2xs">
-              <span className="text-muted-foreground">Period:</span>
-              <span className="font-semibold text-foreground">{periodLabel}</span>
+            <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-background border border-border px-2.5 py-1 rounded-md">
+              <span>Period:</span>
+              <span className="font-medium text-foreground">{periodLabel}</span>
             </div>
 
-            {/* Page Size Selector */}
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>Rows:</span>
               <select
@@ -399,7 +386,7 @@ function DoctorPatientsContent() {
                   setPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="bg-card border border-border/80 rounded-lg px-2 py-1 text-xs font-semibold text-foreground outline-none cursor-pointer"
+                className="bg-background border border-border rounded-md px-2 py-1 text-xs font-medium text-foreground outline-none cursor-pointer"
               >
                 <option value={15}>15</option>
                 <option value={30}>30</option>
@@ -409,55 +396,54 @@ function DoctorPatientsContent() {
           </div>
         </div>
 
-        {/* Responsive Table Container (Desktop / Tablet >= 768px) */}
-        <div className="table-responsive-container hidden md:block">
-          <table className="w-full text-left border-collapse min-w-[850px]">
+        {/* Fixed Desktop Table (>= 768px) */}
+        <div className="hidden md:block w-full overflow-hidden">
+          <table className="w-full table-fixed text-left border-collapse">
             <thead>
-              <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                <th className="py-3.5 px-4 text-center w-12">#</th>
-                <th className="py-3.5 px-4 min-w-[220px]">Patient Details</th>
-                <th className="py-3.5 px-4 min-w-[160px]">Date Registered</th>
-                <th className="py-3.5 px-4 min-w-[220px]">Prescribed Tests</th>
-                <th className="py-3.5 px-4 text-right min-w-[110px]">Net Bill</th>
-                <th className="py-3.5 px-4 text-right min-w-[110px]">Paid Amount</th>
-                <th className="py-3.5 px-4 text-right min-w-[110px]">Due Balance</th>
-                <th className="py-3.5 px-4 text-center min-w-[110px]">Payment Status</th>
+              <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                <th className="py-2.5 px-3 text-center w-[5%]">#</th>
+                <th className="py-2.5 px-3 w-[23%]">Patient Details</th>
+                <th className="py-2.5 px-3 w-[16%]">Date Registered</th>
+                <th className="py-2.5 px-3 w-[20%]">Prescribed Tests</th>
+                <th className="py-2.5 px-3 text-right w-[9%]">Net Bill</th>
+                <th className="py-2.5 px-3 text-right w-[9%]">Paid</th>
+                <th className="py-2.5 px-3 text-right w-[9%]">Due</th>
+                <th className="py-2.5 px-3 text-center w-[9%]">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 text-xs">
               {isLoadingPatients ? (
-                // Shimmer Skeletons matching exact 8 columns
                 Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td className="py-4 px-4 text-center">
+                  <tr key={i}>
+                    <td className="py-3.5 px-3 text-center">
                       <Skeleton className="h-4 w-4 mx-auto rounded" />
                     </td>
-                    <td className="py-4 px-4">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-4 w-32 rounded" />
-                          <Skeleton className="h-3 w-24 rounded" />
+                    <td className="py-3.5 px-3">
+                      <div className="flex items-center gap-2.5">
+                        <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
+                        <div className="space-y-1.5 flex-1">
+                          <Skeleton className="h-3.5 w-28 rounded" />
+                          <Skeleton className="h-3 w-20 rounded" />
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-4">
-                      <Skeleton className="h-4 w-28 rounded" />
+                    <td className="py-3.5 px-3">
+                      <Skeleton className="h-4 w-24 rounded" />
                     </td>
-                    <td className="py-4 px-4">
-                      <Skeleton className="h-4 w-40 rounded" />
+                    <td className="py-3.5 px-3">
+                      <Skeleton className="h-4 w-32 rounded" />
                     </td>
-                    <td className="py-4 px-4 text-right">
-                      <Skeleton className="h-4 w-16 rounded ml-auto" />
+                    <td className="py-3.5 px-3 text-right">
+                      <Skeleton className="h-4 w-14 rounded ml-auto" />
                     </td>
-                    <td className="py-4 px-4 text-right">
-                      <Skeleton className="h-4 w-16 rounded ml-auto" />
+                    <td className="py-3.5 px-3 text-right">
+                      <Skeleton className="h-4 w-14 rounded ml-auto" />
                     </td>
-                    <td className="py-4 px-4 text-right">
-                      <Skeleton className="h-4 w-16 rounded ml-auto" />
+                    <td className="py-3.5 px-3 text-right">
+                      <Skeleton className="h-4 w-14 rounded ml-auto" />
                     </td>
-                    <td className="py-4 px-4 text-center">
-                      <Skeleton className="h-5 w-16 rounded-full mx-auto" />
+                    <td className="py-3.5 px-3 text-center">
+                      <Skeleton className="h-5 w-14 rounded-md mx-auto" />
                     </td>
                   </tr>
                 ))
@@ -581,9 +567,9 @@ function DoctorPatientsContent() {
                     </td>
 
                     {/* Payment Status Badge */}
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3 px-3 text-center">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
                           pat.status === "PAID"
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                             : pat.status === "PARTIAL"
@@ -643,7 +629,7 @@ function DoctorPatientsContent() {
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium shrink-0 ${
                       pat.status === "PAID"
                         ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                         : pat.status === "PARTIAL"

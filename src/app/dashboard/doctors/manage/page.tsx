@@ -568,10 +568,10 @@ export default function ManageDoctorsPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                Manage Doctors & Discounts
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+                Manage Doctors &amp; Discounts
               </h1>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                 Commission Matrix
               </span>
             </div>
@@ -614,8 +614,8 @@ export default function ManageDoctorsPage() {
               size="sm"
               variant="outline"
               onClick={() => setIsPrintSettingsModalOpen(true)}
-              className="flex-1 sm:flex-initial gap-1.5 h-9 rounded-xl border-border hover:bg-muted/80 text-foreground font-semibold shadow-2xs cursor-pointer justify-center"
-              title="Configure statement PDF columns & print layout"
+              className="flex-1 sm:flex-initial gap-1.5 h-9 rounded-lg border-border hover:bg-muted text-foreground font-medium cursor-pointer justify-center"
+              title="Configure statement CSV & PDF columns and layout"
             >
               <Printer className="h-4 w-4 text-primary" />
               <span>Print Settings</span>
@@ -643,7 +643,7 @@ export default function ManageDoctorsPage() {
           <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                   <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
                   Select Target Clinician
                 </Label>
@@ -651,9 +651,9 @@ export default function ManageDoctorsPage() {
                   <select
                     value={selectedTarget}
                     onChange={(e) => handleTargetChange(e.target.value)}
-                    className="bg-background border border-border/80 rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none focus:border-primary shadow-xs min-w-[280px] cursor-pointer"
+                    className="bg-background border border-border rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-foreground outline-none focus:border-primary min-w-[260px] cursor-pointer"
                   >
-                    <option value="GLOBAL">🌐 All Doctors (Global Base Rate)</option>
+                    <option value="GLOBAL">All Doctors (Global Base Rate)</option>
                     <optgroup label="Specific Doctors (Custom Overrides)">
                       {doctors.map((d) => (
                         <option key={d.id} value={d.id}>
@@ -848,17 +848,17 @@ export default function ManageDoctorsPage() {
               </div>
             </div>
 
-            <div className="table-responsive-container">
-              <table className="w-full min-w-[780px] text-left border-collapse text-xs">
+            <div className="w-full overflow-x-auto md:overflow-visible">
+              <table className="w-full md:table-fixed text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    <th className="py-2.5 px-4 sm:px-6">Test Code & Name</th>
-                    <th className="py-2.5 px-3">Department</th>
-                    <th className="py-2.5 px-3 text-right">Standard Price</th>
-                    <th className="py-2.5 px-4 text-center w-36">Commission / Disc. %</th>
-                    <th className="py-2.5 px-3 text-right">Doctor Cut</th>
-                    <th className="py-2.5 px-3 text-right">Lab Share</th>
-                    <th className="py-2.5 px-3 text-center">Action</th>
+                  <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                    <th className="py-2.5 px-4 w-[28%]">Test Code &amp; Name</th>
+                    <th className="py-2.5 px-3 w-[16%]">Department</th>
+                    <th className="py-2.5 px-3 text-right w-[12%]">Price</th>
+                    <th className="py-2.5 px-3 text-center w-[16%]">Comm. / Disc. %</th>
+                    <th className="py-2.5 px-3 text-right w-[10%]">Doctor Cut</th>
+                    <th className="py-2.5 px-3 text-right w-[10%]">Lab Share</th>
+                    <th className="py-2.5 px-3 text-center w-[8%]">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -912,18 +912,18 @@ export default function ManageDoctorsPage() {
                             }`}
                         >
                           {/* Test Code & Name */}
-                          <td className="py-3 px-4 sm:px-6">
-                            <span className="font-bold text-foreground block">{test.name}</span>
+                          <td className="py-3 px-4 overflow-hidden">
+                            <span className="font-semibold text-foreground block truncate" title={test.name}>{test.name}</span>
                             {test.test_code && (
-                              <span className="text-[11px] text-muted-foreground font-mono">
+                              <span className="text-[11px] text-muted-foreground font-mono truncate block">
                                 Code: {test.test_code}
                               </span>
                             )}
                           </td>
 
                           {/* Category */}
-                          <td className="py-3 px-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-muted text-muted-foreground">
+                          <td className="py-3 px-3 overflow-hidden">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted text-muted-foreground max-w-full truncate" title={test.category || "General"}>
                               {test.category || "General"}
                             </span>
                           </td>
@@ -1070,17 +1070,17 @@ export default function ManageDoctorsPage() {
               </div>
             </div>
 
-            <div className="table-responsive-container">
-              <table className="w-full min-w-[780px] text-left border-collapse text-xs">
+            <div className="w-full overflow-x-auto md:overflow-visible">
+              <table className="w-full md:table-fixed text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-border/70 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    <th className="py-2.5 px-4 sm:px-6">Doctor Name</th>
-                    <th className="py-2.5 px-3">Specialty</th>
-                    <th className="py-2.5 px-3">Clinic / Hospital</th>
-                    <th className="py-2.5 px-3">Phone</th>
-                    <th className="py-2.5 px-3 text-center">Base Comm. %</th>
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                    <th className="py-2.5 px-4 text-center">Actions</th>
+                  <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+                    <th className="py-2.5 px-4 w-[20%]">Doctor Name</th>
+                    <th className="py-2.5 px-3 w-[15%]">Specialty</th>
+                    <th className="py-2.5 px-3 w-[16%]">Clinic / Hospital</th>
+                    <th className="py-2.5 px-3 w-[13%]">Phone</th>
+                    <th className="py-2.5 px-3 text-center w-[10%]">Base %</th>
+                    <th className="py-2.5 px-3 text-center w-[9%]">Status</th>
+                    <th className="py-2.5 px-3 text-center w-[17%]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -1120,23 +1120,23 @@ export default function ManageDoctorsPage() {
                   ) : (
                     filteredDoctors.map((doc) => (
                       <tr key={doc.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="py-3 px-4 sm:px-6 font-bold text-foreground">
-                          <div className="flex items-center gap-2">
-                            <span>{doc.name}</span>
+                        <td className="py-3 px-4 font-semibold text-foreground overflow-hidden">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="truncate" title={doc.name}>{doc.name}</span>
                             {!doc.is_registered && (
-                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 font-medium border border-amber-500/20 shrink-0">
                                 Historical
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-muted-foreground">
+                        <td className="py-3 px-3 text-muted-foreground truncate" title={doc.specialty || "General Physician"}>
                           {doc.specialty || "General Physician"}
                         </td>
-                        <td className="py-3 px-3 text-muted-foreground">
+                        <td className="py-3 px-3 text-muted-foreground truncate" title={doc.clinic_hospital || "—"}>
                           {doc.clinic_hospital || "—"}
                         </td>
-                        <td className="py-3 px-3 font-mono text-muted-foreground">
+                        <td className="py-3 px-3 font-mono text-muted-foreground truncate tabular-nums">
                           {doc.phone || "—"}
                         </td>
                         <td className="py-3 px-3 text-center">
@@ -1150,7 +1150,7 @@ export default function ManageDoctorsPage() {
                           </div>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 uppercase">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             Active
                           </span>
                         </td>
@@ -1379,29 +1379,29 @@ export default function ManageDoctorsPage() {
 
       {/* ── STATEMENT PRINT SETTINGS MODAL ── */}
       <Dialog open={isPrintSettingsModalOpen} onOpenChange={setIsPrintSettingsModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-2xl bg-background">
-          <DialogHeader className="p-5 sm:p-6 border-b border-border/70 pr-12 shrink-0">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-xl border border-border shadow-xl bg-background">
+          <DialogHeader className="p-4 sm:p-5 border-b border-border pr-12 shrink-0">
             <div className="flex items-center gap-2.5 text-primary">
-              <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <Printer className="h-5 w-5 text-primary" />
               </div>
               <div className="min-w-0">
-                <DialogTitle className="text-sm sm:text-base font-bold text-foreground truncate">
-                  Doctor Statement Print Settings
+                <DialogTitle className="text-sm sm:text-base font-semibold text-foreground truncate">
+                  Doctor Statement Print &amp; Export Settings
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground truncate">
-                  Choose which columns and demographics appear on the PDF statement.
+                  Choose which columns and demographics appear on the CSV &amp; PDF statement.
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <div className="space-y-5 p-4 sm:p-6 overflow-y-auto max-h-[calc(92vh-10rem)] custom-scrollbar">
+          <div className="space-y-5 p-4 sm:p-5 overflow-y-auto max-h-[calc(92vh-10rem)] custom-scrollbar">
             {/* Section 1: Patient Details */}
             <div className="space-y-2.5">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                 <Users className="h-3.5 w-3.5 text-primary" />
-                <span>Patient Demographics & Identification</span>
+                <span>Patient Demographics &amp; Identification</span>
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
@@ -1455,9 +1455,9 @@ export default function ManageDoctorsPage() {
 
             {/* Section 2: Clinical Details */}
             <div className="space-y-2.5">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                <span>Diagnostic & Investigation Details</span>
+                <span>Diagnostic &amp; Investigation Details</span>
               </h4>
               <label
                 className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${statementPrintSettings.show_tests
@@ -1487,9 +1487,9 @@ export default function ManageDoctorsPage() {
 
             {/* Section 3: Financial & Margin Disclosures */}
             <div className="space-y-2.5">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                 <IndianRupee className="h-3.5 w-3.5 text-primary" />
-                <span>Financial Columns & Lab Privacy</span>
+                <span>Financial Columns &amp; Lab Privacy</span>
               </h4>
               <div className="space-y-2.5">
                 {/* Lab Revenue Toggle with prominent privacy callout */}
@@ -1512,11 +1512,11 @@ export default function ManageDoctorsPage() {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-xs font-bold text-foreground">
-                        Show Lab Net Revenue & Margin Share
+                      <p className="text-xs font-semibold text-foreground">
+                        Show Lab Net Revenue &amp; Margin Share
                       </p>
                       {!statementPrintSettings.show_lab_revenue && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
                           Hidden from Doctor (Private)
                         </span>
                       )}

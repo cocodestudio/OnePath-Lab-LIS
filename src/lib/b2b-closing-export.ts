@@ -147,32 +147,20 @@ function escapeCsvCell(val: unknown): string {
 }
 
 /**
- * Builds a UTF-8 BOM CSV containing ONLY Monthly B2B Sales & Patient Payment History
- * (without wallet passbook/opening-closing clutter).
+ * Builds a clean, flat, indexed UTF-8 BOM CSV containing Monthly B2B Sales & Patient Payment History
+ * formatted cleanly for Excel / WPS Office tables (Row 1 headers, zero jagged preamble rows).
  */
 export function buildB2bClosingCsv(statement: B2bClosingStatementResponse): string {
   const rows: string[] = [];
   const partner = statement.partner;
   const sum = statement.closing_summary;
-
-  rows.push([escapeCsvCell("MONTHLY B2B SALES REPORT WITH PATIENT PAYMENT HISTORY")].join(","));
-  rows.push([
-    escapeCsvCell("B2B Partner"),
-    escapeCsvCell(partner?.name || "N/A"),
-    escapeCsvCell("Period"),
-    escapeCsvCell(statement.period?.label || ""),
-  ].join(","));
-  rows.push([
-    escapeCsvCell("Total Patients"),
-    escapeCsvCell(sum.total_patients || 0),
-    escapeCsvCell("Total Monthly B2B Sales (INR)"),
-    escapeCsvCell(Number(sum.total_b2b_sales || 0).toFixed(2)),
-  ].join(","));
-  rows.push("");
+  const partnerLabel = partner?.lab_name || partner?.name || "N/A";
 
   rows.push([
     escapeCsvCell("S.No"),
     escapeCsvCell("Date"),
+    escapeCsvCell("B2B Partner"),
+    escapeCsvCell("Report ID"),
     escapeCsvCell("Patient ID"),
     escapeCsvCell("Patient Name"),
     escapeCsvCell("Phone"),
@@ -186,10 +174,13 @@ export function buildB2bClosingCsv(statement: B2bClosingStatementResponse): stri
     escapeCsvCell("Payment History Breakdown"),
   ].join(","));
 
-  statement.patients.forEach((p, idx) => {
+  (statement.patients || []).forEach((p, idx) => {
+    const reportId = (p as any).report_custom_id || p.custom_id || "";
     rows.push([
       escapeCsvCell(idx + 1),
       escapeCsvCell(p.date_formatted || p.created_at || ""),
+      escapeCsvCell(partnerLabel),
+      escapeCsvCell(reportId),
       escapeCsvCell(p.custom_id || ""),
       escapeCsvCell(p.name || ""),
       escapeCsvCell(p.phone || ""),
@@ -206,16 +197,18 @@ export function buildB2bClosingCsv(statement: B2bClosingStatementResponse): stri
 
   rows.push([
     escapeCsvCell("TOTAL"),
+    escapeCsvCell(statement.period?.label || ""),
+    escapeCsvCell(partnerLabel),
     escapeCsvCell(""),
     escapeCsvCell(""),
-    escapeCsvCell(`Patients: ${statement.patients.length}`),
+    escapeCsvCell(`Patients: ${(statement.patients || []).length}`),
     escapeCsvCell(""),
     escapeCsvCell(""),
     escapeCsvCell(""),
-    escapeCsvCell(""),
-    escapeCsvCell(Number(sum.total_b2b_sales || 0).toFixed(2)),
-    escapeCsvCell(Number(sum.total_patient_paid || 0).toFixed(2)),
-    escapeCsvCell(Number(sum.total_patient_due || 0).toFixed(2)),
+    escapeCsvCell("MONTHLY B2B SALES REPORT WITH PATIENT PAYMENT HISTORY"),
+    escapeCsvCell(Number(sum?.total_b2b_sales || 0).toFixed(2)),
+    escapeCsvCell(Number(sum?.total_patient_paid || 0).toFixed(2)),
+    escapeCsvCell(Number(sum?.total_patient_due || 0).toFixed(2)),
     escapeCsvCell(""),
     escapeCsvCell(""),
   ].join(","));

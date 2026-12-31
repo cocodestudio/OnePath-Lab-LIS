@@ -1784,8 +1784,8 @@ assert(
 );
 
 assert(
-  billingPageSrc.includes("table-responsive-container") && !billingPageSrc.includes("sticky right-0"),
-  "[RESPONSIVE SCROLL] Billing page table enables natural smooth horizontal scrolling across all columns"
+  billingPageSrc.includes("w-full table-fixed") && !billingPageSrc.includes("sticky right-0"),
+  "[RESPONSIVE FIXED LAYOUT] Billing page table uses fixed responsive single-line layout without horizontal scroll"
 );
 
 assert(
@@ -3281,8 +3281,9 @@ const sidebarSrcMod32 = fs.readFileSync(path.resolve(__dirname, "../src/app/dash
 assert(
   sidebarSrcMod32.includes("Financial Analytics") &&
   (sidebarSrcMod32.includes('{ name: "Monthly Expenses", href: "/dashboard/billing/monthly-expenses" }') ||
-    sidebarSrcMod32.includes('{ name: "Monthly Business Report", href: "/dashboard/billing/monthly-expenses" }')),
-  "[SIDEBAR FINANCIAL ANALYTICS] Financial Analytics menu includes 'Monthly Business Report' / 'Monthly Expenses' option"
+    sidebarSrcMod32.includes('{ name: "Monthly Business Report", href: "/dashboard/billing/monthly-expenses" }') ||
+    sidebarSrcMod32.includes('{ name: "Business Report", href: "/dashboard/billing/monthly-expenses" }')),
+  "[SIDEBAR FINANCIAL ANALYTICS] Financial Analytics menu includes 'Business Report' / 'Monthly Business Report' / 'Monthly Expenses' option"
 );
 
 const monthlyExpensesPageSrcMod32 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/billing/monthly-expenses/page.tsx"), "utf-8");
@@ -8309,9 +8310,9 @@ assert(
 
 // 101.6 Dues Received Dedicated Table Structure
 assert(
-  billingPageSrc101.includes("th className=\"py-3 px-3.5 text-left\">Receipt / Txn ID</th>") &&
-  billingPageSrc101.includes("th className=\"py-3 px-3.5 text-right\">Dues Collected (₹)</th>") &&
-  billingPageSrc101.includes("th className=\"py-3 px-3.5 text-center\">Payment Mode</th>") &&
+  billingPageSrc101.includes("Receipt / Txn ID</th>") &&
+  billingPageSrc101.includes("Dues Collected (₹)</th>") &&
+  billingPageSrc101.includes("Payment Mode</th>") &&
   billingPageSrc101.includes("BACK DUE") &&
   billingPageSrc101.includes("SAME-DAY DUE"),
   "[DUES RECEIVED TABLE] billing/page.tsx renders detailed dues collection receipts table with date, txn ID, patient details, and back-due badges"
@@ -11662,6 +11663,419 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     adminCatalogSrc145.includes("3000") &&
     backendTestCtrlSrc145.includes("syncLabSubTestsInPlace"),
     "[ADMIN FULL CATALOG BACKFILL & LIS TENANT ISOLATION] Admin portal backfills missing standard tests non-destructively, supports viewing all tests, and LIS edits update subtests in place within lab_id"
+  );
+
+  // =========================================================================
+  // MODULE 146: ACCOUNT SUMMARY LEDGER, RBAC SCOPING & ZERO-SERVER CSV EXPORT
+  // =========================================================================
+  console.log("\n📊 MODULE 146: Account Summary Ledger, RBAC Scoping & CSV Export");
+
+  const {
+    buildAccountSummaryXlsxBytes,
+    buildAccountSummaryCsv,
+    buildCollectionReportCsv,
+    formatAccountOptionLabel,
+    formatInrCurrency,
+    escapeCsvCell,
+  } = require("../src/lib/account-summary-export");
+
+  assert(
+    getRequiredModuleForPath("/dashboard/billing/account-summary") === "mod_monthly_business" &&
+    isPathAllowedForUser({ role: "ADMIN" }, "/dashboard/billing/account-summary") === true &&
+    isPathAllowedForUser({ role: "RECEPTIONIST" }, "/dashboard/billing/account-summary") === false &&
+    isPathAllowedForUser({ role: "COLLECTION_CENTER" }, "/dashboard/billing/account-summary") === false &&
+    isPathAllowedForUser({ role: "B2B" }, "/dashboard/billing/account-summary") === false,
+    "[ACCOUNT SUMMARY RBAC] Admin has access to /dashboard/billing/account-summary while B2B, Receptionist, and Collection Center are blocked"
+  );
+
+  const sampleAccount = {
+    account_key: "USER_12",
+    user_id: 12,
+    code: "ELIXIR G",
+    name: "Elixir Diagnostic Centre G",
+    centre_name: "Elixir Diagnostic Centre G",
+    role: "COLLECTION_CENTER",
+    role_label: "Collection Center",
+    rbac_scope: "RBAC Scoped",
+    status: "active",
+  };
+
+  assert(
+    formatAccountOptionLabel(sampleAccount) === "[ELIXIR G] Elixir Diagnostic Centre G (Collection Center)" &&
+    formatInrCurrency(-180) === "-₹180.00" &&
+    escapeCsvCell('Test "CBC", Panel') === '"Test ""CBC"", Panel"',
+    "[ACCOUNT SUMMARY FORMATTING] Account option label, negative INR formatting, and RFC-4180 CSV escaping behave accurately"
+  );
+
+  const sampleSummaryPayload = {
+    period: {
+      start_date: "2026-12-01",
+      end_date: "2026-12-30",
+      label: "01 Dec 2026 - 30 Dec 2026",
+      timezone: "Asia/Kolkata",
+    },
+    ledger_type: "FULL_LEDGER" as const,
+    selected_account: sampleAccount,
+    summary: {
+      opening_balance: 0,
+      closing_balance: -500,
+      booking_amount: 1900,
+      total_debit: 1900,
+      total_credit: 1400,
+      paid_amount: 1400,
+      deposit_amount: 0,
+      cancellation_refund: 0,
+      due_amount: 500,
+      discount_amount: 0,
+      net_business: 1900,
+      total_records: 2,
+      bill_count: 2,
+      paid_count: 1,
+      unpaid_count: 1,
+      partial_count: 0,
+    },
+    rows: [
+      {
+        s_no: 1,
+        event_type: "BILL",
+        date_formatted: "30-12-2026",
+        datetime_formatted: "2026-12-30 11:00 AM",
+        code: "ELIXIR G",
+        centre_name: "Elixir Diagnostic Centre G",
+        reference: "OPL-INV-100001",
+        patient_name: "AMAN",
+        mobile: "7701980115",
+        age_sex: "35Y/M",
+        doctor_name: "DR. SATYENDER KUMAR",
+        test_list: "WHOLEABD",
+        barcode_id: "BC-101",
+        bill_amount: 1400,
+        discount: 0,
+        debit: 1400,
+        credit: 1400,
+        refund_amount: 0,
+        due_amount: 0,
+        payment_mode: "UPI",
+        status: "PAID",
+        opening_balance: 0,
+        closing_balance: 0,
+        remarks: "Test Booking #OPL-INV-100001",
+      },
+      {
+        s_no: 2,
+        event_type: "BILL",
+        date_formatted: "30-12-2026",
+        datetime_formatted: "2026-12-30 02:00 PM",
+        code: "V12",
+        centre_name: "ELIXIR DIAGNOSTIC V",
+        reference: "OPL-INV-100002",
+        patient_name: "AJAY",
+        mobile: "9319674793",
+        age_sex: "25Y/M",
+        doctor_name: "JANTA MEDICAL CENTRE",
+        test_list: "LFT",
+        barcode_id: "BC-102",
+        bill_amount: 500,
+        discount: 0,
+        debit: 500,
+        credit: 0,
+        refund_amount: 0,
+        due_amount: 500,
+        payment_mode: "UNPAID",
+        status: "UNPAID",
+        opening_balance: 0,
+        closing_balance: -500,
+        remarks: "Test Booking #OPL-INV-100002 (Payment Pending)",
+      },
+    ],
+  };
+
+  const xlsxBytes = buildAccountSummaryXlsxBytes(sampleSummaryPayload);
+  const xlsxAscii = Buffer.from(xlsxBytes).toString("utf8");
+  const fullCsv = buildAccountSummaryCsv(sampleSummaryPayload);
+  const collectionCsv = buildCollectionReportCsv(sampleSummaryPayload);
+
+  assert(
+    xlsxBytes[0] === 0x50 &&
+    xlsxBytes[1] === 0x4b &&
+    xlsxAscii.includes("xl/styles.xml") &&
+    xlsxAscii.includes("xl/worksheets/sheet1.xml") &&
+    xlsxAscii.includes("xl/worksheets/sheet2.xml") &&
+    xlsxAscii.includes("Account Summary") &&
+    xlsxAscii.includes("Collection Report") &&
+    xlsxAscii.includes("<autoFilter") &&
+    xlsxAscii.includes("FF185E48") &&
+    xlsxAscii.includes("FF1E40AF"),
+    "[ACCOUNT SUMMARY STYLED XLSX] Generates valid PKZIP OOXML workbook with 2 sheets, autoFilter, borders, and colored columns"
+  );
+
+  assert(
+    fullCsv.startsWith("\uFEFF") &&
+    fullCsv.split("\r\n")[0].includes('"S.No","Date","Code","CentreName"') &&
+    fullCsv.includes('"OPL-INV-100001"') &&
+    fullCsv.includes('"-500.00"') &&
+    collectionCsv.startsWith("\uFEFF") &&
+    collectionCsv.includes('"S.No","Date","PatientName","Mobile","AgeSex","Code","CentreName","DoctorName","TestList","BillAmount"') &&
+    collectionCsv.includes('"1","30-12-2026","AMAN","7701980115","35Y/M","ELIXIR G","Elixir Diagnostic Centre G","DR. SATYENDER KUMAR","WHOLEABD","1400.00"'),
+    "[ACCOUNT SUMMARY CLEAN CSV] Flat indexed Full Ledger CSV and Collection Report CSV start directly with column headers and exact totals"
+  );
+
+  const accCardsSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/account-summary/AccountSummaryCards.tsx"),
+    "utf8"
+  );
+  const accFiltersSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/account-summary/AccountSummaryFilters.tsx"),
+    "utf8"
+  );
+  const accTableSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/account-summary/AccountSummaryLedgerTable.tsx"),
+    "utf8"
+  );
+  assert(
+    !accCardsSrc.includes("Accounts Summary (") &&
+    !accCardsSrc.includes("rounded-full") &&
+    !accFiltersSrc.includes("rounded-full") &&
+    !accTableSrc.includes("rounded-full") &&
+    !accTableSrc.includes("uppercase tracking-wider"),
+    "[ACCOUNT SUMMARY UNSLOP] Removed secondary summary card, all rounded-full pills, and uppercase header slop"
+  );
+
+  const sidebarSrc146 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"),
+    "utf8"
+  );
+  assert(
+    sidebarSrc146.includes('{ name: "Account Summary", href: "/dashboard/billing/account-summary" }'),
+    "[SIDEBAR ACCOUNT SUMMARY] Financial Analytics includes Account Summary sub-tab"
+  );
+
+  // =========================================================================
+  // MODULE 147: REPORT ID DISPLAY (PATIENTS/ACCESSION/DUES) & BILLING LAYOUT
+  // =========================================================================
+  console.log("\n🆔 MODULE 147: Report ID Display & Single-Line Non-Scrolling Billing");
+
+  const patientsSrc147 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/patients/page.tsx"),
+    "utf8"
+  );
+  const accessionSrc147 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/accession/page.tsx"),
+    "utf8"
+  );
+  const duesSrc147 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/billing/dues/page.tsx"),
+    "utf8"
+  );
+  const billingSrc147 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/billing/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    !accTableSrc.includes("Download Excel") &&
+    accTableSrc.includes("Download CSV"),
+    "[ACCOUNT SUMMARY CSV ONLY] Removed Download Excel button and kept Download CSV"
+  );
+
+  assert(
+    patientsSrc147.includes('<th className="px-5 py-3.5">Report ID</th>') &&
+    patientsSrc147.includes('const reportDisplayId = patient.reports?.[0]?.custom_id || patient.reports?.[0]?.customId || "—";') &&
+    !patientsSrc147.includes('<th className="px-5 py-3.5">PID / ID</th>'),
+    "[PATIENTS LIST REPORT ID] Patients directory displays Report ID instead of PID / ID"
+  );
+
+  assert(
+    !accessionSrc147.includes("const pid = p.custom_id") &&
+    !accessionSrc147.includes("PID: {statusModalPatient") &&
+    accessionSrc147.includes("Report ID: {statusModalPatient?.reports?.[0]?.custom_id"),
+    "[ACCESSION REPORT ID ONLY] Sample Accession hides Lab/PID ID and shows only Report ID"
+  );
+
+  assert(
+    duesSrc147.includes("const firstReport = Array.isArray(b.reports) ? b.reports[0] : null;") &&
+    duesSrc147.includes("firstReport?.custom_id ||") &&
+    !duesSrc147.includes("const regNo =\r\n        b.patient?.custom_id"),
+    "[DUE REPORTS REPORT ID] Due Reports first column displays Report ID instead of Lab/PID ID"
+  );
+
+  assert(
+    !billingSrc147.includes("min-w-[890px]") &&
+    billingSrc147.includes("w-full table-fixed text-xs text-left border-collapse") &&
+    billingSrc147.includes("md:hidden divide-y divide-border/60"),
+    "[BILLING RESPONSIVE SINGLE-LINE] Billing tables use table-fixed without horizontal scroll and render mobile card view"
+  );
+
+  // =========================================================================
+  // MODULE 148: THERMAL BARCODES, CASES CSV & UNSLOP, B2B REPORT ID & CLOSING CSV
+  // =========================================================================
+  console.log("\n🏷️ MODULE 148: Thermal Barcode Printing, Cases CSV/UI Unslop & B2B Report ID");
+
+  assert(
+    patientsSrc147.includes('mode: "thermal"') &&
+    patientsSrc147.includes("getSavedThermalLabelPreset") &&
+    patientsSrc147.includes("THERMAL_LABEL_PRESETS") &&
+    !patientsSrc147.includes("3-across A4 top"),
+    "[PATIENTS THERMAL BARCODE] Patients barcode dialog & view drawer print with thermal printer sizing instead of A4"
+  );
+
+  const doctorsPageSrc148 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/doctors/page.tsx"),
+    "utf8"
+  );
+  const doctorsManageSrc148 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/doctors/manage/page.tsx"),
+    "utf8"
+  );
+  const doctorPatientsSrc148 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/doctors/patients/page.tsx"),
+    "utf8"
+  );
+
+  assert(
+    doctorsPageSrc148.includes("downloadDoctorStatementCsv") &&
+    doctorsPageSrc148.includes("Download") &&
+    !doctorsPageSrc148.includes("downloadDoctorStatementPdf") &&
+    doctorsPageSrc148.includes("table-fixed") &&
+    !doctorsPageSrc148.includes("min-w-[780px]"),
+    "[VIEW REFERRAL CSV & UNSLOP] View Referral replaces PDF Print icon with CSV Download icon and uses non-scrolling table-fixed layout"
+  );
+
+  assert(
+    doctorsManageSrc148.includes("md:table-fixed") &&
+    !doctorsManageSrc148.includes("min-w-[780px]") &&
+    doctorPatientsSrc148.includes("table-fixed") &&
+    !doctorPatientsSrc148.includes("min-w-[850px]"),
+    "[CASES PAGES UNSLOP] Manage Referral and Doctor Patients pages remove horizontal table overflow and AI slop"
+  );
+
+  const {
+    buildDoctorStatementCsv,
+    defaultDoctorStatementPrintSettings,
+  } = require("../src/lib/download-doctor-statement");
+
+  const sampleDoctorStatement = {
+    case_type: "main_lab",
+    scope: "Main Lab",
+    doctor: {
+      id: "d1",
+      name: "Dr. A. K. Verma",
+      phone: "9999888877",
+      default_commission_percent: 20,
+    },
+    period: { filter: "this_month", start_date: "2026-12-01", end_date: "2026-12-31" },
+    summary: {
+      total_patients: 1,
+      total_bills: 1,
+      total_gross: 1000,
+      total_discount: 100,
+      total_net_sales: 900,
+      total_paid: 900,
+      total_due: 0,
+      total_doctor_commission: 180,
+      total_lab_revenue: 720,
+    },
+    bills: [
+      {
+        bill_id: "b1",
+        bill_number: "OPL-INV-501",
+        date: "30 Dec 2026, 10:00 AM",
+        patient_code: "PID-501",
+        patient_name: "Asha Devi",
+        patient_phone: "9876543210",
+        patient_age_gender: "42 / Female",
+        tests: ["CBC", "LFT"],
+        gross_total: 1000,
+        discount: 100,
+        net_amount: 900,
+        paid_amount: 900,
+        due_amount: 0,
+        commission_percent: 20,
+        doctor_commission: 180,
+        lab_net_share: 720,
+        status: "PAID",
+      },
+    ],
+  };
+
+  const fullDocCsv = buildDoctorStatementCsv(sampleDoctorStatement, { name: "Elixir Lab" }, defaultDoctorStatementPrintSettings);
+  assert(
+    fullDocCsv.startsWith("\uFEFF") &&
+    fullDocCsv.split("\r\n")[0].includes('"S.No"') &&
+    fullDocCsv.split("\r\n")[0].includes('"Invoice No."') &&
+    fullDocCsv.split("\r\n")[0].includes('"Lab Net Share (INR)"') &&
+    fullDocCsv.includes("Dr. A. K. Verma") &&
+    fullDocCsv.includes("Asha Devi") &&
+    fullDocCsv.includes("OPL-INV-501"),
+    "[DOCTOR STATEMENT CSV FULL] Exports clean flat indexed CSV containing all ticked Print Settings columns"
+  );
+
+  const filteredDocCsv = buildDoctorStatementCsv(
+    sampleDoctorStatement,
+    { name: "Elixir Lab" },
+    {
+      ...defaultDoctorStatementPrintSettings,
+      show_patient_name: false,
+      show_invoice_id: false,
+      show_patient_age_gender: false,
+      show_patient_phone: false,
+      show_tests: false,
+      show_lab_revenue: false,
+      show_gross_total: false,
+      show_discount: false,
+      show_commission_rate: false,
+      show_kpi_cards: false,
+      show_doctor_phone: false,
+    }
+  );
+  assert(
+    !filteredDocCsv.includes("Patient Name") &&
+    !filteredDocCsv.includes("Invoice No.") &&
+    !filteredDocCsv.includes("OPL-INV-501") &&
+    !filteredDocCsv.includes("Asha Devi") &&
+    !filteredDocCsv.includes("Lab Net Share") &&
+    !filteredDocCsv.includes("Diagnostic Tests") &&
+    !filteredDocCsv.includes("TOTAL"),
+    "[DOCTOR STATEMENT CSV PRINT SETTINGS] Strictly excludes unchecked columns and KPI summary row from CSV output"
+  );
+
+  const b2bSalesSrc148 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/b2b/page.tsx"),
+    "utf8"
+  );
+  assert(
+    b2bSalesSrc148.includes("Report ID") &&
+    b2bSalesSrc148.includes("report_custom_id") &&
+    !b2bSalesSrc148.includes("Patient ID &amp; Barcode") &&
+    b2bSalesSrc148.includes("w-full table-fixed text-left text-xs"),
+    "[B2B SALES REPORT ID & FIXED TABLE] B2B Sales replaces Patient ID & Barcode with Report ID in a non-scrolling fixed table"
+  );
+
+  const closingHeaderLine = csvOut.replace(/^\uFEFF/, "").split("\r\n")[0];
+  assert(
+    closingHeaderLine.startsWith('"S.No"') &&
+    closingHeaderLine.includes('"B2B Partner"') &&
+    closingHeaderLine.includes('"Report ID"'),
+    "[B2B CLOSING CSV FLAT HEADER] Monthly Closing CSV starts cleanly on Row 1 with S.No and tabular headers"
+  );
+
+  // =========================================================================
+  // MODULE 149: B2B SALES UNIFIED HEADER ACCOUNT DROPDOWN
+  // =========================================================================
+  console.log("\n🏢 MODULE 149: B2B Sales Unified Account Dropdown (B2B + Collection Centres)");
+
+  const b2bSalesSrc149 = fs.readFileSync(
+    path.resolve(__dirname, "../src/app/dashboard/b2b/page.tsx"),
+    "utf8"
+  );
+  assert(
+    !b2bSalesSrc149.includes("Filter by B2B Partner") &&
+    !b2bSalesSrc149.includes("Filter by Collection Centre") &&
+    b2bSalesSrc149.includes('/b2b/clients?type=B2B') &&
+    b2bSalesSrc149.includes('/b2b/clients?type=COLLECTION_CENTER') &&
+    b2bSalesSrc149.includes('handleSelectAccount("B2B"') &&
+    b2bSalesSrc149.includes('handleSelectAccount("COLLECTION_CENTER"'),
+    "[B2B UNIFIED ACCOUNT DROPDOWN] Removes partner strip and lists all B2B & Collection Centre users directly inside top header dropdown"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

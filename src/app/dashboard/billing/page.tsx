@@ -1826,54 +1826,55 @@ export default function BillingPage() {
 
         {/* Tab 1: Invoices List Table */}
         {activeTab === "invoices" && (
-          <div className={`w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && bills.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
-          <table className="w-full min-w-[890px] text-xs text-left border-collapse">
+          <div className={`w-full transition-opacity duration-200 ${isFetching && bills.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+          <div className="hidden md:block w-full overflow-hidden">
+          <table className="w-full table-fixed text-xs text-left border-collapse">
             <thead>
-              <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-3.5 text-left">Date</th>
-                <th className="py-3 px-3.5 text-left">Patient Name</th>
-                <th className="py-3 px-3.5 text-left">Diagnostic Panels</th>
-                <th className="py-3 px-3.5 text-right">Total (₹)</th>
-                <th className="py-3 px-3.5 text-right">Paid (₹)</th>
-                <th className="py-3 px-3.5 text-right">Due (₹)</th>
-                <th className="py-3 px-3.5 text-right">Discount (₹)</th>
-                <th className="py-3 px-3.5 text-center">Status</th>
-                <th className="py-3 px-3.5 text-center">Method</th>
-                <th className="py-3 px-3.5 text-center">Actions</th>
+              <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-semibold text-[11px]">
+                <th className="w-[86px] lg:w-[92px] py-2.5 px-2.5 text-left whitespace-nowrap">Date</th>
+                <th className="py-2.5 px-2.5 text-left whitespace-nowrap">Patient Name</th>
+                <th className="py-2.5 px-2.5 text-left whitespace-nowrap">Diagnostic Panels</th>
+                <th className="w-[74px] lg:w-[82px] py-2.5 px-2 text-right whitespace-nowrap">Total (₹)</th>
+                <th className="w-[74px] lg:w-[82px] py-2.5 px-2 text-right whitespace-nowrap">Paid (₹)</th>
+                <th className="w-[70px] lg:w-[76px] py-2.5 px-2 text-right whitespace-nowrap">Due (₹)</th>
+                <th className="w-[72px] py-2.5 px-2 text-right whitespace-nowrap hidden xl:table-cell">Disc. (₹)</th>
+                <th className="w-[86px] py-2.5 px-2 text-center whitespace-nowrap">Status</th>
+                <th className="w-[72px] py-2.5 px-2 text-center whitespace-nowrap hidden lg:table-cell">Method</th>
+                <th className="w-[64px] py-2.5 px-2 text-center whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {isTableLoading ? (
                 Array.from({ length: 7 }).map((_, idx) => (
                   <tr key={idx} className="animate-fade-in">
-                    <td className="py-3 px-3.5 text-left align-middle">
-                      <div className="h-4 w-20 rounded shimmer-gradient" />
+                    <td className="py-2.5 px-2.5 text-left align-middle">
+                      <div className="h-4 w-16 rounded shimmer-gradient" />
                     </td>
-                    <td className="py-3 px-3.5 text-left align-middle">
+                    <td className="py-2.5 px-2.5 text-left align-middle">
+                      <div className="h-4 w-28 rounded shimmer-gradient" />
+                    </td>
+                    <td className="py-2.5 px-2.5 text-left align-middle">
                       <div className="h-4 w-32 rounded shimmer-gradient" />
                     </td>
-                    <td className="py-3 px-3.5 text-left align-middle">
-                      <div className="h-4 w-36 rounded shimmer-gradient" />
-                    </td>
-                    <td className="py-3 px-3.5 text-right align-middle">
-                      <div className="h-4 w-14 rounded shimmer-gradient ml-auto" />
-                    </td>
-                    <td className="py-3 px-3.5 text-right align-middle">
-                      <div className="h-4 w-14 rounded shimmer-gradient ml-auto" />
-                    </td>
-                    <td className="py-3 px-3.5 text-right align-middle">
-                      <div className="h-4 w-14 rounded shimmer-gradient ml-auto" />
-                    </td>
-                    <td className="py-3 px-3.5 text-right align-middle">
+                    <td className="py-2.5 px-2 text-right align-middle">
                       <div className="h-4 w-12 rounded shimmer-gradient ml-auto" />
                     </td>
-                    <td className="py-3 px-3.5 text-center align-middle">
-                      <div className="h-5 w-16 rounded-full shimmer-gradient mx-auto" />
+                    <td className="py-2.5 px-2 text-right align-middle">
+                      <div className="h-4 w-12 rounded shimmer-gradient ml-auto" />
                     </td>
-                    <td className="py-3 px-3.5 text-center align-middle">
-                      <div className="h-5 w-14 rounded-full shimmer-gradient mx-auto" />
+                    <td className="py-2.5 px-2 text-right align-middle">
+                      <div className="h-4 w-12 rounded shimmer-gradient ml-auto" />
                     </td>
-                    <td className="py-3 px-3.5 text-center align-middle">
+                    <td className="py-2.5 px-2 text-right align-middle hidden xl:table-cell">
+                      <div className="h-4 w-10 rounded shimmer-gradient ml-auto" />
+                    </td>
+                    <td className="py-2.5 px-2 text-center align-middle">
+                      <div className="h-5 w-14 rounded shimmer-gradient mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-2 text-center align-middle hidden lg:table-cell">
+                      <div className="h-5 w-12 rounded shimmer-gradient mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-2 text-center align-middle">
                       <div className="h-6 w-6 rounded-md shimmer-gradient mx-auto" />
                     </td>
                   </tr>
@@ -1893,7 +1894,7 @@ export default function BillingPage() {
                         <button
                           type="button"
                           onClick={() => setFilterDate("")}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all cursor-pointer inline-flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors cursor-pointer inline-flex items-center gap-1.5"
                         >
                           Show All {safeBills.length} Invoices
                         </button>
@@ -1912,47 +1913,49 @@ export default function BillingPage() {
                   const displayPaid = isBillPaid ? (Number(bill.total) || 0) : (Number(bill.paid_amount) || 0);
                   const discountVal = Number(bill.discount || 0);
                   const mainItems = getMainBillItems(bill, allTestsMap);
+                  const patientDisplayName = formatPatientListDisplayName(bill.patient?.name, bill.patient?.designation);
+                  const allPanelsLabel = mainItems.map((item) => item.name).join(", ");
+                  const panelsSummary = mainItems.map((item) => item.name).slice(0, 2).join(", ") + (mainItems.length > 2 ? ` +${mainItems.length - 2}` : "");
 
                   return (
                     <tr key={bill.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-3 px-3.5 text-left align-middle">
-                        <span className="text-xs font-semibold text-foreground whitespace-nowrap" suppressHydrationWarning>{billDate}</span>
+                      <td className="py-2.5 px-2.5 text-left align-middle whitespace-nowrap">
+                        <span className="text-xs font-medium text-foreground whitespace-nowrap tabular-nums" suppressHydrationWarning>{billDate}</span>
                       </td>
 
-                      <td className="py-3 px-3.5 text-left align-middle">
-                        <div className="font-semibold text-foreground truncate max-w-[220px]" title={formatPatientListDisplayName(bill.patient?.name, bill.patient?.designation)}>
-                          {formatPatientListDisplayName(bill.patient?.name, bill.patient?.designation)}
+                      <td className="py-2.5 px-2.5 text-left align-middle min-w-0">
+                        <div className="font-semibold text-foreground truncate whitespace-nowrap" title={patientDisplayName}>
+                          {patientDisplayName}
                         </div>
                       </td>
 
-                      <td className="py-3 px-3.5 text-left align-middle">
-                        <div className="max-w-[240px] truncate font-medium text-foreground">
-                          {mainItems.map(item => item.name).slice(0, 2).join(", ")}
-                          {mainItems.length > 2 ? ` +${mainItems.length - 2} more` : ""}
+                      <td className="py-2.5 px-2.5 text-left align-middle min-w-0">
+                        <div className="truncate whitespace-nowrap font-medium text-muted-foreground" title={allPanelsLabel || "Diagnostic Panel"}>
+                          {panelsSummary || "—"}
                         </div>
                       </td>
 
-                      <td className="py-3 px-3.5 text-right font-mono font-bold text-foreground align-middle">
+                      <td className="py-2.5 px-2 text-right font-mono font-semibold text-foreground align-middle whitespace-nowrap tabular-nums">
                         ₹{(Number(bill.total) || 0).toFixed(2)}
                       </td>
 
-                      <td className="py-3 px-3.5 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 align-middle">
+                      <td className="py-2.5 px-2 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 align-middle whitespace-nowrap tabular-nums">
                         ₹{displayPaid.toFixed(2)}
                       </td>
 
-                      <td className="py-3 px-3.5 text-right font-mono font-bold text-amber-600 dark:text-amber-400 align-middle">
+                      <td className="py-2.5 px-2 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 align-middle whitespace-nowrap tabular-nums">
                         ₹{due.toFixed(2)}
                       </td>
 
-                      <td className="py-3 px-3.5 text-right font-mono font-semibold align-middle">
+                      <td className="py-2.5 px-2 text-right font-mono font-medium align-middle whitespace-nowrap tabular-nums hidden xl:table-cell">
                         {discountVal > 0 ? (
-                          <span className="text-rose-600 dark:text-rose-400 font-bold">₹{discountVal.toFixed(2)}</span>
+                          <span className="text-rose-600 dark:text-rose-400 font-semibold">₹{discountVal.toFixed(2)}</span>
                         ) : (
                           <span className="text-muted-foreground/60">₹0.00</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-3.5 text-center align-middle">
+                      <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => handleToggleBillStatus(bill, e)}
@@ -1964,41 +1967,36 @@ export default function BillingPage() {
                                 ? "Click to switch to UNPAID"
                                 : "Click to switch to PAID"
                           }
-                          className={`group inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold transition-all shadow-xs select-none ${updatingBillId === bill.id
+                          className={`group inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold transition-colors select-none whitespace-nowrap ${updatingBillId === bill.id
                               ? "opacity-70 cursor-wait"
                               : isB2B
                                 ? "cursor-default"
-                                : "cursor-pointer hover:scale-105 active:scale-95"
+                                : "cursor-pointer"
                             } ${effectiveStatus === "PAID"
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20"
                               : effectiveStatus === "PARTIAL"
-                                ? "bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30 hover:bg-blue-500/25"
-                                : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/25 animate-pulse"
+                                ? "bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-blue-500/25 hover:bg-blue-500/20"
+                                : "bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-rose-500/25 hover:bg-rose-500/20"
                             }`}
                         >
                           {updatingBillId === bill.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin text-current" />
-                          ) : effectiveStatus === "PAID" ? (
-                            <>
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                            </>
+                            <Loader2 className="h-3 w-3 animate-spin text-current shrink-0" />
                           ) : (
-                            <>
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-                              <AlertCircle className="h-3 w-3 text-rose-600 dark:text-rose-400" />
-                            </>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-sm shrink-0 ${
+                                effectiveStatus === "PAID"
+                                  ? "bg-emerald-500"
+                                  : effectiveStatus === "PARTIAL"
+                                    ? "bg-blue-500"
+                                    : "bg-rose-600"
+                              }`}
+                            />
                           )}
                           <span>{effectiveStatus}</span>
-                          {!isB2B && (
-                            <span className="text-[9px] opacity-60 group-hover:opacity-100 transition-opacity ml-0.5">
-                              ⇄
-                            </span>
-                          )}
                         </button>
                       </td>
 
-                      <td className="py-3 px-3.5 text-center align-middle">
+                      <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap hidden lg:table-cell">
                         {(() => {
                           const payMethod = resolvePaymentMode(bill);
                           if (!isBillPaid && Number(bill.paid_amount || 0) <= 0) {
@@ -2006,7 +2004,7 @@ export default function BillingPage() {
                           }
                           if (payMethod === "UPI") {
                             return (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap">
                                 <QrCode className="h-3 w-3 shrink-0" />
                                 <span>UPI</span>
                               </span>
@@ -2014,13 +2012,13 @@ export default function BillingPage() {
                           }
                           if (payMethod === "ONLINE") {
                             return (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap">
                                 <span>Online</span>
                               </span>
                             );
                           }
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
                               <Banknote className="h-3 w-3 shrink-0" />
                               <span>Cash</span>
                             </span>
@@ -2028,13 +2026,13 @@ export default function BillingPage() {
                         })()}
                       </td>
 
-                      <td className="py-3 px-3.5 text-center align-middle">
-                        <div className="flex items-center justify-center gap-1">
+                      <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-0.5">
                           {canGenerateOrderBill && (
                             <button
                               type="button"
                               onClick={() => handleOpenInvoiceModal(bill)}
-                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                              className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                               title="Preview / Print Invoice"
                             >
                               <Printer className="h-4 w-4" />
@@ -2045,7 +2043,7 @@ export default function BillingPage() {
                             <DropdownMenuTrigger asChild>
                               <button
                                 type="button"
-                                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors outline-none focus:ring-1 focus:ring-primary/40"
+                                className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors outline-none focus:ring-1 focus:ring-primary/40"
                                 title="More Actions"
                               >
                                 <MoreVertical className="h-4 w-4" />
@@ -2071,37 +2069,130 @@ export default function BillingPage() {
               )}
             </tbody>
           </table>
+          </div>
+
+          {/* Mobile Card View for Invoices (< 768px) */}
+          <div className="md:hidden divide-y divide-border/60">
+            {isTableLoading ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="p-4 space-y-2.5">
+                  <div className="h-4 w-36 rounded shimmer-gradient" />
+                  <div className="h-3 w-48 rounded shimmer-gradient" />
+                  <div className="h-8 w-full rounded shimmer-gradient" />
+                </div>
+              ))
+            ) : currentRows.length === 0 ? (
+              <div className="py-12 text-center text-muted-foreground px-4 space-y-2">
+                <Receipt className="h-8 w-8 mx-auto text-muted-foreground/40" />
+                <p className="text-xs font-semibold text-foreground">
+                  {filterDate ? `No invoices found for ${filterDate === getTodayStr() ? "Today" : filterDate}` : "No invoices found"}
+                </p>
+              </div>
+            ) : (
+              currentRows.map((bill) => {
+                const billDate = formatBillDate((bill.createdAt || bill.created_at) as string);
+                const isBillPaid = isB2B || bill.status === "PAID" || Boolean((bill as any).meta?.is_b2b_paid);
+                const effectiveStatus = isBillPaid ? "PAID" : bill.status;
+                const due = isBillPaid ? 0 : Math.max(0, (Number(bill.total) || 0) - (Number(bill.paid_amount) || 0));
+                const displayPaid = isBillPaid ? (Number(bill.total) || 0) : (Number(bill.paid_amount) || 0);
+                const mainItems = getMainBillItems(bill, allTestsMap);
+                const payMethod = resolvePaymentMode(bill);
+
+                return (
+                  <div key={`mob-inv-${bill.id}`} className="p-3.5 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-foreground truncate">
+                          {formatPatientListDisplayName(bill.patient?.name, bill.patient?.designation)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                          {billDate} · {mainItems.map((i) => i.name).slice(0, 2).join(", ") || "—"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleBillStatus(bill, e)}
+                        disabled={updatingBillId === bill.id || isB2B}
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold shrink-0 whitespace-nowrap border ${
+                          effectiveStatus === "PAID"
+                            ? "bg-emerald-500/12 text-emerald-700 border-emerald-500/25"
+                            : effectiveStatus === "PARTIAL"
+                              ? "bg-blue-500/12 text-blue-700 border-blue-500/25"
+                              : "bg-rose-500/12 text-rose-700 border-rose-500/25"
+                        }`}
+                      >
+                        {effectiveStatus}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/35 p-2 text-center font-mono">
+                      <div>
+                        <span className="text-[10px] text-muted-foreground block font-sans">Total</span>
+                        <span className="font-semibold text-foreground">₹{(Number(bill.total) || 0).toFixed(0)}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-muted-foreground block font-sans">Paid ({payMethod})</span>
+                        <span className="font-semibold text-emerald-600">₹{displayPaid.toFixed(0)}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-muted-foreground block font-sans">Due</span>
+                        <span className="font-semibold text-amber-600">₹{due.toFixed(0)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <Link
+                        href={`/dashboard/billing/dues/${bill.id}`}
+                        className="px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground hover:bg-muted"
+                      >
+                        Accept Due
+                      </Link>
+                      {canGenerateOrderBill && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInvoiceModal(bill)}
+                          className="px-2.5 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium inline-flex items-center gap-1"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>Invoice</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
         )}
 
         {/* Tab 2: Dues Received Table */}
         {activeTab === "dues_received" && (
-          <div className={`w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isDuesLoading ? "opacity-60 pointer-events-none" : ""}`}>
-            <table className="w-full min-w-[890px] text-xs text-left border-collapse">
+          <div className={`w-full transition-opacity duration-200 ${isDuesLoading ? "opacity-60 pointer-events-none" : ""}`}>
+            <div className="hidden md:block w-full overflow-hidden">
+            <table className="w-full table-fixed text-xs text-left border-collapse">
               <thead>
-                <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-3.5 text-left">Date & Time</th>
-                  <th className="py-3 px-3.5 text-left">Receipt / Txn ID</th>
-                  <th className="py-3 px-3.5 text-left">Patient Details</th>
-                  <th className="py-3 px-3.5 text-left">Invoice Reference</th>
-                  <th className="py-3 px-3.5 text-right">Dues Collected (₹)</th>
-                  <th className="py-3 px-3.5 text-center">Payment Mode</th>
-                  <th className="py-3 px-3.5 text-left">Collected By</th>
-                  <th className="py-3 px-3.5 text-center">Actions</th>
+                <tr className="border-b border-border/80 bg-muted/40 text-muted-foreground font-semibold text-[11px]">
+                  <th className="w-[126px] xl:w-[140px] py-2.5 px-2.5 text-left whitespace-nowrap">Date &amp; Time</th>
+                  <th className="w-[115px] py-2.5 px-2 text-left whitespace-nowrap hidden lg:table-cell">Receipt / Txn ID</th>
+                  <th className="py-2.5 px-2.5 text-left whitespace-nowrap">Patient Details</th>
+                  <th className="w-[112px] py-2.5 px-2 text-left whitespace-nowrap">Invoice Ref</th>
+                  <th className="w-[128px] py-2.5 px-2 text-right whitespace-nowrap">Dues Collected (₹)</th>
+                  <th className="w-[92px] py-2.5 px-2 text-center whitespace-nowrap">Payment Mode</th>
+                  <th className="w-[106px] py-2.5 px-2 text-left whitespace-nowrap hidden xl:table-cell">Collected By</th>
+                  <th className="w-[64px] py-2.5 px-2 text-center whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {isDuesLoading && duesCollectedList.length === 0 ? (
                   Array.from({ length: 5 }).map((_, idx) => (
                     <tr key={idx} className="animate-fade-in">
-                      <td className="py-3 px-3.5 text-left align-middle"><div className="h-4 w-28 rounded shimmer-gradient" /></td>
-                      <td className="py-3 px-3.5 text-left align-middle"><div className="h-4 w-24 rounded shimmer-gradient" /></td>
-                      <td className="py-3 px-3.5 text-left align-middle"><div className="h-4 w-32 rounded shimmer-gradient" /></td>
-                      <td className="py-3 px-3.5 text-left align-middle"><div className="h-4 w-24 rounded shimmer-gradient" /></td>
-                      <td className="py-3 px-3.5 text-right align-middle"><div className="h-4 w-16 rounded shimmer-gradient ml-auto" /></td>
-                      <td className="py-3 px-3.5 text-center align-middle"><div className="h-4 w-14 rounded shimmer-gradient mx-auto" /></td>
-                      <td className="py-3 px-3.5 text-left align-middle"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
-                      <td className="py-3 px-3.5 text-center align-middle"><div className="h-4 w-16 rounded shimmer-gradient mx-auto" /></td>
+                      <td className="py-2.5 px-2.5 text-left align-middle"><div className="h-4 w-24 rounded shimmer-gradient" /></td>
+                      <td className="py-2.5 px-2 text-left align-middle hidden lg:table-cell"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
+                      <td className="py-2.5 px-2.5 text-left align-middle"><div className="h-4 w-28 rounded shimmer-gradient" /></td>
+                      <td className="py-2.5 px-2 text-left align-middle"><div className="h-4 w-20 rounded shimmer-gradient" /></td>
+                      <td className="py-2.5 px-2 text-right align-middle"><div className="h-4 w-16 rounded shimmer-gradient ml-auto" /></td>
+                      <td className="py-2.5 px-2 text-center align-middle"><div className="h-4 w-12 rounded shimmer-gradient mx-auto" /></td>
+                      <td className="py-2.5 px-2 text-left align-middle hidden xl:table-cell"><div className="h-4 w-16 rounded shimmer-gradient" /></td>
+                      <td className="py-2.5 px-2 text-center align-middle"><div className="h-4 w-12 rounded shimmer-gradient mx-auto" /></td>
                     </tr>
                   ))
                 ) : filteredDues.length === 0 ? (
@@ -2124,23 +2215,15 @@ export default function BillingPage() {
                     const bill = payment.bill || {};
                     const pat = bill.patient || {};
                     const patientName = formatPatientListDisplayName(pat.name, pat.designation);
-                    const pid = pat.custom_id || pat.customId || "—";
                     const billInvNo = bill.custom_id || bill.customId || (bill.id ? `OPL-INV-${String(bill.id).slice(0, 6).toUpperCase()}` : "—");
-                    const billDate = formatBillDate(bill.created_at);
-                    const billTotal = Number(bill.total || 0);
                     const payAmount = Number(payment.amount || 0);
                     const payMode = String(payment.payment_type || payment.paymentType || payment.gateway || "CASH").toUpperCase();
                     const txnid = payment.txnid || `DUE-${String(payment.id || "").slice(-8).toUpperCase()}`;
                     const staffName = payment.metadata?.collected_by || "Staff";
-                    const note = payment.metadata?.note;
-
-                    // Check if back due (bill created before payment date)
                     const isBackDue = (() => {
                       try {
                         if (!bill.created_at || !payment.created_at) return true;
-                        const bD = new Date(bill.created_at).toDateString();
-                        const pD = new Date(payment.created_at).toDateString();
-                        return bD !== pD;
+                        return new Date(bill.created_at).toDateString() !== new Date(payment.created_at).toDateString();
                       } catch {
                         return true;
                       }
@@ -2148,99 +2231,71 @@ export default function BillingPage() {
 
                     return (
                       <tr key={payment.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="py-3 px-3.5 text-left align-middle whitespace-nowrap">
-                          <div className="flex items-center gap-1.5 text-foreground font-medium">
-                            <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span>{payDate}</span>
+                        <td className="py-2.5 px-2.5 text-left align-middle whitespace-nowrap truncate" title={payDate}>
+                          <span className="text-foreground font-medium tabular-nums">{payDate}</span>
+                        </td>
+
+                        <td className="py-2.5 px-2 text-left align-middle whitespace-nowrap truncate hidden lg:table-cell" title={txnid}>
+                          <span className="font-mono text-[11px] font-semibold text-foreground">{txnid}</span>
+                        </td>
+
+                        <td className="py-2.5 px-2.5 text-left align-middle min-w-0">
+                          <div className="truncate whitespace-nowrap font-semibold text-foreground" title={`${patientName}${pat.phone ? ` · ${pat.phone}` : ""}`}>
+                            {patientName}{pat.phone ? ` · ${pat.phone}` : ""}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3.5 text-left align-middle whitespace-nowrap">
-                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-muted/60 text-foreground border border-border/60">
-                            {txnid}
+                        <td className="py-2.5 px-2 text-left align-middle whitespace-nowrap truncate" title={billInvNo}>
+                          <span className="font-mono font-semibold text-primary">{billInvNo}</span>
+                        </td>
+
+                        <td className="py-2.5 px-2 text-right align-middle whitespace-nowrap tabular-nums">
+                          <span
+                            className="font-mono font-bold text-emerald-600 dark:text-emerald-400"
+                            title={isBackDue ? "BACK DUE" : "SAME-DAY DUE"}
+                          >
+                            +₹{payAmount.toFixed(2)}
+                          </span>
+                          <span
+                            className={`ml-1.5 text-[9px] font-bold px-1 py-0.5 rounded whitespace-nowrap ${
+                              isBackDue
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            }`}
+                          >
+                            {isBackDue ? "BACK DUE" : "SAME-DAY DUE"}
                           </span>
                         </td>
 
-                        <td className="py-3 px-3.5 text-left align-middle">
-                          <div className="flex flex-col">
-                            <span className="font-bold text-foreground hover:text-primary transition-colors">
-                              {patientName}
-                            </span>
-                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
-                              {pat.age && pat.gender && <span>{pat.age}Y/{pat.gender.charAt(0).toUpperCase()}</span>}
-                              {pid !== "—" && <span className="font-mono">PID: {pid}</span>}
-                              {pat.phone && (
-                                <span className="flex items-center gap-0.5">
-                                  <Phone className="h-2.5 w-2.5" />
-                                  <span>{pat.phone}</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3.5 text-left align-middle whitespace-nowrap">
-                          <div className="flex flex-col">
-                            <span className="font-mono font-bold text-primary">
-                              {billInvNo}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">
-                              Billed: {billDate} · ₹{billTotal.toFixed(2)}
-                            </span>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3.5 text-right align-middle whitespace-nowrap">
-                          <div className="flex flex-col items-end">
-                            <span className="font-mono text-sm font-black text-emerald-600 dark:text-emerald-400">
-                              +₹{payAmount.toFixed(2)}
-                            </span>
-                            <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded mt-0.5 ${
-                              isBackDue
-                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                            }`}>
-                              {isBackDue ? "BACK DUE" : "SAME-DAY DUE"}
-                            </span>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
                           {payMode === "UPI" ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap">
                               <QrCode className="h-3 w-3 shrink-0" />
                               <span>UPI</span>
                             </span>
                           ) : payMode === "ONLINE" ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 whitespace-nowrap">
                               <span>Online</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
                               <Banknote className="h-3 w-3 shrink-0" />
                               <span>Cash</span>
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3 px-3.5 text-left align-middle">
-                          <div className="flex flex-col">
-                            <span className="font-medium text-foreground text-[11px]">{staffName}</span>
-                            {note && (
-                              <span className="text-[10px] text-muted-foreground truncate max-w-[140px]" title={note}>
-                                {note}
-                              </span>
-                            )}
-                          </div>
+                        <td className="py-2.5 px-2 text-left align-middle whitespace-nowrap truncate hidden xl:table-cell" title={staffName}>
+                          <span className="font-medium text-foreground">{staffName}</span>
                         </td>
 
-                        <td className="py-3 px-3.5 text-center align-middle whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="py-2.5 px-2 text-center align-middle whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-1">
                             {bill && bill.id && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenInvoiceModal(bill)}
-                                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                                className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                                 title="View / Print Invoice"
                               >
                                 <Printer className="h-4 w-4" />
@@ -2250,7 +2305,7 @@ export default function BillingPage() {
                             {payment.bill_id && (
                               <Link
                                 href={`/dashboard/billing/dues/${payment.bill_id}`}
-                                className="p-1.5 rounded-lg hover:bg-muted text-emerald-600 dark:text-emerald-400 hover:text-foreground cursor-pointer transition-colors"
+                                className="p-1.5 rounded-md hover:bg-muted text-emerald-600 dark:text-emerald-400 hover:text-foreground cursor-pointer transition-colors"
                                 title="Open Bill & Dues Ledger"
                               >
                                 <Wallet className="h-4 w-4" />
@@ -2264,6 +2319,49 @@ export default function BillingPage() {
                 )}
               </tbody>
             </table>
+            </div>
+
+            {/* Mobile Card View for Dues Received (< 768px) */}
+            <div className="md:hidden divide-y divide-border/60">
+              {isDuesLoading && duesCollectedList.length === 0 ? (
+                Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="p-4 space-y-2">
+                    <div className="h-4 w-32 rounded shimmer-gradient" />
+                    <div className="h-4 w-48 rounded shimmer-gradient" />
+                  </div>
+                ))
+              ) : filteredDues.length === 0 ? (
+                <div className="py-12 text-center text-xs text-muted-foreground px-4">
+                  No dues received on this date
+                </div>
+              ) : (
+                currentDuesRows.map((payment: any) => {
+                  const payDate = formatDateTime(payment.created_at);
+                  const bill = payment.bill || {};
+                  const pat = bill.patient || {};
+                  const patientName = formatPatientListDisplayName(pat.name, pat.designation);
+                  const billInvNo = bill.custom_id || bill.customId || "—";
+                  const payAmount = Number(payment.amount || 0);
+                  const payMode = String(payment.payment_type || payment.paymentType || payment.gateway || "CASH").toUpperCase();
+
+                  return (
+                    <div key={`mob-due-${payment.id}`} className="p-3.5 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm text-foreground truncate">{patientName}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            {payDate} · {billInvNo}
+                          </p>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-600 shrink-0 whitespace-nowrap">
+                          +₹{payAmount.toFixed(2)} ({payMode})
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         )}
 

@@ -352,10 +352,12 @@ export default function DueReportsPage() {
       const grossTotal = netTotal + discount;
       const paid = Number(b.paid_amount ?? b.paidAmount ?? 0);
       const due = Math.max(0, netTotal - paid);
+      const firstReport = Array.isArray(b.reports) ? b.reports[0] : null;
       const regNo =
-        b.patient?.custom_id ||
-        b.patient?.customId ||
-        b.patient_custom_id ||
+        firstReport?.custom_id ||
+        firstReport?.customId ||
+        b.report_custom_id ||
+        b.reportCustomId ||
         b.custom_id ||
         b.customId ||
         (b.id ? String(b.id).slice(0, 8) : "—");
@@ -389,6 +391,7 @@ export default function DueReportsPage() {
       return (
         b.patientName.toLowerCase().includes(q) ||
         String(b.regNo).toLowerCase().includes(q) ||
+        String(b.patient?.custom_id || b.patient?.customId || "").toLowerCase().includes(q) ||
         (b.patient?.phone && b.patient.phone.includes(q)) ||
         b.refDoctor.toLowerCase().includes(q)
       );
@@ -711,7 +714,7 @@ export default function DueReportsPage() {
                 <thead>
                   <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     <th className="w-9 px-2 py-3 text-center"></th>
-                    <th className="w-24 px-3 py-3">Reg. No.</th>
+                    <th className="w-28 px-3 py-3">Reg. No.</th>
                     <th className="w-36 px-3 py-3">Date</th>
                     <th className="px-4 py-3">Patient</th>
                     <th className="w-36 px-3 py-3">Referred By</th>
@@ -800,7 +803,7 @@ export default function DueReportsPage() {
                 <thead>
                   <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     <th className="w-9 px-2 py-3 text-center"></th>
-                    <th className="w-24 px-3 py-3">Reg. No.</th>
+                    <th className="w-28 px-3 py-3">Reg. No.</th>
                     <th className="w-36 px-3 py-3">Date</th>
                     <th className="px-4 py-3">Patient</th>
                     <th className="w-36 px-3 py-3">Referred By</th>
@@ -832,8 +835,8 @@ export default function DueReportsPage() {
                             </button>
                           </td>
 
-                          {/* Reg. No. */}
-                          <td className="px-3 py-3 font-mono font-semibold text-foreground truncate">
+                          {/* Reg. No. (Report ID) */}
+                          <td className="px-3 py-3 font-mono font-semibold text-foreground whitespace-nowrap truncate" title={String(b.regNo)}>
                             {b.regNo}
                           </td>
 

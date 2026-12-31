@@ -68,7 +68,8 @@ const navigation: NavItem[] = [
     children: [
       { name: "Due Reports", href: "/dashboard/billing/dues" },
       { name: "Billing", href: "/dashboard/billing" },
-      { name: "Monthly Business Report", href: "/dashboard/billing/monthly-expenses" },
+      { name: "Business Report", href: "/dashboard/billing/monthly-expenses" },
+      { name: "Account Summary", href: "/dashboard/billing/account-summary" },
     ],
   },
   {
@@ -126,7 +127,7 @@ const receptionistNav: NavItem[] = [
     children: [
       { name: "Due Reports", href: "/dashboard/billing/dues" },
       { name: "Billing", href: "/dashboard/billing" },
-      { name: "Monthly Business Report", href: "/dashboard/billing/monthly-expenses" },
+      { name: "Business Report", href: "/dashboard/billing/monthly-expenses" },
     ],
   },
   { name: "Help & Support", href: "/dashboard/support", icon: LifeBuoy },
@@ -143,7 +144,7 @@ const collectionNav: NavItem[] = [
     children: [
       { name: "Due Reports", href: "/dashboard/billing/dues" },
       { name: "Billing", href: "/dashboard/billing" },
-      { name: "Monthly Business Report", href: "/dashboard/billing/monthly-expenses" },
+      { name: "Business Report", href: "/dashboard/billing/monthly-expenses" },
     ],
   },
   { name: "Help & Support", href: "/dashboard/support", icon: LifeBuoy },
@@ -193,7 +194,7 @@ export default function Sidebar() {
         const stored = localStorage.getItem("lis_sidebar_collapsed");
         if (stored === "true") setIsCollapsed(true);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -217,7 +218,7 @@ export default function Sidebar() {
         if (typeof window !== "undefined") {
           localStorage.setItem("lis_sidebar_collapsed", String(next));
         }
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -331,7 +332,7 @@ export default function Sidebar() {
           const prevRaw = localStorage.getItem("lis_cached_lab");
           const prev = prevRaw ? JSON.parse(prevRaw) : {};
           localStorage.setItem("lis_cached_lab", JSON.stringify({ ...prev, ...compactLab }));
-        } catch {}
+        } catch { }
       };
       if (uRole === "B2B" || uRole === "COLLECTION_CENTER" || uRole === "COLLECTION_CENTRE" || uRole === "RECEPTIONIST") {
         setIsLocked(false);
@@ -342,7 +343,7 @@ export default function Sidebar() {
             setLabProfile(labRes);
             mergeCachedLab(labRes);
           }
-        } catch {}
+        } catch { }
         return;
       }
       try {
@@ -503,6 +504,7 @@ export default function Sidebar() {
       href === "/dashboard/billing" ||
       href === "/dashboard/billing/dues" ||
       href === "/dashboard/billing/monthly-expenses" ||
+      href === "/dashboard/billing/account-summary" ||
       href === "/dashboard/tests" ||
       href === "/dashboard/doctors" ||
       href === "/dashboard/inventory" ||
@@ -532,6 +534,7 @@ export default function Sidebar() {
     for (const item of items) {
       if (item.children && item.children.length > 0) {
         const allowedChildren = item.children.filter((child) => {
+          if ((isReceptionist || isCollectionCenter) && child.href === "/dashboard/billing/account-summary") return false;
           if (isReadOnly && isReadOnlyBlockedPath(child.href)) return false;
           const reqMod = getRequiredModuleForPath(child.href);
           return !reqMod || hasModuleAccess(user, reqMod);
@@ -607,9 +610,8 @@ export default function Sidebar() {
     return (
       <aside
         data-sidebar="true"
-        className={`flex h-full flex-col bg-card border-r border-border overscroll-contain transition-[width] duration-200 ease-in-out ${
-          isMobile ? "w-[260px] max-w-[88vw]" : collapsed ? "w-[64px]" : "w-[240px]"
-        }`}
+        className={`flex h-full flex-col bg-card border-r border-border overscroll-contain transition-[width] duration-200 ease-in-out ${isMobile ? "w-[260px] max-w-[88vw]" : collapsed ? "w-[64px]" : "w-[240px]"
+          }`}
       >
         {/* Brand */}
         {collapsed ? (
@@ -676,406 +678,404 @@ export default function Sidebar() {
           </div>
         )}
 
-      {/* Quick Action: Register Patient / Sample Entry */}
-      {collapsed ? (
-        <div className="px-2 pt-3 pb-2 flex justify-center">
-          {effectiveLocked ? (
-            <Link
-              href="/dashboard/account/lab?tab=subscription"
-              onClick={() => setIsOpen(false)}
-              className="h-10 w-10 flex items-center justify-center rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
-              title="Plan Expired · Locked"
-            >
-              <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
-            </Link>
-          ) : canAddPatient ? (
-            <Link
-              href="/dashboard/patients/register"
-              onClick={() => {
-                setIsOpen(false);
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
-                }
-              }}
-              className="h-10 w-10 flex items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-              title={isB2B ? "New Requisition (+)" : isCollectionCenter ? "Sample Entry (+)" : "Add Patient (+)"}
-            >
-              <Plus strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
-            </Link>
-          ) : null}
-        </div>
-      ) : canAddPatient || effectiveLocked ? (
-        <div className="px-3.5 pt-3.5 pb-2">
-          {effectiveLocked ? (
-            <Link
-              href="/dashboard/account/lab?tab=subscription"
-              onClick={() => setIsOpen(false)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-500/20 transition-colors cursor-pointer touch-manipulation"
-            >
-              <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Plan Expired · Locked</span>
-            </Link>
+        {/* Quick Action: Register Patient / Sample Entry */}
+        {collapsed ? (
+          <div className="px-2 pt-3 pb-2 flex justify-center">
+            {effectiveLocked ? (
+              <Link
+                href="/dashboard/account/lab?tab=subscription"
+                onClick={() => setIsOpen(false)}
+                className="h-10 w-10 flex items-center justify-center rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                title="Plan Expired · Locked"
+              >
+                <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
+              </Link>
+            ) : canAddPatient ? (
+              <Link
+                href="/dashboard/patients/register"
+                onClick={() => {
+                  setIsOpen(false);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
+                  }
+                }}
+                className="h-10 w-10 flex items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+                title={isB2B ? "New Requisition (+)" : isCollectionCenter ? "Sample Entry (+)" : "Add Patient (+)"}
+              >
+                <Plus strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
+              </Link>
+            ) : null}
+          </div>
+        ) : canAddPatient || effectiveLocked ? (
+          <div className="px-3.5 pt-3.5 pb-2">
+            {effectiveLocked ? (
+              <Link
+                href="/dashboard/account/lab?tab=subscription"
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-500/20 transition-colors cursor-pointer touch-manipulation"
+              >
+                <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Plan Expired · Locked</span>
+              </Link>
+            ) : (
+              <Link
+                href="/dashboard/patients/register"
+                onClick={() => {
+                  setIsOpen(false);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs active:scale-[0.99] transition-colors cursor-pointer touch-manipulation"
+              >
+                <Plus strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
+                <span suppressHydrationWarning>
+                  {isB2B
+                    ? "New Requisition"
+                    : isCollectionCenter
+                      ? "Sample Entry"
+                      : "Add Patient"}
+                </span>
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="pt-2" />
+        )}
+
+        {/* Subscription Locked Alert Banner in Sidebar */}
+        {effectiveLocked && (
+          collapsed ? (
+            <div className="px-2 py-1 flex justify-center">
+              <Link
+                href="/dashboard/account/lab?tab=subscription"
+                onClick={() => setIsOpen(false)}
+                className="h-9 w-9 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-600 flex items-center justify-center hover:bg-rose-500/25 transition-colors"
+                title="Plan Expired · Activate Plan Now"
+              >
+                <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
+              </Link>
+            </div>
           ) : (
-            <Link
-              href="/dashboard/patients/register"
-              onClick={() => {
-                setIsOpen(false);
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new CustomEvent("lis_reset_patient_registration"));
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs active:scale-[0.99] transition-colors cursor-pointer touch-manipulation"
-            >
-              <Plus strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
-              <span suppressHydrationWarning>
-                {isB2B
-                  ? "New Requisition"
+            <div className="mx-3.5 my-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs space-y-2">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-xs">
+                <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>Operations Locked</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-tight">
+                Trial or subscription expired. Please activate a plan to unlock all features.
+              </p>
+              <Link
+                href="/dashboard/account/lab?tab=subscription"
+                onClick={() => setIsOpen(false)}
+                className="w-full py-2 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors block text-center cursor-pointer touch-manipulation"
+              >
+                <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Activate Plan Now →</span>
+              </Link>
+            </div>
+          )
+        )}
+
+        {/* Nav */}
+        <nav
+          className={`flex-1 ${collapsed ? "px-2 py-3 space-y-1.5" : "px-3 py-2.5 space-y-0.5"} overflow-y-auto overscroll-contain`}
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          {!collapsed ? (
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {!isRoleResolved
+                ? "Portal"
+                : isB2B
+                  ? "B2B Partner Portal"
                   : isCollectionCenter
-                    ? "Sample Entry"
-                    : "Add Patient"}
+                    ? "Terminal Portal"
+                    : isReceptionist
+                      ? "Front Desk Portal"
+                      : effectiveLocked
+                        ? "Locked Navigation"
+                        : "Navigation"}
+            </p>
+          ) : (
+            <div className="w-8 h-px bg-border/60 mx-auto my-1" />
+          )}
+
+          {effectiveLocked && !collapsed && (
+            <Link
+              href="/dashboard/account/lab?tab=subscription"
+              onClick={() => setIsOpen(false)}
+              className="group relative flex items-center gap-3 px-3 py-2.5 rounded-md text-[13.5px] font-bold transition-colors bg-primary/10 text-primary border border-primary/30 mb-2 touch-manipulation"
+            >
+              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-[18px] w-[18px] text-primary shrink-0" />
+              <span className="flex-1">Lab Subscription</span>
+              <span className="text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-sm uppercase">
+                Active Screen
               </span>
             </Link>
           )}
-        </div>
-      ) : (
-        <div className="pt-2" />
-      )}
 
-      {/* Subscription Locked Alert Banner in Sidebar */}
-      {effectiveLocked && (
-        collapsed ? (
-          <div className="px-2 py-1 flex justify-center">
-            <Link
-              href="/dashboard/account/lab?tab=subscription"
-              onClick={() => setIsOpen(false)}
-              className="h-9 w-9 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-600 flex items-center justify-center hover:bg-rose-500/25 transition-colors"
-              title="Plan Expired · Activate Plan Now"
-            >
-              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
-            </Link>
-          </div>
-        ) : (
-          <div className="mx-3.5 my-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs space-y-2">
-            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-xs">
-              <Lock strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span>Operations Locked</span>
+          {!isRoleResolved ? (
+            <div className="space-y-2 px-1 py-2">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={i} className={`flex items-center gap-3 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"} rounded-md bg-muted/40`}>
+                  <div className="h-4 w-4 rounded-sm bg-muted shrink-0" />
+                  {!collapsed && <div className="h-3.5 bg-muted rounded-sm" style={{ width: `${55 + (i % 3) * 15}%` }} />}
+                </div>
+              ))}
             </div>
-            <p className="text-[11px] text-muted-foreground leading-tight">
-              Trial or subscription expired. Please activate a plan to unlock all features.
-            </p>
-            <Link
-              href="/dashboard/account/lab?tab=subscription"
-              onClick={() => setIsOpen(false)}
-              className="w-full py-2 px-3 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors block text-center cursor-pointer touch-manipulation"
-            >
-              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Activate Plan Now →</span>
-            </Link>
-          </div>
-        )
-      )}
+          ) : (
+            visibleNav.map((item) => {
+              if (collapsed) {
+                if (item.children) {
+                  const isChildActive = !effectiveLocked && item.children.some((c) => isActive(c.href));
+                  return (
+                    <div key={item.name} className="flex justify-center py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isTabletRail) {
+                            setIsOpen(true);
+                          } else {
+                            setIsCollapsed(false);
+                            try { localStorage.setItem("lis_sidebar_collapsed", "false"); } catch { }
+                          }
+                          setExpandedItem(item.name);
+                        }}
+                        className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer group relative ${isChildActive
+                            ? "bg-primary/15 text-primary font-semibold"
+                            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                          }`}
+                        title={`${item.name} (${item.children.length} sub-items)`}
+                        aria-label={item.name}
+                      >
+                        <item.icon strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
+                        {isChildActive && (
+                          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                }
 
-      {/* Nav */}
-      <nav
-        className={`flex-1 ${collapsed ? "px-2 py-3 space-y-1.5" : "px-3 py-2.5 space-y-0.5"} overflow-y-auto overscroll-contain`}
-        style={{ WebkitOverflowScrolling: "touch" }}
-      >
-        {!collapsed ? (
-          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {!isRoleResolved
-              ? "Portal"
-              : isB2B
-                ? "B2B Partner Portal"
-                : isCollectionCenter
-                  ? "Terminal Portal"
-                  : isReceptionist
-                    ? "Front Desk Portal"
-                    : effectiveLocked
-                      ? "Locked Navigation"
-                      : "Navigation"}
-          </p>
-        ) : (
-          <div className="w-8 h-px bg-border/60 mx-auto my-1" />
-        )}
-
-        {effectiveLocked && !collapsed && (
-          <Link
-            href="/dashboard/account/lab?tab=subscription"
-            onClick={() => setIsOpen(false)}
-            className="group relative flex items-center gap-3 px-3 py-2.5 rounded-md text-[13.5px] font-bold transition-colors bg-primary/10 text-primary border border-primary/30 mb-2 touch-manipulation"
-          >
-            <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-[18px] w-[18px] text-primary shrink-0" />
-            <span className="flex-1">Lab Subscription</span>
-            <span className="text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-sm uppercase">
-              Active Screen
-            </span>
-          </Link>
-        )}
-
-        {!isRoleResolved ? (
-          <div className="space-y-2 px-1 py-2">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className={`flex items-center gap-3 ${collapsed ? "justify-center p-2" : "px-3 py-2.5"} rounded-md bg-muted/40`}>
-                <div className="h-4 w-4 rounded-sm bg-muted shrink-0" />
-                {!collapsed && <div className="h-3.5 bg-muted rounded-sm" style={{ width: `${55 + (i % 3) * 15}%` }} />}
-              </div>
-            ))}
-          </div>
-        ) : (
-          visibleNav.map((item) => {
-            if (collapsed) {
-              if (item.children) {
-                const isChildActive = !effectiveLocked && item.children.some((c) => isActive(c.href));
+                const active = !effectiveLocked && isActive(item.href);
                 return (
                   <div key={item.name} className="flex justify-center py-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isTabletRail) {
-                          setIsOpen(true);
-                        } else {
-                          setIsCollapsed(false);
-                          try { localStorage.setItem("lis_sidebar_collapsed", "false"); } catch {}
-                        }
-                        setExpandedItem(item.name);
+                    <Link
+                      href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : item.href!}
+                      onClick={(e) => {
+                        if (effectiveLocked) handleLockedNavClick(e);
                       }}
-                      className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer group relative ${
-                        isChildActive
-                          ? "bg-primary/15 text-primary font-semibold"
+                      className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer relative ${active
+                          ? "bg-primary text-primary-foreground"
                           : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                      }`}
-                      title={`${item.name} (${item.children.length} sub-items)`}
+                        }`}
+                      title={item.name}
                       aria-label={item.name}
                     >
                       <item.icon strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
-                      {isChildActive && (
-                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary" />
+                      {active && (
+                        <span className="absolute -left-1 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-primary-foreground" />
+                      )}
+                    </Link>
+                  </div>
+                );
+              }
+
+              if (item.children) {
+                const isChildActive = !effectiveLocked && item.children.some((c) => isActive(c.href));
+                const isExpanded = !effectiveLocked && expandedItem === item.name;
+
+                return (
+                  <div
+                    key={item.name}
+                    className="space-y-1"
+                    onMouseEnter={() => handleMouseEnter(item.name)}
+                    onMouseLeave={() => handleMouseLeave(item.name)}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(item.name)}
+                      onTouchStart={() => {
+                        lastTouchTimeRef.current = Date.now();
+                      }}
+                      aria-expanded={isExpanded}
+                      className={`group w-full flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 cursor-pointer touch-manipulation select-none ${effectiveLocked
+                        ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
+                        : isChildActive
+                          ? "text-foreground font-semibold hover:bg-muted/50"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <item.icon
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                          className={`h-[18px] w-[18px] shrink-0 ${isChildActive ? "text-primary" : ""
+                            }`}
+                        />
+                        <span className="truncate">{item.name}</span>
+                      </div>
+                      {effectiveLocked ? (
+                        <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />
+                      ) : (
+                        <ChevronDown
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0 ${isExpanded ? "rotate-180 text-foreground" : "rotate-0"
+                            }`}
+                        />
                       )}
                     </button>
+
+                    <div
+                      className={`grid transition-all duration-200 ease-in-out ${isExpanded
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                        }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="pl-3 pr-1 space-y-0.5 border-l border-border ml-5 py-1">
+                          {item.children.map((child) => {
+                            const childActive = !effectiveLocked && isActive(child.href);
+                            return (
+                              <Link
+                                key={child.name}
+                                href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : child.href}
+                                onClick={(e) => {
+                                  if (effectiveLocked) handleLockedNavClick(e);
+                                  setIsOpen(false);
+                                }}
+                                className={`flex items-center justify-between px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors touch-manipulation ${effectiveLocked
+                                  ? "opacity-50 text-muted-foreground hover:opacity-80"
+                                  : childActive
+                                    ? "bg-primary/10 text-primary font-semibold"
+                                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full shrink-0 transition-colors ${childActive ? "bg-primary" : "bg-muted-foreground/40"
+                                      }`}
+                                  />
+                                  <span className="truncate">{child.name}</span>
+                                </div>
+                                {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3 w-3 text-rose-500/70" />}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 );
               }
 
               const active = !effectiveLocked && isActive(item.href);
               return (
-                <div key={item.name} className="flex justify-center py-0.5">
-                  <Link
-                    href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : item.href!}
-                    onClick={(e) => {
-                      if (effectiveLocked) handleLockedNavClick(e);
-                    }}
-                    className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer relative ${
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    }`}
-                    title={item.name}
-                    aria-label={item.name}
-                  >
-                    <item.icon strokeWidth={1.5} aria-hidden="true" className="h-5 w-5" />
-                    {active && (
-                      <span className="absolute -left-1 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-primary-foreground" />
-                    )}
-                  </Link>
-                </div>
-              );
-            }
-
-            if (item.children) {
-              const isChildActive = !effectiveLocked && item.children.some((c) => isActive(c.href));
-              const isExpanded = !effectiveLocked && expandedItem === item.name;
-
-              return (
-                <div
+                <Link
                   key={item.name}
-                  className="space-y-1"
-                  onMouseEnter={() => handleMouseEnter(item.name)}
-                  onMouseLeave={() => handleMouseLeave(item.name)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleToggle(item.name)}
-                    onTouchStart={() => {
-                      lastTouchTimeRef.current = Date.now();
-                    }}
-                    aria-expanded={isExpanded}
-                    className={`group w-full flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 cursor-pointer touch-manipulation select-none ${effectiveLocked
-                      ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
-                      : isChildActive
-                        ? "text-foreground font-semibold hover:bg-muted/50"
-                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                      }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <item.icon
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                        className={`h-[18px] w-[18px] shrink-0 ${isChildActive ? "text-primary" : ""
-                          }`}
-                      />
-                      <span className="truncate">{item.name}</span>
-                    </div>
-                    {effectiveLocked ? (
-                      <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />
-                    ) : (
-                      <ChevronDown
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                        className={`h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0 ${isExpanded ? "rotate-180 text-foreground" : "rotate-0"
-                          }`}
-                      />
-                    )}
-                  </button>
-
-                  <div
-                    className={`grid transition-all duration-200 ease-in-out ${isExpanded
-                      ? "grid-rows-[1fr] opacity-100"
-                      : "grid-rows-[0fr] opacity-0 pointer-events-none"
-                      }`}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="pl-3 pr-1 space-y-0.5 border-l border-border ml-5 py-1">
-                        {item.children.map((child) => {
-                          const childActive = !effectiveLocked && isActive(child.href);
-                          return (
-                            <Link
-                              key={child.name}
-                              href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : child.href}
-                              onClick={(e) => {
-                                if (effectiveLocked) handleLockedNavClick(e);
-                                setIsOpen(false);
-                              }}
-                              className={`flex items-center justify-between px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors touch-manipulation ${effectiveLocked
-                                ? "opacity-50 text-muted-foreground hover:opacity-80"
-                                : childActive
-                                  ? "bg-primary/10 text-primary font-semibold"
-                                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                                }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full shrink-0 transition-colors ${childActive ? "bg-primary" : "bg-muted-foreground/40"
-                                    }`}
-                                />
-                                <span className="truncate">{child.name}</span>
-                              </div>
-                              {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3 w-3 text-rose-500/70" />}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            const active = !effectiveLocked && isActive(item.href);
-            return (
-              <Link
-                key={item.name}
-                href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : item.href!}
-                onMouseEnter={handleNonExpandableMouseEnter}
-                onClick={(e) => {
-                  if (effectiveLocked) handleLockedNavClick(e);
-                  setIsOpen(false);
-                }}
-                className={`group relative flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 touch-manipulation select-none ${effectiveLocked
-                  ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
-                  : active
-                    ? "bg-accent text-accent-foreground font-semibold"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                  }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
-                  )}
-                  <item.icon
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                    className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""
-                      }`}
-                  />
-                  <span className="flex-1 truncate">{item.name}</span>
-                  {item.badge && (
-                    <span className="px-1.5 py-0.5 rounded-sm text-[11px] font-bold uppercase tracking-wide bg-primary text-primary-foreground">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />}
-              </Link>
-            );
-          }))}
-      </nav>
-
-      {/* Footer */}
-      {collapsed ? (
-        <div className="p-2 border-t border-border flex justify-center">
-          <button
-            type="button"
-            onClick={() => {
-              window.dispatchEvent(new CustomEvent("toggle-ai-guide"));
-            }}
-            className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isAiGuideOpen
-              ? "bg-primary text-primary-foreground"
-              : "bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25"
-              }`}
-            title="OnePath LIS AI Assistant & Guide"
-            aria-label="LIS AI Assistant"
-          >
-            <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        <div className="p-3 border-t border-border">
-          {/* LIS AI Assistant Button */}
-          <button
-            type="button"
-            onClick={() => {
-              window.dispatchEvent(new CustomEvent("toggle-ai-guide"));
-              if (typeof window !== "undefined" && window.innerWidth < 768) {
-                setIsOpen(false);
-              }
-            }}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-md border transition-colors duration-150 cursor-pointer group ${isAiGuideOpen
-              ? "bg-primary text-primary-foreground border-primary"
-              : "bg-primary/5 hover:bg-primary/10 border-primary/25 text-foreground"
-              }`}
-            title="OnePath LIS AI Assistant & Guide"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${isAiGuideOpen
-                  ? "bg-white/20 text-white"
-                  : "bg-primary text-primary-foreground"
-                  }`}
-              >
-                <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex flex-col text-left leading-tight min-w-0">
-                <span className="text-xs font-semibold truncate">LIS AI Assistant</span>
-                <span
-                  className={`text-[11px] font-medium truncate ${isAiGuideOpen ? "text-primary-foreground/85" : "text-muted-foreground"
+                  href={effectiveLocked ? "/dashboard/account/lab?tab=subscription" : item.href!}
+                  onMouseEnter={handleNonExpandableMouseEnter}
+                  onClick={(e) => {
+                    if (effectiveLocked) handleLockedNavClick(e);
+                    setIsOpen(false);
+                  }}
+                  className={`group relative flex items-center justify-between px-3 py-2 rounded-md text-[13.5px] font-medium transition-colors duration-150 touch-manipulation select-none ${effectiveLocked
+                    ? "opacity-50 hover:opacity-80 text-muted-foreground hover:bg-muted/40 cursor-not-allowed"
+                    : active
+                      ? "bg-accent text-accent-foreground font-semibold"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     }`}
                 >
-                  {isAiGuideOpen ? "Click to Close" : "Interactive Lab Guide"}
-                </span>
-              </div>
-            </div>
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded-sm font-semibold shrink-0 transition-colors ${isAiGuideOpen
-                ? "bg-white/20 text-white"
-                : "bg-primary text-primary-foreground group-hover:bg-primary/90"
+                  <div className="flex items-center gap-3 min-w-0">
+                    {active && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
+                    )}
+                    <item.icon
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""
+                        }`}
+                    />
+                    <span className="flex-1 truncate">{item.name}</span>
+                    {item.badge && (
+                      <span className="px-1.5 py-0.5 rounded-sm text-[11px] font-bold uppercase tracking-wide bg-primary text-primary-foreground">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  {effectiveLocked && <Lock strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5 text-rose-500/70" />}
+                </Link>
+              );
+            }))}
+        </nav>
+
+        {/* Footer */}
+        {collapsed ? (
+          <div className="p-2 border-t border-border flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("toggle-ai-guide"));
+              }}
+              className={`h-10 w-10 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isAiGuideOpen
+                ? "bg-primary text-primary-foreground"
+                : "bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25"
                 }`}
+              title="OnePath LIS AI Assistant & Guide"
+              aria-label="LIS AI Assistant"
             >
-              {isAiGuideOpen ? "Active" : "Ask AI"}
-            </span>
-          </button>
-        </div>
-      )}
-    </aside>
+              <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="p-3 border-t border-border">
+            {/* LIS AI Assistant Button */}
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("toggle-ai-guide"));
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  setIsOpen(false);
+                }
+              }}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-md border transition-colors duration-150 cursor-pointer group ${isAiGuideOpen
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-primary/5 hover:bg-primary/10 border-primary/25 text-foreground"
+                }`}
+              title="OnePath LIS AI Assistant & Guide"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-7 h-7 rounded-sm flex items-center justify-center shrink-0 ${isAiGuideOpen
+                    ? "bg-white/20 text-white"
+                    : "bg-primary text-primary-foreground"
+                    }`}
+                >
+                  <Sparkles strokeWidth={1.5} aria-hidden="true" className="h-3.5 w-3.5" />
+                </div>
+                <div className="flex flex-col text-left leading-tight min-w-0">
+                  <span className="text-xs font-semibold truncate">LIS AI Assistant</span>
+                  <span
+                    className={`text-[11px] font-medium truncate ${isAiGuideOpen ? "text-primary-foreground/85" : "text-muted-foreground"
+                      }`}
+                  >
+                    {isAiGuideOpen ? "Click to Close" : "Interactive Lab Guide"}
+                  </span>
+                </div>
+              </div>
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-sm font-semibold shrink-0 transition-colors ${isAiGuideOpen
+                  ? "bg-white/20 text-white"
+                  : "bg-primary text-primary-foreground group-hover:bg-primary/90"
+                  }`}
+              >
+                {isAiGuideOpen ? "Active" : "Ask AI"}
+              </span>
+            </button>
+          </div>
+        )}
+      </aside>
     );
   };
 

@@ -49,7 +49,13 @@ import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { hasPermission } from "@/lib/permissions";
 import { ALL_DESIGNATIONS } from "@/lib/report-settings";
 import { BarcodeSVG } from "@/components/barcode-svg";
-import { printBarcodeLabels } from "@/lib/print-barcode";
+import {
+  printBarcodeLabels,
+  getSavedThermalLabelPreset,
+  saveThermalLabelPreset,
+  THERMAL_LABEL_PRESETS,
+  type ThermalLabelPresetId,
+} from "@/lib/print-barcode";
 import { FullscreenPrintReportModal } from "@/components/fullscreen-print-report-modal";
 import { DateFilterRibbon } from "@/components/date-filter-ribbon";
 import { getTodayStr, getYesterdayStr, getRecordLocalDate, shiftDate as calcShiftDate } from "@/lib/date-utils";
@@ -405,6 +411,11 @@ export default function PatientsPage() {
   }, []);
 
   const [barcodeModalPatient, setBarcodeModalPatient] = useState<Patient | null>(null);
+  const [thermalPreset, setThermalPreset] = useState<ThermalLabelPresetId>("50x25");
+  useEffect(() => {
+    const saved = getSavedThermalLabelPreset();
+    setThermalPreset(saved && saved !== "a4" ? saved : "50x25");
+  }, []);
   const [copiedBarcode, setCopiedBarcode] = useState<string | null>(null);
   const [deleteBillDialog, setDeleteBillDialog] = useState<{
     isOpen: boolean;
@@ -1030,7 +1041,7 @@ export default function PatientsPage() {
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                     <th className="px-5 py-3.5">Patient Details</th>
-                    <th className="px-5 py-3.5">PID / ID</th>
+                    <th className="px-5 py-3.5">Report ID</th>
                     <th className="px-5 py-3.5">Barcode</th>
                     <th className="px-5 py-3.5">Referred By</th>
                     <th className="px-5 py-3.5">Collection Point</th>
@@ -1092,7 +1103,7 @@ export default function PatientsPage() {
               <thead>
                 <tr className="border-b border-border/80 bg-muted/30 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
                   <th className="px-5 py-3.5">Patient Details</th>
-                  <th className="px-5 py-3.5">PID / ID</th>
+                  <th className="px-5 py-3.5">Report ID</th>
                   <th className="px-5 py-3.5">Barcode</th>
                   <th className="px-5 py-3.5">Referred By</th>
                   <th className="px-5 py-3.5">Collection Point</th>
@@ -1102,7 +1113,7 @@ export default function PatientsPage() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {currentRows.map((patient: any) => {
-                  const patId = patient.custom_id || patient.customId || "N/A";
+                  const reportDisplayId = patient.reports?.[0]?.custom_id || patient.reports?.[0]?.customId || "—";
                   const patName = formatPatientListDisplayName(patient.name, patient.designation);
                   const patGender = patient.gender || "Male";
                   const patAge = patient.age;
@@ -1149,7 +1160,7 @@ export default function PatientsPage() {
                         </div>
                       </td>
                       <td className="px-5 py-3 font-mono tabular-nums">
-                        <div className="font-semibold text-primary">{patId}</div>
+                        <div className="font-semibold text-primary whitespace-nowrap">{reportDisplayId}</div>
                         {(patient.is_abha_verified || patient.isAbhaVerified || patient.abha_number || patient.abhaNumber) && (
                           <div
                             className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25 tracking-wide"
@@ -1823,18 +1834,22 @@ export default function PatientsPage() {
                         <button
                           type="button"
                           onClick={() => {
+                            const rep = viewPatient?.reports?.[0];
+                            const preset = thermalPreset === "a4" ? "50x25" : thermalPreset;
                             printBarcodeLabels({
                               labels: [{
                                 code: viewPatient.vial_barcode!,
                                 patientName: viewPatient.name,
                                 patientAge: viewPatient.age,
                                 patientGender: viewPatient.gender,
-                                patientId: viewPatient.custom_id || viewPatient.customId,
+                                patientId: rep?.custom_id || rep?.customId || viewPatient.custom_id || viewPatient.customId,
                                 refDoctor: viewPatient.ref_doctor || viewPatient.refDoctor,
                                 collectionCenter: viewPatient.collected_at || viewPatient.collectedAt,
                               }],
                               copiesPerLabel: 1,
-                              sheetTitle: `Barcode - ${viewPatient.name || "Patient"}`,
+                              mode: "thermal",
+                              thermalPreset: preset,
+                              sheetTitle: `Thermal Barcode - ${viewPatient.name || "Patient"}`,
                             });
                           }}
                           className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
@@ -1881,6 +1896,8 @@ export default function PatientsPage() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      const rep = viewPatient?.reports?.[0];
+                                      const preset = thermalPreset === "a4" ? "50x25" : thermalPreset;
                                       printBarcodeLabels({
                                         labels: [{
                                           code: tube.code,
@@ -1890,12 +1907,14 @@ export default function PatientsPage() {
                                           patientName: viewPatient.name,
                                           patientAge: viewPatient.age,
                                           patientGender: viewPatient.gender,
-                                          patientId: viewPatient.custom_id || viewPatient.customId,
+                                          patientId: rep?.custom_id || rep?.customId || viewPatient.custom_id || viewPatient.customId,
                                           refDoctor: viewPatient.ref_doctor || viewPatient.refDoctor,
                                           collectionCenter: viewPatient.collected_at || viewPatient.collectedAt,
                                         }],
                                         copiesPerLabel: 1,
-                                        sheetTitle: `${tube.tubeType} Barcode - ${viewPatient.name || "Patient"}`,
+                                        mode: "thermal",
+                                        thermalPreset: preset,
+                                        sheetTitle: `${tube.tubeType} Thermal Barcode - ${viewPatient.name || "Patient"}`,
                                       });
                                     }}
                                     className="p-1 text-muted-foreground hover:text-primary transition-colors cursor-pointer"
@@ -2071,6 +2090,8 @@ export default function PatientsPage() {
                               <button
                                 type="button"
                                 onClick={() => {
+                                  const rep = barcodeModalPatient?.reports?.[0];
+                                  const preset = thermalPreset === "a4" ? "50x25" : thermalPreset;
                                   printBarcodeLabels({
                                     labels: [{
                                       code: tube.code,
@@ -2080,16 +2101,18 @@ export default function PatientsPage() {
                                       patientName: patientName,
                                       patientAge: patientAge,
                                       patientGender: patientGender,
-                                      patientId: patientId,
+                                      patientId: rep?.custom_id || rep?.customId || patientId,
                                       refDoctor: refDoctor,
                                       collectionCenter: collectionPoint,
                                     }],
                                     copiesPerLabel: 1,
-                                    sheetTitle: `${tube.tubeType} Barcode - ${patientName}`,
+                                    mode: "thermal",
+                                    thermalPreset: preset,
+                                    sheetTitle: `${tube.tubeType} Thermal Barcode - ${patientName}`,
                                   });
                                 }}
-                                className="px-2.5 py-1.5 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs shrink-0"
-                                title={`Print this ${tube.tubeType} Barcode sticker (formatted for 3-across A4 top)`}
+                                className="px-2.5 py-1.5 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                title={`Print ${tube.tubeType} thermal barcode label (${thermalPreset})`}
                               >
                                 <Printer className="h-3.5 w-3.5" />
                                 <span>Print</span>
@@ -2152,8 +2175,24 @@ export default function PatientsPage() {
                 {/* Modal Footer (Spacious Horizontal Controls) */}
                 <div className="px-5 sm:px-7 py-4 border-t border-border/80 bg-muted/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>All barcodes are synchronized for laboratory analyzer integration &amp; LIS tracking.</span>
+                    <Printer className="h-4 w-4 text-primary shrink-0" />
+                    <span className="font-medium text-foreground">Thermal Label Size:</span>
+                    <select
+                      aria-label="Thermal barcode label size"
+                      value={thermalPreset === "a4" ? "50x25" : thermalPreset}
+                      onChange={(e) => {
+                        const val = e.target.value as ThermalLabelPresetId;
+                        setThermalPreset(val);
+                        saveThermalLabelPreset(val);
+                      }}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground outline-none cursor-pointer"
+                    >
+                      {THERMAL_LABEL_PRESETS.filter((p) => p.mode === "thermal").map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-wrap">
@@ -2161,6 +2200,8 @@ export default function PatientsPage() {
                       <button
                         type="button"
                         onClick={() => {
+                          const rep = barcodeModalPatient?.reports?.[0];
+                          const preset = thermalPreset === "a4" ? "50x25" : thermalPreset;
                           printBarcodeLabels({
                             labels: vialList.map((t) => ({
                               code: t.code,
@@ -2170,16 +2211,18 @@ export default function PatientsPage() {
                               patientName: patientName,
                               patientAge: patientAge,
                               patientGender: patientGender,
-                              patientId: patientId,
+                              patientId: rep?.custom_id || rep?.customId || patientId,
                               refDoctor: refDoctor,
                               collectionCenter: collectionPoint,
                             })),
                             copiesPerLabel: 1,
-                            sheetTitle: `All Specimen Barcodes - ${patientName}`,
+                            mode: "thermal",
+                            thermalPreset: preset,
+                            sheetTitle: `All Thermal Barcodes - ${patientName}`,
                           });
                         }}
-                        className="px-4 py-2 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-                        title="Print all specimen tube barcode stickers (3-across on A4 top)"
+                        className="px-4 py-2 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                        title={`Print all specimen barcode stickers on thermal label (${thermalPreset})`}
                       >
                         <Printer className="h-3.5 w-3.5" />
                         <span>Print All Barcodes ({vialList.length})</span>

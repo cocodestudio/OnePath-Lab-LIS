@@ -38,6 +38,7 @@ import Building2 from "@icons-d2/react/icons/buildings-2-linear";
 import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { InvoiceSheet, type InvoiceData } from "@/components/invoice-sheet";
 import { normalizeBillSettings, defaultBillLayoutSettings, type BillLayoutSettings } from "@/lib/bill-settings";
@@ -70,6 +71,8 @@ interface B2bClient {
 interface PatientRecord {
   id: string;
   custom_id: string;
+  report_custom_id?: string | null;
+  reports?: Array<{ id?: string; custom_id?: string | null }>;
   name: string;
   age: number;
   gender: string;
@@ -106,9 +109,15 @@ export default function B2bSalesPage() {
   const [partnerType, setPartnerType] = useState<"B2B" | "COLLECTION_CENTER">("B2B");
   const [activeViewMode, setActiveViewMode] = useState<"SALES" | "CLOSING">("SALES");
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
+  const [dropdownSearch, setDropdownSearch] = useState("");
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
-  const [clients, setClients] = useState<B2bClient[]>([]);
+  const [b2bClients, setB2bClients] = useState<B2bClient[]>([]);
+  const [ccClients, setCcClients] = useState<B2bClient[]>([]);
+  const clients = useMemo(
+    () => (partnerType === "COLLECTION_CENTER" ? ccClients : b2bClients),
+    [partnerType, b2bClients, ccClients]
+  );
   const [selectedB2bId, setSelectedB2bId] = useState<string>("");
   const [period, setPeriod] = useState<"all" | "today" | "this_month" | "custom">("all");
   const [fromDate, setFromDate] = useState("");
@@ -165,10 +174,11 @@ export default function B2bSalesPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handlePartnerTypeChange = (newType: "B2B" | "COLLECTION_CENTER") => {
+  const handleSelectAccount = (newType: "B2B" | "COLLECTION_CENTER", clientId = "") => {
     setPartnerType(newType);
-    setSelectedB2bId("");
+    setSelectedB2bId(clientId);
     setPage(1);
+    setDropdownSearch("");
     setIsTypeDropdownOpen(false);
   };
 
@@ -195,25 +205,29 @@ export default function B2bSalesPage() {
     fetchLab();
   }, []);
 
-  // Fetch clients belonging to this LIS Diagnostic Lab (B2B or Collection Centers)
+  // Fetch both B2B partners & Collection Centres for unified top account dropdown
   const fetchClients = useCallback(async () => {
     setIsLoadingClients(true);
     try {
-      const res = await fetchFromLaravel(`/b2b/clients?type=${partnerType}`, { skipCache: true });
-      if (res && res.status === "success" && Array.isArray(res.data)) {
-        setClients(res.data);
-      } else if (Array.isArray(res)) {
-        setClients(res);
-      } else {
-        setClients([]);
-      }
+      const [b2bRes, ccRes] = await Promise.all([
+        fetchFromLaravel("/b2b/clients?type=B2B", { skipCache: true }),
+        fetchFromLaravel("/b2b/clients?type=COLLECTION_CENTER", { skipCache: true }),
+      ]);
+      const parseList = (res: any): B2bClient[] => {
+        if (res && res.status === "success" && Array.isArray(res.data)) return res.data;
+        if (Array.isArray(res)) return res;
+        return [];
+      };
+      setB2bClients(parseList(b2bRes));
+      setCcClients(parseList(ccRes));
     } catch (err) {
       console.error("Failed to load clients:", err);
-      setClients([]);
+      setB2bClients([]);
+      setCcClients([]);
     } finally {
       setIsLoadingClients(false);
     }
-  }, [partnerType]);
+  }, []);
 
   // Fetch sales records & summary metrics
   const fetchSales = useCallback(async () => {
@@ -481,9 +495,23 @@ export default function B2bSalesPage() {
 
   const selectedClient = clients.find((c) => String(c.id) === String(selectedB2bId));
 
-  const totalAllSales = clients.reduce((acc, c) => acc + (Number(c.total_sales) || 0), 0);
-  const totalAllTodaySales = clients.reduce((acc, c) => acc + (Number(c.today_sales) || 0), 0);
-  const totalAllPatients = clients.reduce((acc, c) => acc + (Number(c.total_patients) || 0), 0);
+  const filteredDropdownB2b = useMemo(() => {
+    const q = dropdownSearch.trim().toLowerCase();
+    if (!q) return b2bClients;
+    return b2bClients.filter((c) =>
+      `${c.lab_name || ""} ${c.name || ""} ${c.phone || ""} ${c.rate_list_name || ""} ${c.rate_tier || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [b2bClients, dropdownSearch]);
+
+  const filteredDropdownCc = useMemo(() => {
+    const q = dropdownSearch.trim().toLowerCase();
+    if (!q) return ccClients;
+    return ccClients.filter((c) =>
+      `${c.lab_name || ""} ${c.name || ""} ${c.phone || ""}`.toLowerCase().includes(q)
+    );
+  }, [ccClients, dropdownSearch]);
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -491,84 +519,182 @@ export default function B2bSalesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-              {partnerType === "COLLECTION_CENTER" ? <Store className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
+            <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+              {partnerType === "COLLECTION_CENTER" ? <Store className="h-4.5 w-4.5" /> : <Briefcase className="h-4.5 w-4.5" />}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
               {partnerType === "COLLECTION_CENTER" ? "Collection Centres & Sales" : "B2B Clients & Sales"}
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             {partnerType === "COLLECTION_CENTER"
-              ? "Overview of all your registered collection centres, patient investigations, daily/monthly volumes, and MRP billing records."
-              : "Overview of all your registered B2B clients, assigned rate tiers, today's and monthly sales volumes, and patient investigations."}
+              ? "Overview of registered collection centres, patient investigations, and MRP billing records."
+              : "Overview of registered B2B partners, assigned rate tiers, and patient investigations."}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* Partner Type Dropdown (B2B Partners vs Collection Centers) */}
+          {/* Unified Account & Partner Dropdown (All B2B Users & All Collection Centres) */}
           <div className="relative" ref={typeDropdownRef}>
             <button
               type="button"
-              onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-primary/30 bg-primary/5 hover:bg-primary/10 text-foreground text-xs font-bold transition-all shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40"
+              onClick={() => setIsTypeDropdownOpen((prev) => !prev)}
+              className="inline-flex items-center justify-between gap-2 min-w-[200px] max-w-[290px] px-3.5 py-2 rounded-lg border border-border bg-background hover:bg-muted/60 text-foreground text-xs font-medium transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30"
               aria-expanded={isTypeDropdownOpen}
             >
-              {partnerType === "B2B" ? (
-                <>
-                  <Building2 className="h-4 w-4 text-primary" />
-                  <span>B2B Partners</span>
-                </>
-              ) : (
-                <>
-                  <Store className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Collection Centres</span>
-                </>
-              )}
-              <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${isTypeDropdownOpen ? "rotate-180" : ""}`} />
+              <div className="flex items-center gap-2 min-w-0">
+                {partnerType === "B2B" ? (
+                  <Building2 className="h-4 w-4 text-primary shrink-0" />
+                ) : (
+                  <Store className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                )}
+                <span className="truncate">
+                  {selectedClient
+                    ? selectedClient.lab_name || selectedClient.name
+                    : partnerType === "B2B"
+                    ? "All B2B Partners"
+                    : "All Collection Centres"}
+                </span>
+              </div>
+              <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform duration-150 ${isTypeDropdownOpen ? "rotate-180" : ""}`} />
             </button>
 
             {isTypeDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-60 rounded-xl border border-border bg-popover shadow-lg p-1.5 z-50">
-                <button
-                  type="button"
-                  onClick={() => handlePartnerTypeChange("B2B")}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${partnerType === "B2B"
-                      ? "bg-primary/10 text-primary font-bold"
-                      : "text-foreground hover:bg-muted font-medium"
-                    }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                      <Building2 className="h-3.5 w-3.5" />
-                    </div>
-                    <div>
-                      <div className="font-bold">B2B Partners</div>
-                      <div className="text-[11px] text-muted-foreground">Wholesale rate tiers & labs</div>
-                    </div>
+              <div className="absolute right-0 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover shadow-xl z-50 overflow-hidden">
+                {/* Quick Filter Inside Dropdown */}
+                <div className="p-2 border-b border-border bg-muted/20">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                    <input
+                      type="text"
+                      value={dropdownSearch}
+                      onChange={(e) => setDropdownSearch(e.target.value)}
+                      placeholder="Filter B2B or collection centres"
+                      className="w-full h-8 pl-8 pr-7 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+                    />
+                    {dropdownSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setDropdownSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </div>
-                  {partnerType === "B2B" && <Check className="h-4 w-4 text-primary" />}
-                </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => handlePartnerTypeChange("COLLECTION_CENTER")}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer mt-1 ${partnerType === "COLLECTION_CENTER"
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold"
-                      : "text-foreground hover:bg-muted font-medium"
-                    }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-7 w-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                      <Store className="h-3.5 w-3.5" />
+                <div className="max-h-80 overflow-y-auto p-1.5 space-y-2">
+                  {/* B2B Partners Group */}
+                  <div>
+                    <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground flex items-center justify-between">
+                      <span>B2B Partners</span>
+                      <span className="font-mono tabular-nums">{b2bClients.length}</span>
                     </div>
-                    <div>
-                      <div className="font-bold">Collection Centres</div>
-                      <div className="text-[11px] text-muted-foreground">Direct collection branches & MRP</div>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectAccount("B2B", "")}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                        partnerType === "B2B" && selectedB2bId === ""
+                          ? "bg-primary/10 text-primary font-semibold"
+                          : "text-foreground hover:bg-muted font-medium"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                        <span className="truncate">All B2B Partners ({b2bClients.length})</span>
+                      </div>
+                      {partnerType === "B2B" && selectedB2bId === "" && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                    </button>
+
+                    {filteredDropdownB2b.map((c) => {
+                      const isActive = partnerType === "B2B" && String(c.id) === String(selectedB2bId);
+                      return (
+                        <button
+                          key={`b2b-${c.id}`}
+                          type="button"
+                          onClick={() => handleSelectAccount("B2B", String(c.id))}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer mt-0.5 ${
+                            isActive
+                              ? "bg-primary/10 text-primary font-semibold"
+                              : "text-foreground hover:bg-muted font-medium"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate">{c.lab_name || c.name}</div>
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {c.name} · {c.rate_list_name || `Tier: ${c.rate_tier || "HIGH"}`}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                              {c.total_patients || 0} pts
+                            </span>
+                            {isActive && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                  {partnerType === "COLLECTION_CENTER" && <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
-                </button>
+
+                  <div className="border-t border-border/70" />
+
+                  {/* Collection Centres Group */}
+                  <div>
+                    <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground flex items-center justify-between">
+                      <span>Collection Centres</span>
+                      <span className="font-mono tabular-nums">{ccClients.length}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectAccount("COLLECTION_CENTER", "")}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                        partnerType === "COLLECTION_CENTER" && selectedB2bId === ""
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold"
+                          : "text-foreground hover:bg-muted font-medium"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Store className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate">All Collection Centres ({ccClients.length})</span>
+                      </div>
+                      {partnerType === "COLLECTION_CENTER" && selectedB2bId === "" && (
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {filteredDropdownCc.map((c) => {
+                      const isActive = partnerType === "COLLECTION_CENTER" && String(c.id) === String(selectedB2bId);
+                      return (
+                        <button
+                          key={`cc-${c.id}`}
+                          type="button"
+                          onClick={() => handleSelectAccount("COLLECTION_CENTER", String(c.id))}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors cursor-pointer mt-0.5 ${
+                            isActive
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold"
+                              : "text-foreground hover:bg-muted font-medium"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate">{c.lab_name || c.name}</div>
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {c.name} {c.phone ? `· ${c.phone}` : ""}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                              {c.total_patients || 0} pts
+                            </span>
+                            {isActive && <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -629,275 +755,73 @@ export default function B2bSalesPage() {
         <B2bMonthlyClosing initialPartnerId={selectedB2bId} />
       ) : (
         <>
-      {/* ── KPI Metric Cards (4 Cards) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Sales */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {selectedClient
-                ? `${selectedClient.lab_name || selectedClient.name} Sales`
-                : partnerType === "COLLECTION_CENTER"
-                  ? "Total Collection Centre Sales"
-                  : "Total All B2B Sales"}{" "}
-              ({period === "all" ? "All Time" : period === "today" ? "Today" : period === "this_month" ? "This Month" : "Custom"})
-            </span>
-            {isLoadingSales ? (
-              <div className="h-8 w-32 rounded-lg bg-muted mt-1 mb-0.5" />
-            ) : (
-              <div className="text-2xl font-bold text-foreground tabular-nums">
-                {formatCurrency(summary.total_sales)}
-              </div>
-            )}
-            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-              <Sparkles className="h-3 w-3" />
-              <span>
-                {selectedClient
-                  ? partnerType === "COLLECTION_CENTER" ? "Centre MRP rates realized" : `Tier: ${selectedClient.rate_tier || "HIGH"} Rate Applied`
-                  : partnerType === "COLLECTION_CENTER" ? "Collection centre volume realized" : "Assigned B2B rates realized"}
-              </span>
-            </p>
-          </div>
-          <div className="h-11 w-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Total Patients */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {selectedClient ? "Client's Patients" : "Total Patients Intake"}
-            </span>
-            {isLoadingSales ? (
-              <div className="h-8 w-16 rounded-lg bg-muted mt-1 mb-0.5" />
-            ) : (
-              <div className="text-2xl font-bold text-foreground tabular-nums">
-                {summary.total_patients}
-              </div>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              {selectedClient
-                ? `Registered by ${selectedClient.lab_name || selectedClient.name}`
-                : partnerType === "COLLECTION_CENTER" ? "Registered by collection centres" : "Registered by B2B clients"}
-            </p>
-          </div>
-          <div className="h-11 w-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Users className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Total MRP */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Total MRP
-            </span>
-            {isLoadingSales ? (
-              <div className="h-8 w-28 rounded-lg bg-muted mt-1 mb-0.5" />
-            ) : (
-              <div className="text-2xl font-bold text-foreground tabular-nums">
-                {formatCurrency(summary.total_mrp || 0)}
-              </div>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              Cumulative catalog MRP
-            </p>
-          </div>
-          <div className="h-11 w-11 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-            <IndianRupee className="h-5 w-5" />
-          </div>
-        </div>
-
-        {/* Active Partners / Centres */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              {partnerType === "COLLECTION_CENTER" ? "Active Collection Centres" : "Active B2B Partners"}
-            </span>
-            {isLoadingClients ? (
-              <div className="h-8 w-14 rounded-lg bg-muted mt-1 mb-0.5" />
-            ) : (
-              <div className="text-2xl font-bold text-foreground tabular-nums">
-                {clients.length}
-              </div>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              Associated with your lab
-            </p>
-          </div>
-          <div className="h-11 w-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            {partnerType === "COLLECTION_CENTER" ? <Store className="h-5 w-5" /> : <Building className="h-5 w-5" />}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Client / Center Selector Carousel / Strip ── */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            {partnerType === "COLLECTION_CENTER" ? (
-              <>
-                <Store className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Select Collection Centre to Inspect Sales:</span>
-              </>
-            ) : (
-              <>
-                <Building className="h-3.5 w-3.5 text-primary" />
-                <span>Select B2B Partner to Inspect Sales:</span>
-              </>
-            )}
-          </h3>
-        </div>
-
-        <div className="flex items-stretch gap-3 overflow-x-auto pb-2 scrollbar-thin">
-          {isLoadingClients ? (
-            Array.from({ length: 4 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="min-w-[240px] max-w-[280px] p-3.5 rounded-2xl border border-border/80 bg-card shimmer-card-pulse flex flex-col justify-between shrink-0 min-h-[175px]"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="h-4 w-20 rounded-full shimmer-gradient" />
-                    <div className="h-4 w-16 rounded-full shimmer-gradient" />
-                  </div>
-                  <div className="h-4 w-36 rounded shimmer-gradient mt-2.5" />
-                  <div className="h-3 w-24 rounded shimmer-gradient" />
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-border/60 space-y-2">
-                  <div className="flex justify-between">
-                    <div className="h-3 w-20 rounded shimmer-gradient" />
-                    <div className="h-3 w-16 rounded shimmer-gradient" />
-                  </div>
-                  <div className="flex justify-between">
-                    <div className="h-3 w-18 rounded shimmer-gradient" />
-                    <div className="h-3 w-14 rounded shimmer-gradient" />
-                  </div>
-                  <div className="flex justify-between">
-                    <div className="h-3 w-20 rounded shimmer-gradient" />
-                    <div className="h-3 w-8 rounded shimmer-gradient" />
-                  </div>
-                </div>
-              </div>
-            ))
+      {/* ── KPI Summary Strip (Clean Clinical Hierarchy) ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="rounded-xl border border-border bg-card p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">
+            {selectedClient
+              ? `${selectedClient.lab_name || selectedClient.name} Sales`
+              : partnerType === "COLLECTION_CENTER"
+                ? "Collection Centre Sales"
+                : "Total B2B Sales"}{" "}
+            ({period === "all" ? "All Time" : period === "today" ? "Today" : period === "this_month" ? "This Month" : "Custom"})
+          </span>
+          {isLoadingSales ? (
+            <Skeleton className="h-7 w-28 rounded-md mt-2 mb-1" />
           ) : (
-            <>
-              {/* All Partners / Centers Card */}
-              <button
-                onClick={() => {
-                  setSelectedB2bId("");
-                  setPage(1);
-                }}
-                className={`min-w-[240px] max-w-[280px] text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between shrink-0 ${selectedB2bId === ""
-                    ? "bg-primary/10 border-primary shadow-xs ring-2 ring-primary/20"
-                    : "bg-card border-border/80 hover:bg-muted/50"
-                  }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/20 text-primary">
-                      {partnerType === "COLLECTION_CENTER" ? "All Centres" : "All Partners"}
-                    </span>
-                    <span className="text-xs font-bold text-foreground font-mono">
-                      {clients.length} {partnerType === "COLLECTION_CENTER" ? "Centres" : "Clients"}
-                    </span>
-                  </div>
-                  <h4 className="font-bold text-sm text-foreground mt-2">
-                    {partnerType === "COLLECTION_CENTER" ? "All Centres Combined" : "All B2B Combined"}
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    {partnerType === "COLLECTION_CENTER" ? "Consolidated MRP & patients" : "Consolidated sales & patients"}
-                  </p>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-border/60 space-y-1 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-muted-foreground">Total Sales:</span>
-                    <span className="font-bold text-foreground font-mono">
-                      {formatCurrency(totalAllSales)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-muted-foreground">Today Sales:</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                      {formatCurrency(totalAllTodaySales)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-muted-foreground">Total Patients:</span>
-                    <span className="font-semibold text-foreground">{totalAllPatients}</span>
-                  </div>
-                </div>
-              </button>
-
-              {/* Individual B2B Client Cards */}
-              {clients.map((c) => {
-                const isSelected = String(c.id) === String(selectedB2bId);
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => {
-                      setSelectedB2bId(String(c.id));
-                      setPage(1);
-                    }}
-                    className={`min-w-[240px] max-w-[280px] text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between shrink-0 ${isSelected
-                        ? "bg-primary/10 border-primary shadow-xs ring-2 ring-primary/20"
-                        : "bg-card border-border/80 hover:bg-muted/50"
-                      }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full ${c.rate_list_name
-                            ? "bg-primary/10 text-primary border border-primary/20"
-                            : c.rate_tier === "LOW"
-                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                              : c.rate_tier === "MEDIUM"
-                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                          }`}>
-                          {c.rate_list_name ? c.rate_list_name : `Tier: ${c.rate_tier || "HIGH"}`}
-                        </span>
-                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-mono">
-                          ₹{c.today_sales || 0} today
-                        </span>
-                      </div>
-
-                      <h4 className="font-bold text-sm text-foreground mt-2 truncate" title={c.lab_name || c.name}>
-                        {c.lab_name || c.name}
-                      </h4>
-                      <p className="text-[11px] text-muted-foreground truncate">
-                        {c.name} {c.phone ? `· ${c.phone}` : ""}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-border/60 space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-muted-foreground font-semibold">Wallet Balance:</span>
-                        <span className={`font-bold font-mono ${Number(c.wallet_balance) <= 0
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
-                          }`}>
-                          {formatCurrency(c.wallet_balance || 0)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-muted-foreground font-semibold">Total Sales:</span>
-                        <span className="font-bold text-foreground font-mono">{formatCurrency(c.total_sales || 0)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-muted-foreground">Month Sales:</span>
-                        <span className="font-bold text-foreground font-mono">{formatCurrency(c.month_sales || 0)}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-muted-foreground">Total Patients:</span>
-                        <span className="font-semibold text-foreground">{c.total_patients || 0}</span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </>
+            <div className="text-xl sm:text-2xl font-semibold text-foreground font-mono tabular-nums mt-1.5">
+              {formatCurrency(summary.total_sales)}
+            </div>
           )}
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
+            {selectedClient
+              ? partnerType === "COLLECTION_CENTER" ? "Centre MRP rates realized" : `Tier: ${selectedClient.rate_tier || "HIGH"} applied`
+              : partnerType === "COLLECTION_CENTER" ? "Centre MRP volume" : "Assigned B2B rates"}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">
+            {selectedClient ? "Partner Patients" : "Total Patients"}
+          </span>
+          {isLoadingSales ? (
+            <Skeleton className="h-7 w-16 rounded-md mt-2 mb-1" />
+          ) : (
+            <div className="text-xl sm:text-2xl font-semibold text-foreground font-mono tabular-nums mt-1.5">
+              {summary.total_patients}
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {selectedClient
+              ? `Registered by ${selectedClient.lab_name || selectedClient.name}`
+              : partnerType === "COLLECTION_CENTER" ? "Registered by centres" : "Registered by B2B clients"}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Total MRP</span>
+          {isLoadingSales ? (
+            <Skeleton className="h-7 w-24 rounded-md mt-2 mb-1" />
+          ) : (
+            <div className="text-xl sm:text-2xl font-semibold text-foreground font-mono tabular-nums mt-1.5">
+              {formatCurrency(summary.total_mrp || 0)}
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground mt-0.5">Catalog MRP value</p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-4 flex flex-col justify-between">
+          <span className="text-xs font-medium text-muted-foreground">
+            {partnerType === "COLLECTION_CENTER" ? "Active Centres" : "Active Partners"}
+          </span>
+          {isLoadingClients ? (
+            <Skeleton className="h-7 w-14 rounded-md mt-2 mb-1" />
+          ) : (
+            <div className="text-xl sm:text-2xl font-semibold text-foreground font-mono tabular-nums mt-1.5">
+              {clients.length}
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground mt-0.5">Associated with laboratory</p>
         </div>
       </div>
 
@@ -945,16 +869,17 @@ export default function B2bSalesPage() {
 
           {/* Search Box */}
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               type="text"
-              placeholder="Search patient, phone, barcode..."
+              placeholder="Search patient, report ID, phone"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="pl-9 pr-8 h-9 text-xs"
+              style={{ paddingLeft: "2.25rem", paddingRight: "2.25rem" }}
+              className="h-9 text-xs rounded-lg"
             />
             {search && (
               <button
@@ -962,7 +887,7 @@ export default function B2bSalesPage() {
                   setSearch("");
                   setPage(1);
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1015,83 +940,63 @@ export default function B2bSalesPage() {
         )}
       </div>
 
-      {/* ── Patient Investigations & Sales Table ── */}
-      <div className="rounded-2xl border border-border/80 bg-card overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* ── Patient Investigations & Sales Table (Fixed Non-Scrolling Layout + Mobile Cards) ── */}
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
           <div className="flex items-center gap-2 flex-wrap">
-            <Users className="h-4 w-4 text-primary" />
-            <h3 className="font-bold text-sm text-foreground">
-              {partnerType === "COLLECTION_CENTER" ? "Collection Centre Patient Bills & Investigations" : "B2B Patient Bills & Investigations"}
+            <Users className="h-4 w-4 text-primary shrink-0" />
+            <h3 className="font-semibold text-sm text-foreground">
+              {partnerType === "COLLECTION_CENTER" ? "Collection Centre Investigations" : "B2B Patient Investigations"}
             </h3>
             {selectedClient && (
-              <span className="text-xs bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 rounded-full font-semibold">
+              <span className="text-xs bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 rounded-md font-medium">
                 {selectedClient.lab_name || selectedClient.name}
               </span>
             )}
-            <span className="text-xs bg-muted/80 text-muted-foreground px-2 py-0.5 rounded-full font-mono">
-              {pagination.total} Records
+            <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-md font-mono tabular-nums">
+              {pagination.total} records
             </span>
           </div>
 
           <div className="text-xs text-muted-foreground">
             {partnerType === "COLLECTION_CENTER"
-              ? "Showing standard MRP rates per collection centre investigation"
-              : "Showing rates calculated per partner rate tier"}
+              ? "Standard MRP rates per investigation"
+              : "Rates calculated per partner rate tier"}
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto">
-          <table className="w-full text-left text-xs table-auto">
+        {/* Fixed Desktop / Tablet Table (Zero horizontal scroll) */}
+        <div className="hidden md:block w-full overflow-hidden">
+          <table className="w-full table-fixed text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-border/80 bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
-                <th className="py-2.5 px-3">Patient Name</th>
-                <th className="py-2.5 px-3">Patient ID &amp; Barcode</th>
-                <th className="py-2.5 px-3">{partnerType === "COLLECTION_CENTER" ? "Collection Centre" : "B2B Partner & Tier"}</th>
-                <th className="py-2.5 px-3">Test Parameters Ordered</th>
-                <th className="py-2.5 px-3">Registration Date</th>
-                <th className="py-2.5 px-3 text-right">{partnerType === "COLLECTION_CENTER" ? "MRP Amount" : "B2B Bill Rate"}</th>
-                <th className="py-2.5 px-3 text-center">Action</th>
+              <tr className="border-b border-border bg-muted/40 font-medium text-muted-foreground text-xs">
+                <th className="py-2.5 px-3 w-[18%]">Patient Name</th>
+                <th className="py-2.5 px-3 w-[16%]">Report ID</th>
+                <th className="py-2.5 px-3 w-[19%]">{partnerType === "COLLECTION_CENTER" ? "Collection Centre" : "B2B Partner"}</th>
+                <th className="py-2.5 px-3 w-[18%]">Tests Ordered</th>
+                <th className="py-2.5 px-3 w-[11%]">Date</th>
+                <th className="py-2.5 px-3 text-right w-[9%]">{partnerType === "COLLECTION_CENTER" ? "MRP" : "B2B Rate"}</th>
+                <th className="py-2.5 px-3 text-center w-[9%]">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {isLoadingSales ? (
                 Array.from({ length: 6 }).map((_, idx) => (
-                  <tr key={idx} className="animate-fade-in">
-                    {/* Patient Name */}
-                    <td className="py-3 px-3">
-                      <div className="h-4 w-28 rounded shimmer-gradient" />
-                    </td>
-                    {/* Custom ID & Barcode */}
-                    <td className="py-3 px-3">
-                      <div className="h-4 w-20 rounded shimmer-gradient" />
-                    </td>
-                    {/* Partner & Tier */}
-                    <td className="py-3 px-3">
-                      <div className="h-4 w-24 rounded shimmer-gradient" />
-                    </td>
-                    {/* Test Ordered */}
-                    <td className="py-3 px-3">
-                      <div className="h-4 w-28 rounded shimmer-gradient" />
-                    </td>
-                    {/* Registration Date */}
-                    <td className="py-3 px-3">
-                      <div className="h-3.5 w-16 rounded shimmer-gradient" />
-                    </td>
-                    {/* Rate / MRP */}
-                    <td className="py-3 px-3 text-right">
-                      <div className="h-4 w-14 rounded shimmer-gradient ml-auto" />
-                    </td>
-                    {/* Action */}
-                    <td className="py-3 px-3 text-center">
-                      <div className="h-7 w-16 rounded-lg shimmer-gradient mx-auto" />
-                    </td>
+                  <tr key={idx}>
+                    <td className="py-3 px-3"><Skeleton className="h-4 w-28 rounded" /></td>
+                    <td className="py-3 px-3"><Skeleton className="h-4 w-24 rounded" /></td>
+                    <td className="py-3 px-3"><Skeleton className="h-4 w-24 rounded" /></td>
+                    <td className="py-3 px-3"><Skeleton className="h-4 w-28 rounded" /></td>
+                    <td className="py-3 px-3"><Skeleton className="h-3.5 w-16 rounded" /></td>
+                    <td className="py-3 px-3 text-right"><Skeleton className="h-4 w-14 rounded ml-auto" /></td>
+                    <td className="py-3 px-3 text-center"><Skeleton className="h-7 w-16 rounded-md mx-auto" /></td>
                   </tr>
                 ))
               ) : patients.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     <AlertCircle className="h-6 w-6 text-muted-foreground/60 mx-auto mb-2" />
-                    <p className="font-semibold text-foreground">
+                    <p className="font-medium text-foreground">
                       {partnerType === "COLLECTION_CENTER"
                         ? "No collection centre patient investigations found"
                         : "No B2B patient investigations found"}
@@ -1107,108 +1012,76 @@ export default function B2bSalesPage() {
                 </tr>
               ) : (
                 patients.map((p) => {
+                  const reportId = p.report_custom_id || p.reports?.[0]?.custom_id || p.custom_id;
+                  const testSummary = p.tests && p.tests.length > 0 ? p.tests.join(", ") : "Standard";
                   return (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                      {/* Patient Name Only */}
-                      <td className="py-2.5 px-3">
-                        <span className="font-bold text-foreground text-xs block truncate max-w-[160px]" title={p.name}>
+                      {/* Patient Name */}
+                      <td className="py-2.5 px-3 overflow-hidden">
+                        <span className="font-semibold text-foreground text-xs block truncate" title={p.name}>
                           {p.name}
                         </span>
                       </td>
 
-                      {/* ID & Barcode */}
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-1.5 font-mono">
-                          <span className="font-bold text-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/80 text-[11px]">
-                            {p.custom_id}
-                          </span>
-                          {p.vial_barcode && p.vial_barcode !== p.custom_id && (
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(p.vial_barcode!)}
-                              className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 bg-muted px-1.5 py-0.5 rounded cursor-pointer"
-                              title="Copy barcode"
-                            >
-                              {copiedCode === p.vial_barcode ? (
-                                <Check className="h-2.5 w-2.5 text-emerald-600" />
-                              ) : (
-                                <Copy className="h-2.5 w-2.5" />
-                              )}
-                              <span>{p.vial_barcode}</span>
-                            </button>
+                      {/* Report ID */}
+                      <td className="py-2.5 px-3 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(reportId)}
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-foreground bg-muted/60 hover:bg-muted px-2 py-0.5 rounded-md border border-border text-[11px] max-w-full truncate cursor-pointer tabular-nums"
+                          title={`Copy Report ID: ${reportId}`}
+                        >
+                          {copiedCode === reportId ? (
+                            <Check className="h-3 w-3 text-emerald-600 shrink-0" />
+                          ) : (
+                            <Copy className="h-3 w-3 text-muted-foreground shrink-0" />
                           )}
-                        </div>
+                          <span className="truncate">{reportId}</span>
+                        </button>
                       </td>
 
                       {/* B2B Partner / Collection Centre */}
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-3 overflow-hidden">
                         {p.b2b_user ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-foreground truncate max-w-[130px]" title={p.b2b_user.lab_name || p.b2b_user.name}>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-medium text-foreground truncate" title={p.b2b_user.lab_name || p.b2b_user.name}>
                               {p.b2b_user.lab_name || p.b2b_user.name}
                             </span>
                             {partnerType === "B2B" && (
-                              <span className="inline-block text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground shrink-0">
+                              <span className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
                                 {p.b2b_user.rate_tier || "HIGH"}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-muted-foreground italic text-xs">
+                          <span className="text-muted-foreground text-xs truncate block">
                             {partnerType === "COLLECTION_CENTER" ? "Lab Branch" : "Direct"}
                           </span>
                         )}
                       </td>
 
                       {/* Tests */}
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-1">
-                          {p.tests && p.tests.length > 0 ? (
-                            p.tests.slice(0, 2).map((testName, i) => (
-                              <span
-                                key={i}
-                                className="inline-block px-1.5 py-0.5 rounded bg-muted text-[11px] font-medium text-foreground truncate max-w-[110px] shrink-0"
-                                title={testName}
-                              >
-                                {testName}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-muted-foreground italic text-xs">Standard</span>
-                          )}
-                          {p.tests && p.tests.length > 2 && (
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-muted/70 text-[11px] font-bold text-muted-foreground shrink-0">
-                              +{p.tests.length - 2}
-                            </span>
-                          )}
-                        </div>
+                      <td className="py-2.5 px-3 overflow-hidden">
+                        <span className="text-foreground truncate block text-xs" title={testSummary}>
+                          {testSummary}
+                        </span>
                       </td>
 
                       {/* Date */}
-                      <td className="py-2.5 px-3 text-muted-foreground text-[11px] whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-muted-foreground text-[11px] whitespace-nowrap truncate tabular-nums">
                         {formatDate(p.created_at)}
                       </td>
 
                       {/* Rate / MRP */}
                       <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         {partnerType === "COLLECTION_CENTER" ? (
-                          <div>
-                            <span className="font-bold text-foreground font-mono text-xs tabular-nums">
-                              ₹{Number((p as any).mrp_amount || (p as any).mrp || p.bill_amount || 0).toFixed(0)}
-                            </span>
-                            <div className="text-[11px] text-muted-foreground">
-                              MRP
-                            </div>
-                          </div>
+                          <span className="font-semibold text-foreground font-mono text-xs tabular-nums">
+                            ₹{Number((p as any).mrp_amount || (p as any).mrp || p.bill_amount || 0).toFixed(0)}
+                          </span>
                         ) : (
-                          <div>
-                            <span className="font-bold text-foreground font-mono text-xs tabular-nums">
-                              ₹{Number(p.bill_amount || 0).toFixed(0)}
-                            </span>
-                            <div className="text-[11px] text-muted-foreground">
-                              B2B
-                            </div>
-                          </div>
+                          <span className="font-semibold text-foreground font-mono text-xs tabular-nums">
+                            ₹{Number(p.bill_amount || 0).toFixed(0)}
+                          </span>
                         )}
                       </td>
 
@@ -1217,11 +1090,11 @@ export default function B2bSalesPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenBillInvoice(p)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border/80 bg-background hover:bg-muted text-foreground text-xs font-semibold shadow-xs hover:border-primary/50 hover:text-primary transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border bg-background hover:bg-muted text-foreground text-xs font-medium hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
                           title="View & Download Invoice"
                         >
-                          <Receipt className="h-3 w-3 text-primary" />
-                          <span>View Bill</span>
+                          <Receipt className="h-3 w-3 text-primary shrink-0" />
+                          <span>Bill</span>
                         </button>
                       </td>
                     </tr>
@@ -1230,6 +1103,56 @@ export default function B2bSalesPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile Cards View (< 768px) */}
+        <div className="block md:hidden divide-y divide-border/60">
+          {isLoadingSales ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="p-4 space-y-2.5">
+                <Skeleton className="h-4 w-36 rounded" />
+                <Skeleton className="h-3 w-48 rounded" />
+                <Skeleton className="h-8 w-full rounded" />
+              </div>
+            ))
+          ) : patients.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <AlertCircle className="h-6 w-6 mx-auto mb-2 opacity-60" />
+              <p className="text-sm font-medium text-foreground">No investigations found</p>
+            </div>
+          ) : (
+            patients.map((p) => {
+              const reportId = p.report_custom_id || p.reports?.[0]?.custom_id || p.custom_id;
+              const amount = partnerType === "COLLECTION_CENTER"
+                ? Number((p as any).mrp_amount || (p as any).mrp || p.bill_amount || 0)
+                : Number(p.bill_amount || 0);
+              return (
+                <div key={p.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-foreground truncate">{p.name}</p>
+                      <p className="text-xs font-mono text-primary font-medium truncate tabular-nums">{reportId}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-semibold text-sm font-mono text-foreground tabular-nums">₹{amount.toFixed(0)}</p>
+                      <p className="text-[11px] text-muted-foreground tabular-nums">{formatDate(p.created_at)}</p>
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {p.b2b_user ? (p.b2b_user.lab_name || p.b2b_user.name) : "Direct"} · {(p.tests || []).join(", ") || "Standard"}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenBillInvoice(p)}
+                    className="w-full h-8 inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-background hover:bg-muted text-foreground text-xs font-medium cursor-pointer"
+                  >
+                    <Receipt className="h-3.5 w-3.5 text-primary" />
+                    <span>View Bill</span>
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
 
         {/* ── Pagination Deck ── */}

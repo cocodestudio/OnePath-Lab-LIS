@@ -587,6 +587,9 @@ export function getRequiredModuleForPath(pathname?: string | null): AdminModuleK
   if (normalized === "/dashboard/billing/monthly-expenses" || normalized.startsWith("/dashboard/billing/monthly-expenses/")) {
     return "mod_monthly_business";
   }
+  if (normalized === "/dashboard/billing/account-summary" || normalized.startsWith("/dashboard/billing/account-summary/")) {
+    return "mod_monthly_business";
+  }
   if (normalized === "/dashboard/billing/dues" || normalized.startsWith("/dashboard/billing/dues/")) {
     return "mod_dues";
   }
@@ -682,6 +685,15 @@ export function isPathAllowedForUser(
   pathname?: string | null
 ): boolean {
   if (!user) return true;
+  const normalized = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
+  const role = (user.role || "").toUpperCase().trim();
+  if (
+    (normalized === "/dashboard/billing/account-summary" ||
+      normalized.startsWith("/dashboard/billing/account-summary/")) &&
+    (role === "RECEPTIONIST" || role === "COLLECTION_CENTER" || role === "COLLECTION_CENTRE" || role === "B2B")
+  ) {
+    return false;
+  }
   if (!isModuleScopedUser(user)) {
     return true;
   }
