@@ -3,6 +3,15 @@
  * and Biochemistry analyzer auto-fill into laboratory reports.
  */
 
+export interface MachineMatchContext {
+  testCategory?: string | null;
+  parentName?: string | null;
+  grandParentName?: string | null;
+  specimen?: string | null;
+  instrumentCategory?: string | null;
+  instrumentName?: string | null;
+}
+
 export function normalizeMachineParamKey(rawKey: string): string {
   return String(rawKey || "")
     .trim()
@@ -10,23 +19,131 @@ export function normalizeMachineParamKey(rawKey: string): string {
     .toUpperCase();
 }
 
-export function matchMachineParamToTest(paramKey: string, testName: string): boolean {
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasWholeWord(text: string, word: string): boolean {
+  return new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").test(text);
+}
+
+type AnalyzerDomain = "HAEMATOLOGY" | "BIOCHEMISTRY" | "URINE" | "UNKNOWN";
+
+function classifyAnalyzerDomain(instrumentCategory?: string | null, instrumentName?: string | null): AnalyzerDomain {
+  const combined = `${instrumentCategory || ""} ${instrumentName || ""}`.toLowerCase();
+  if (!combined.trim()) return "UNKNOWN";
+  if (/\b(urine|urinalysis|uri)\b/.test(combined)) return "URINE";
+  if (/\b(haematology|hematology|cell counter|cbc|3-part|5-part|aveacon|mindray bc|sysmex|kohden|celltac|horiba|erba h)\b/.test(combined)) {
+    return "HAEMATOLOGY";
+  }
+  if (/\b(biochemistry|chemistry|unikon|beacon|erba|mindray bs|roche cobas)\b/.test(combined)) {
+    return "BIOCHEMISTRY";
+  }
+  return "UNKNOWN";
+}
+
+const HAEM_PARAM_KEYS = new Set([
+  "HGB", "HB", "WBC", "RBC", "HCT", "PCV", "MCV", "MCH", "MCHC",
+  "PLT", "MPV", "PDW-CV", "PDW-SD", "PDW", "PCT", "P-LCR", "PLCR", "P-LCC", "PLCC",
+  "NEU%", "NEUT%", "NEUTP", "LYM%", "LYMPH%", "LYMP", "MON%", "MONO%", "MONOP",
+  "EOS%", "EOSP", "BAS%", "BASO%", "BASOP",
+  "NEU#", "NEUTA", "ANC", "LYM#", "LYMA", "ALC", "MON#", "MONOA", "AMC",
+  "EOS#", "EOSA", "AEC", "BAS#", "BASOA", "ABC",
+  "RDW-CV", "RDW_CV", "RDWCV", "RDW-SD", "RDW_SD", "RDWSD", "RDWI",
+  "MENTZR", "MENTZER", "IGP", "IGA", "ALYP", "ALYA", "NRBC", "NRBC%", "RETIC", "RET%",
+]);
+
+const BIOCHEM_PARAM_KEYS = new Set([
+  "GLU", "GLUC", "SGOT", "AST", "GOT", "SGPT", "ALT", "GPT",
+  "BILI_TOTAL", "BILT", "TBIL", "BILI_DIRECT", "BILD", "DBIL", "BILI_INDIRECT", "IBIL", "IDBIL",
+  "UREA", "BUN", "CREAT", "CREA", "CREA-E", "CREAE", "URIC", "UA",
+  "CHOL", "TCHOL", "CHO", "ALP", "AKP", "ALKP", "AMY", "CAL",
+  "HDLDI", "HDL", "HDL-C", "LDLDI", "LDL", "LDL-C", "VLDL", "TRIG", "TG",
+  "TP", "PROT", "ALB", "GLOB", "AGRATIO", "BNCRRAT", "GGT", "PHOS", "MG",
+  "NA", "K", "CL", "LDH", "CK", "CKMB", "IRON", "TIBC", "CRP", "HBA1C",
+]);
+
+function isExcludedManualOrNonMatchingSpecimen(
+  param: string,
+  name: string,
+  context?: MachineMatchContext,
+  analyzerDomain: AnalyzerDomain = "UNKNOWN"
+): boolean {
+  const combinedText = `${name} ${context?.parentName || ""} ${context?.grandParentName || ""} ${context?.testCategory || ""} ${context?.specimen || ""}`.toLowerCase();
+
+  // 1. ESR is strictly a separate manual/dedicated test — NEVER auto-fill from CBC cell counters or Biochemistry
+  const isEsrField =
+    /\besr\b/.test(combinedText) ||
+    combinedText.includes("erythrocyte sedimentation") ||
+    combinedText.includes("sedimentation rate") ||
+    combinedText.includes("westergren") ||
+    combinedText.includes("wintrobe");
+  if (isEsrField) {
+    return !(param === "ESR" && analyzerDomain !== "HAEMATOLOGY" && analyzerDomain !== "BIOCHEMISTRY");
+  }
+
+  // 2. Urine Routine / Microscopy / Dipstick fields must NEVER be overwritten by Hematology or Serum Biochemistry runs
+  const isUrineField =
+    /\b(urine|urinalysis|urobilinogen|microalbumin|albuminuria|glycosuria|ketonuria)\b/.test(combinedText) ||
+    /\b(pus cells|epithelial cells|nitrite test|ketone bodies|specific gravity)\b/.test(name) ||
+    (hasWholeWord(name, "casts") && !combinedText.includes("blood")) ||
+    (hasWholeWord(name, "crystals") && !combinedText.includes("blood")) ||
+    (name.includes("red blood cells") && combinedText.includes("urine"));
+
+  if (isUrineField && analyzerDomain !== "URINE") {
+    return true;
+  }
+
+  // 3. Other non-blood / manual pathology panels (Stool, Semen, Sputum, CSF, Culture, Widal, Serology, Histopathology)
+  if (
+    /\b(stool|semen|sputum|csf|culture|sensitivity|widal|histopathology|biopsy|vaginal|throat swab|pus)\b/.test(combinedText)
+  ) {
+    return true;
+  }
+
+  // 4. Cross-domain analyzer isolation when instrument domain is known
+  if (analyzerDomain === "HAEMATOLOGY" && BIOCHEM_PARAM_KEYS.has(param)) {
+    return true;
+  }
+  if (analyzerDomain === "BIOCHEMISTRY" && HAEM_PARAM_KEYS.has(param)) {
+    return true;
+  }
+
+  return false;
+}
+
+export function matchMachineParamToTest(
+  paramKey: string,
+  testName: string,
+  context?: MachineMatchContext
+): boolean {
   const param = normalizeMachineParamKey(paramKey);
   const name = String(testName || "").toLowerCase().trim();
 
   if (!param || !name) return false;
 
-  if (param === "HGB") {
+  const analyzerDomain = classifyAnalyzerDomain(context?.instrumentCategory, context?.instrumentName);
+  if (isExcludedManualOrNonMatchingSpecimen(param, name, context, analyzerDomain)) {
+    return false;
+  }
+
+  // Non-reportable internal analyzer flags / research scatter parameters
+  if (param === "PLTFLAG" || param === "IGP" || param === "IGA" || param === "ALYP" || param === "ALYA") {
+    return false;
+  }
+
+  if (param === "HGB" || param === "HB") {
     if (
       name.includes("mean corpuscular") ||
-      name.includes("mch") ||
-      name.includes("mchc") ||
+      hasWholeWord(name, "mch") ||
+      hasWholeWord(name, "mchc") ||
       name.includes("hba1c") ||
-      name.includes("glycated")
+      name.includes("glycated") ||
+      name.includes("ratio")
     ) {
       return false;
     }
-    return name.includes("haemoglobin") || name.includes("hemoglobin") || /\b(hgb|hb)\b/.test(name);
+    return name.includes("haemoglobin") || name.includes("hemoglobin") || hasWholeWord(name, "hgb") || hasWholeWord(name, "hb");
   }
 
   if (param === "PLT") {
@@ -39,71 +156,97 @@ export function matchMachineParamToTest(paramKey: string, testName: string): boo
       name.includes("plateletcrit") ||
       name.includes("p-lcr") ||
       name.includes("p-lcc") ||
-      name.includes("large cell")
+      name.includes("large cell") ||
+      name.includes("clump") ||
+      name.includes("flag")
     ) {
       return false;
     }
-    return name.includes("platelet") || /\b(plt)\b/.test(name);
+    return name.includes("platelet") || hasWholeWord(name, "plt");
   }
 
   if (param === "MPV") {
-    return name.includes("mpv") || (name.includes("mean platelet") && name.includes("volume"));
+    return hasWholeWord(name, "mpv") || (name.includes("mean platelet") && name.includes("volume"));
   }
 
   if (param === "PDW-CV") {
-    return name.includes("pdw-cv") || (name.includes("pdw") && name.includes("cv"));
+    return name.includes("pdw-cv") || (name.includes("pdw") && hasWholeWord(name, "cv"));
   }
 
   if (param === "PDW-SD" || param === "PDW") {
-    return name.includes("pdw-sd") || (name.includes("pdw") && !name.includes("pdw-cv") && !name.includes("cv"));
+    return name.includes("pdw-sd") || (hasWholeWord(name, "pdw") && !name.includes("pdw-cv") && !hasWholeWord(name, "cv"));
   }
 
   if (param === "PCT") {
-    return name.includes("pct") || name.includes("plateletcrit");
+    if (name.includes("procalcitonin")) return false;
+    return hasWholeWord(name, "pct") || name.includes("plateletcrit");
   }
 
   if (param === "P-LCR" || param === "PLCR") {
-    return name.includes("p-lcr") || name.includes("plcr") || name.includes("large cell ratio");
+    return name.includes("p-lcr") || hasWholeWord(name, "plcr") || name.includes("large cell ratio");
   }
 
   if (param === "P-LCC" || param === "PLCC") {
-    return name.includes("p-lcc") || name.includes("plcc") || name.includes("large cell count");
+    return name.includes("p-lcc") || hasWholeWord(name, "plcc") || name.includes("large cell count");
   }
 
   if (param === "MCH") {
     if (name.includes("mchc") || name.includes("concentration")) return false;
-    return name.includes("mch") || (name.includes("mean corpuscular") && name.includes("hemoglobin"));
+    return hasWholeWord(name, "mch") || (name.includes("mean corpuscular") && name.includes("hemoglobin") && !name.includes("concentration"));
   }
 
   if (param === "MCHC") {
     return (
-      name.includes("mchc") ||
+      hasWholeWord(name, "mchc") ||
       name.includes("corpuscular hb concentration") ||
       name.includes("hemoglobin concentration")
     );
   }
 
   if (param === "MCV") {
-    return name.includes("mcv") || name.includes("mean corpuscular volume");
+    return hasWholeWord(name, "mcv") || name.includes("mean corpuscular volume");
   }
 
   if (param === "WBC") {
+    if (name.includes("pus") || name.includes("urine") || name.includes("esterase") || name.includes("ratio")) {
+      return false;
+    }
     return (
-      name.includes("wbc") ||
+      hasWholeWord(name, "wbc") ||
       name.includes("leucocyte") ||
       name.includes("leukocyte") ||
-      name.includes("tlc") ||
+      hasWholeWord(name, "tlc") ||
       name.includes("white blood cell")
     );
   }
 
   if (param === "RBC") {
-    if (name.includes("wbc") || name.includes("distribution") || name.includes("rdw")) return false;
-    return name.includes("rbc") || name.includes("red blood cell") || name.includes("erythrocyte");
+    if (
+      name.includes("wbc") ||
+      name.includes("distribution") ||
+      name.includes("rdw") ||
+      name.includes("sedimentation") ||
+      hasWholeWord(name, "esr") ||
+      name.includes("urine") ||
+      name.includes("pus") ||
+      name.includes("retic") ||
+      name.includes("nrbc") ||
+      name.includes("nucleated") ||
+      name.includes("ratio")
+    ) {
+      return false;
+    }
+    return (
+      hasWholeWord(name, "rbc") ||
+      name.includes("red blood cell") ||
+      name.includes("total erythrocyte") ||
+      name.includes("erythrocyte count") ||
+      hasWholeWord(name, "erythrocytes")
+    );
   }
 
-  if (param === "HCT") {
-    return name.includes("hct") || name.includes("pcv") || name.includes("packed cell") || name.includes("hematocrit");
+  if (param === "HCT" || param === "PCV") {
+    return hasWholeWord(name, "hct") || hasWholeWord(name, "pcv") || name.includes("packed cell") || name.includes("hematocrit") || name.includes("haematocrit");
   }
 
   if (param === "NEU%" || param === "NEUT%" || param === "NEUTP") {
@@ -173,76 +316,137 @@ export function matchMachineParamToTest(paramKey: string, testName: string): boo
   }
 
   if (param === "GLU" || param === "GLUC") {
-    return name.includes("glucose") || name.includes("sugar") || name.includes("fbs") || name.includes("rbs") || name.includes("ppbs");
+    if (name.includes("urine") || name.includes("csf") || name.includes("fluid") || name.includes("stool") || name.includes("g6pd") || name.includes("glycated") || name.includes("hba1c") || name.includes("ratio")) {
+      return false;
+    }
+    return name.includes("glucose") || name.includes("sugar") || hasWholeWord(name, "fbs") || hasWholeWord(name, "rbs") || hasWholeWord(name, "ppbs");
   }
 
-  if (param === "SGPT" || param === "ALT") {
-    return name.includes("sgpt") || name.includes("alt") || name.includes("alanine amino");
+  if (param === "SGPT" || param === "ALT" || param === "GPT") {
+    if (name.includes("ratio") || name.includes("urine")) return false;
+    return hasWholeWord(name, "sgpt") || hasWholeWord(name, "alt") || hasWholeWord(name, "gpt") || name.includes("alanine amino");
   }
 
-  if (param === "SGOT" || param === "AST") {
-    return name.includes("sgot") || name.includes("ast") || name.includes("aspartate amino");
+  if (param === "SGOT" || param === "AST" || param === "GOT") {
+    if (name.includes("ratio") || name.includes("urine") || hasWholeWord(name, "casts")) return false;
+    return hasWholeWord(name, "sgot") || hasWholeWord(name, "ast") || hasWholeWord(name, "got") || name.includes("aspartate amino");
   }
 
   if (param === "BILI_TOTAL" || param === "BILT" || param === "TBIL") {
-    return (name.includes("bilirubin") && name.includes("total")) || (name.includes("total") && name.includes("bilirubin")) || name.includes("bilt");
+    if (name.includes("direct") || name.includes("indirect") || name.includes("urine") || name.includes("ratio")) return false;
+    return (name.includes("bilirubin") && name.includes("total")) || (name.includes("total") && name.includes("bilirubin")) || hasWholeWord(name, "bilt") || name.includes("t-bil") || name.includes("bili-t");
   }
 
   if (param === "BILI_DIRECT" || param === "BILD" || param === "DBIL") {
-    return (name.includes("bilirubin") && name.includes("direct")) || (name.includes("direct") && name.includes("bilirubin")) || name.includes("bild");
+    if (name.includes("indirect") || name.includes("urine") || name.includes("ratio")) return false;
+    return (name.includes("bilirubin") && hasWholeWord(name, "direct")) || (hasWholeWord(name, "direct") && name.includes("bilirubin")) || hasWholeWord(name, "bild") || name.includes("d-bil") || name.includes("bili-d");
   }
 
-  if (param === "UREA" || param === "BUN") {
-    return name.includes("urea") && !name.includes("uric");
+  if (param === "BILI_INDIRECT" || param === "IBIL" || param === "IDBIL") {
+    if (name.includes("urine") || name.includes("ratio")) return false;
+    return (name.includes("bilirubin") && name.includes("indirect")) || hasWholeWord(name, "ibil") || hasWholeWord(name, "idbil");
   }
 
-  if (param === "CREAT" || param === "CREA") {
+  if (param === "UREA") {
+    if (name.includes("uric") || hasWholeWord(name, "bun") || name.includes("urea nitrogen") || name.includes("ratio") || name.includes("clearance")) {
+      return false;
+    }
+    return hasWholeWord(name, "urea");
+  }
+
+  if (param === "BUN") {
+    if (name.includes("ratio") || name.includes("creatinine")) return false;
+    return hasWholeWord(name, "bun") || name.includes("blood urea nitrogen") || name.includes("urea nitrogen");
+  }
+
+  if (param === "CREAT" || param === "CREA" || param === "CREA-E" || param === "CREAE") {
+    if (
+      name.includes("ratio") ||
+      hasWholeWord(name, "bun") ||
+      name.includes("clearance") ||
+      name.includes("egfr") ||
+      hasWholeWord(name, "gfr") ||
+      name.includes("urine") ||
+      name.includes("microalbumin") ||
+      name.includes("kinase") ||
+      name.includes("cpk") ||
+      name.includes("ck-mb") ||
+      name.includes("creatine")
+    ) {
+      return false;
+    }
     return name.includes("creatinine") || name.includes("serum creat");
   }
 
   if (param === "URIC" || param === "UA") {
+    if (name.includes("ratio") || name.includes("urine")) return false;
     return name.includes("uric acid") || name.includes("serum uric") || name.includes("urate");
   }
 
-  if (param === "CHOL" || param === "TCHOL") {
-    if (name.includes("hdl") || name.includes("ldl") || name.includes("vldl")) return false;
+  if (param === "CHOL" || param === "TCHOL" || param === "CHO") {
+    if (name.includes("hdl") || name.includes("ldl") || name.includes("vldl") || name.includes("ratio")) return false;
     return name.includes("cholesterol") || name.includes("total chol");
   }
 
-  if (param === "ALP") {
-    return name.includes("alkaline phosphatase") || name.includes("alp") || name.includes("alk phos");
+  if (param === "ALP" || param === "AKP" || param === "ALKP") {
+    if (name.includes("ratio")) return false;
+    return name.includes("alkaline phosphatase") || hasWholeWord(name, "alp") || name.includes("alk phos") || hasWholeWord(name, "alkp") || hasWholeWord(name, "akp");
   }
 
   if (param === "AMY") {
     return name.includes("amylase") || name.includes("serum amylase");
   }
 
-  if (param === "CAL") {
+  if (param === "CAL" || param === "CA") {
+    if (name.includes("ratio") || name.includes("ionized") || name.includes("calculat")) return false;
     return name.includes("calcium") || name.includes("serum calcium");
   }
 
   if (param === "HDLDI" || param === "HDL" || param === "HDL-C") {
-    return name.includes("hdl") || name.includes("high density");
+    if (name.includes("ratio") || name.includes("non-hdl") || name.includes("non hdl") || name.includes("vldl")) return false;
+    return hasWholeWord(name, "hdl") || name.includes("hdl-c") || name.includes("high density");
   }
 
   if (param === "LDLDI" || param === "LDL" || param === "LDL-C") {
-    return name.includes("ldl") || name.includes("low density");
+    if (name.includes("ratio") || name.includes("vldl")) return false;
+    return hasWholeWord(name, "ldl") || name.includes("ldl-c") || name.includes("low density");
+  }
+
+  if (param === "VLDL") {
+    if (name.includes("ratio")) return false;
+    return hasWholeWord(name, "vldl") || name.includes("very low density");
   }
 
   if (param === "TRIG" || param === "TG") {
-    return name.includes("triglyceride") || name.includes("trig");
+    if (name.includes("ratio")) return false;
+    return name.includes("triglyceride") || hasWholeWord(name, "trig") || hasWholeWord(name, "tg");
   }
 
   if (param === "TP" || param === "PROT") {
+    if (name.includes("urine") || name.includes("micro") || name.includes("c-reactive") || hasWholeWord(name, "crp") || name.includes("lipoprotein") || name.includes("ratio") || name.includes("prothrombin")) {
+      return false;
+    }
     return (name.includes("total") && name.includes("protein")) || name.includes("serum protein");
   }
 
   if (param === "ALB") {
+    if (name.includes("urine") || name.includes("microalbumin") || name.includes("micro-albumin") || name.includes("globulin") || name.includes("ratio") || name.includes("a/g")) {
+      return false;
+    }
     return name.includes("albumin") || name.includes("serum albumin");
   }
 
   if (param === "GLOB") {
+    if (name.includes("ratio") || name.includes("a/g") || name.includes("immunoglobulin")) return false;
     return name.includes("globulin") || name.includes("serum globulin");
+  }
+
+  if (param === "AGRATIO") {
+    return (name.includes("a/g") || name.includes("a:g") || (name.includes("albumin") && name.includes("globulin"))) && name.includes("ratio");
+  }
+
+  if (param === "BNCRRAT") {
+    return (hasWholeWord(name, "bun") && name.includes("creatinine") && name.includes("ratio"));
   }
 
   if (param === "PHOS") {
@@ -261,7 +465,12 @@ export function matchMachineParamToTest(paramKey: string, testName: string): boo
     return name.includes("chloride") || name.includes("serum chloride");
   }
 
-  return name.includes(param.toLowerCase());
+  // Only match unknown fallback keys on whole-word boundary when length >= 3 (prevents substring corruption)
+  if (param.length >= 3) {
+    return hasWholeWord(name, param.toLowerCase());
+  }
+
+  return false;
 }
 
 export function normalizeMachineParamValue(

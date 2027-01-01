@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
-import { matchMachineParamToTest, normalizeMachineParamValue } from "@/lib/machine-param-matcher";
+import { matchMachineParamToTest, normalizeMachineParamValue, type MachineMatchContext } from "@/lib/machine-param-matcher";
 import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
@@ -283,21 +283,13 @@ function ResultEntryContent() {
       );
       const matchedRuns = filterSameLabRows(data, activeReport);
       if (matchedRuns.length > 0) {
-        // Group latest run per instrument/category so CBC + Biochem merge without conflict
+        // Group latest run per instrument/category so CBC + Biochem apply cleanly without cross-contaminating domains
         const latestByInstr = new Map<string, any>();
         for (const r of matchedRuns) {
           const k = `${String(r.instrument_id || r.instrument_name || "default")}||${String(r.category || "")}`;
           if (!latestByInstr.has(k)) latestByInstr.set(k, r);
         }
-        const mergedParams: Record<string, any> = {};
-        for (const r of Array.from(latestByInstr.values())) {
-          Object.assign(mergedParams, r.parsed_parameters || {});
-        }
-        const syntheticMergedRun = {
-          ...matchedRuns[0],
-          parsed_parameters: mergedParams,
-        };
-        await applyMachineRunToReport(syntheticMergedRun);
+        await applyMachineRunsToReport(Array.from(latestByInstr.values()));
         return;
       }
 
@@ -338,16 +330,30 @@ function ResultEntryContent() {
     }
   };
 
-  const applyMachineRunToReport = async (run: any) => {
-    if (!run || !run.parsed_parameters) return;
-    const params = run.parsed_parameters;
+  const applyMachineRunsToReport = async (runs: any[]) => {
+    const validRuns = (runs || []).filter((r) => r && r.parsed_parameters);
+    if (validRuns.length === 0) return;
+
     let filledCount = 0;
 
-    const findMatchingValue = (testName: string, testUnit?: string, refRangeMax?: number | string | null) => {
-      for (const [key, paramData] of Object.entries(params)) {
-        const val = typeof paramData === "object" && paramData !== null ? (paramData as any).value : String(paramData);
-        if (matchMachineParamToTest(key, testName) && val !== undefined && val !== null && String(val).trim() !== "") {
-          return normalizeMachineParamValue(key, val, testName, testUnit, refRangeMax);
+    const findMatchingValue = (
+      testName: string,
+      context: MachineMatchContext,
+      testUnit?: string,
+      refRangeMax?: number | string | null
+    ) => {
+      for (const run of validRuns) {
+        const params = run.parsed_parameters || {};
+        const runContext: MachineMatchContext = {
+          ...context,
+          instrumentCategory: run.category || run.instrument?.category || null,
+          instrumentName: run.instrument_name || run.instrument?.name || null,
+        };
+        for (const [key, paramData] of Object.entries(params)) {
+          const val = typeof paramData === "object" && paramData !== null ? (paramData as any).value : String(paramData);
+          if (matchMachineParamToTest(key, testName, runContext) && val !== undefined && val !== null && String(val).trim() !== "") {
+            return normalizeMachineParamValue(key, val, testName, testUnit, refRangeMax);
+          }
         }
       }
       return null;
@@ -357,12 +363,15 @@ function ResultEntryContent() {
     const newAbnormals: Record<string, boolean> = { ...abnormalOverrides };
     const machineFilledIds = new Set<string>();
 
-    const collectAllTests = (items: any[]): any[] => {
+    const collectAllTests = (items: any[], parentName?: string | null, grandParentName?: string | null): any[] => {
       let list: any[] = [];
       for (const item of items) {
-        list.push(item);
+        const t = item.test || item;
+        const pName = parentName || t?.parent?.name || null;
+        const gpName = grandParentName || t?.parent?.parent?.name || null;
+        list.push({ ...item, _parentName: pName, _grandParentName: gpName });
         if (item.subTests && Array.isArray(item.subTests)) {
-          list = list.concat(collectAllTests(item.subTests));
+          list = list.concat(collectAllTests(item.subTests, t?.name || pName, pName));
         }
       }
       return list;
@@ -374,7 +383,14 @@ function ResultEntryContent() {
       const test = item.test || item;
       if (!test || !test.name) continue;
 
-      const matchedVal = findMatchingValue(test.name, test.unit, test.refRangeMax ?? test.ref_range_max);
+      const matchContext: MachineMatchContext = {
+        testCategory: test.category || test.parent?.category || null,
+        parentName: item._parentName || test.parent?.name || null,
+        grandParentName: item._grandParentName || test.parent?.parent?.name || null,
+        specimen: test.specimen || test.sampleType || test.sample_type || null,
+      };
+
+      const matchedVal = findMatchingValue(test.name, matchContext, test.unit, test.refRangeMax ?? test.ref_range_max);
       if (matchedVal !== null && matchedVal !== "") {
         newValues[item.id] = matchedVal;
         machineFilledIds.add(item.id);
@@ -384,6 +400,13 @@ function ResultEntryContent() {
         newAbnormals[item.id] = abCheck.abnormal;
       }
     }
+
+    const mergedHaemParams: Record<string, any> = {};
+    for (const run of validRuns) {
+      Object.assign(mergedHaemParams, run.parsed_parameters || {});
+    }
+    const params = mergedHaemParams;
+    const primaryRun = validRuns[0];
 
     // Differential Leukocyte Count (DLC) 5-Part Auto-Balancing & Population:
     // When machine is a 3-part cell counter (Neutrophils, Lymphocytes, Mid cells),
@@ -519,17 +542,32 @@ function ResultEntryContent() {
     setAbnormalOverrides(newAbnormals);
     setIsMachineModalOpen(false);
 
+    const instrLabel = validRuns.length > 1
+      ? validRuns.map((r) => r.instrument_name || "Analyzer").filter((v, i, a) => a.indexOf(v) === i).join(" & ")
+      : (primaryRun.instrument_name || "Analyzer");
+
     toast.success(
       "Machine Results Auto-Filled",
-      `${filledCount} parameter values successfully populated from ${run.instrument_name || "Analyzer"}!`
+      `${filledCount} parameter values successfully populated from ${instrLabel}!`
     );
 
-    try {
-      await fetchFromLaravel(`/instruments/results/${run.id}/apply`, {
-        method: "POST",
-        body: JSON.stringify({ report_id: report?.id }),
-      });
-    } catch (_) { }
+    const reportStatus = String(report?.status || "").toUpperCase();
+    const isFinalized = ["APPROVED", "FINAL", "SIGNED", "VERIFIED"].includes(reportStatus);
+    if (!isFinalized && primaryRun?.id) {
+      for (const run of validRuns) {
+        if (!run?.id) continue;
+        try {
+          await fetchFromLaravel(`/instruments/results/${run.id}/apply`, {
+            method: "POST",
+            body: JSON.stringify({ report_id: report?.id }),
+          });
+        } catch (_) { }
+      }
+    }
+  };
+
+  const applyMachineRunToReport = async (run: any) => {
+    await applyMachineRunsToReport([run]);
   };
 
   const [loadingAvailableTests, setLoadingAvailableTests] = useState(false);

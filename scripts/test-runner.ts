@@ -12135,6 +12135,50 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[EDIT PATIENT STALE TEST RESOLUTION] Maps stale/cross-catalog bookedTestIds via code/name to active lab catalog IDs, drops dead UUIDs before PUT /bills, preserves B2B ownership & Lab Tech test sync, and surfaces bookingError + toast on Step 2"
   );
 
+  // ==============================================================================
+  // 151. Machine Fetch ESR, Urine & Ratio Contamination Isolation
+  // ==============================================================================
+  console.log("\n🔬 MODULE 151: Machine Fetch ESR, Urine & Derived Ratio Isolation");
+
+  const haemRunCtx = { instrumentCategory: "Haematology", instrumentName: "Aveacon 3-Part Cell Counter" };
+  const biochemRunCtx = { instrumentCategory: "Biochemistry", instrumentName: "Beacon UNIKON 230 / Auto Chemistry" };
+  const urineTestCtx = { parentName: "URINE ROUTINE EXAM", testCategory: "Clinical Pathology" };
+  const reportEditSrc151 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/[id]/edit/page.tsx"), "utf-8");
+
+  assert(
+    // ESR must NEVER match RBC or any Hematology/Biochemistry run key
+    matchMachineParamToTest("RBC", "Erythrocyte Sedimentation Rate (ESR)", haemRunCtx) === false &&
+    matchMachineParamToTest("RBC", "Erythrocyte Sedimentation Rate (ESR)") === false &&
+    matchMachineParamToTest("RBC", "RBC", { parentName: "COMPLETE BLOOD COUNT (CBC 5-PART)", ...haemRunCtx }) === true &&
+    matchMachineParamToTest("RBC", "Red Blood Cell Count (RBC)") === true &&
+    // Urine routine fields must stay completely untouched by Hematology & Biochemistry analyzers
+    matchMachineParamToTest("ALB", "Urine Protein (Albumin)", { ...urineTestCtx, ...biochemRunCtx }) === false &&
+    matchMachineParamToTest("ALB", "Urine Protein (Albumin)") === false &&
+    matchMachineParamToTest("GLU", "Urine Sugar (Glucose)", { ...urineTestCtx, ...biochemRunCtx }) === false &&
+    matchMachineParamToTest("GLU", "Urine Sugar (Glucose)") === false &&
+    matchMachineParamToTest("WBC", "Pus Cells (Leukocytes)", { ...urineTestCtx, ...haemRunCtx }) === false &&
+    matchMachineParamToTest("WBC", "Pus Cells (Leukocytes)") === false &&
+    matchMachineParamToTest("RBC", "RBCs (Red Blood Cells)", { ...urineTestCtx, ...haemRunCtx }) === false &&
+    matchMachineParamToTest("SGOT", "Casts", { ...urineTestCtx, ...biochemRunCtx }) === false &&
+    matchMachineParamToTest("SGOT", "Casts") === false &&
+    // LFT/KFT ratio and Indirect Bilirubin isolation
+    matchMachineParamToTest("BILD", "Bilirubin Indirect", biochemRunCtx) === false &&
+    matchMachineParamToTest("BILI_INDIRECT", "Bilirubin Indirect", biochemRunCtx) === true &&
+    matchMachineParamToTest("BILD", "Bilirubin Direct", biochemRunCtx) === true &&
+    matchMachineParamToTest("SGOT", "SGOT / SGPT Ratio", biochemRunCtx) === false &&
+    matchMachineParamToTest("UREA", "Blood Urea Nitrogen (BUN)", biochemRunCtx) === false &&
+    matchMachineParamToTest("BUN", "Blood Urea Nitrogen (BUN)", biochemRunCtx) === true &&
+    matchMachineParamToTest("CREAT", "BUN / Creatinine Ratio", biochemRunCtx) === false &&
+    matchMachineParamToTest("BNCRRAT", "BUN / Creatinine Ratio", biochemRunCtx) === true &&
+    // Genuine CBC & Serum Biochem matches still work
+    matchMachineParamToTest("ALB", "Albumin", { parentName: "LIVER FUNCTION TEST", ...biochemRunCtx }) === true &&
+    matchMachineParamToTest("GLU", "Fasting Blood Sugar", biochemRunCtx) === true &&
+    matchMachineParamToTest("WBC", "Total Leucocyte Count (WBC)", haemRunCtx) === true &&
+    reportEditSrc151.includes("applyMachineRunsToReport") &&
+    reportEditSrc151.includes("instrumentCategory:"),
+    "[MACHINE FETCH ISOLATION] Blocks RBC->ESR, ALB/GLU/WBC/RBC/SGOT->Urine, BILD->Indirect Bilirubin, UREA->BUN, and SGOT/CREAT->Ratios while preserving CBC & Serum Biochem matching"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
