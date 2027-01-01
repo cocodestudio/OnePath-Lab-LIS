@@ -202,30 +202,97 @@ export function containsCatalogTestId(test: any, selectedIdSet: Set<string>): bo
 
 /**
  * Resolve root catalog test IDs booked on a report/bill so editing a patient always loads
- * the exact booked panels/tests rather than child parameter UUIDs.
+ * the exact booked panels/tests rather than child parameter UUIDs or stale/cross-catalog IDs.
  */
 export function resolveRootBookedTestIdsFromReport(
   patReport: any,
   patBill: any,
   catalogTests: any[] = []
 ): string[] {
+  const hasCatalog = Array.isArray(catalogTests) && catalogTests.length > 0;
   const childToRoot = new Map<string, string>();
-  const registerTree = (node: any, rootId: string) => {
+  const codeToRoot = new Map<string, string>();
+  const nameToRoot = new Map<string, string>();
+
+  const normKey = (val: unknown): string => String(val ?? "").trim().toLowerCase();
+
+  const registerTree = (node: any, rootId: string, isRoot = false) => {
     if (!node || !node.id) return;
     childToRoot.set(String(node.id), rootId);
+
+    const code = normKey(node.test_code ?? node.testCode ?? node.code);
+    if (code && (isRoot || !codeToRoot.has(code))) {
+      codeToRoot.set(code, rootId);
+    }
+
+    const name = normKey(node.name ?? node.testName ?? node.test_name);
+    if (name && (isRoot || !nameToRoot.has(name))) {
+      nameToRoot.set(name, rootId);
+    }
+
     const subs = Array.isArray(node.subTests)
       ? node.subTests
       : (Array.isArray(node.sub_tests) ? node.sub_tests : []);
     for (let i = 0; i < subs.length; i++) {
-      registerTree(subs[i], rootId);
+      registerTree(subs[i], rootId, false);
     }
   };
-  if (Array.isArray(catalogTests)) {
+
+  if (hasCatalog) {
     for (let i = 0; i < catalogTests.length; i++) {
       const root = catalogTests[i];
-      if (root?.id) registerTree(root, String(root.id));
+      if (root?.id) registerTree(root, String(root.id), true);
     }
   }
+
+  // Collect metadata hints from billed_test_codes + existing report.results hierarchy
+  const billedCodesRaw =
+    patReport?.meta?.billed_test_codes ??
+    patReport?.meta?.billedTestCodes;
+  const billedCodeById = new Map<string, string>();
+  if (billedCodesRaw && typeof billedCodesRaw === "object" && !Array.isArray(billedCodesRaw)) {
+    Object.entries(billedCodesRaw).forEach(([k, v]) => {
+      const codeNorm = normKey(v);
+      if (k && codeNorm) billedCodeById.set(String(k), codeNorm);
+    });
+  }
+
+  const hintNameById = new Map<string, string>();
+  const hintCodeById = new Map<string, string>();
+  const hintNameByCode = new Map<string, string>();
+
+  if (Array.isArray(patReport?.results)) {
+    for (const res of patReport.results) {
+      let node = res?.test;
+      while (node && typeof node === "object") {
+        const nid = node.id ? String(node.id) : "";
+        const nCode = normKey(node.test_code ?? node.testCode ?? node.code);
+        const nName = normKey(node.name ?? node.testName ?? node.test_name);
+        if (nid && nCode && !hintCodeById.has(nid)) hintCodeById.set(nid, nCode);
+        if (nid && nName && !hintNameById.has(nid)) hintNameById.set(nid, nName);
+        if (nCode && nName && !hintNameByCode.has(nCode)) hintNameByCode.set(nCode, nName);
+        node = node.parent && typeof node.parent === "object" ? node.parent : null;
+      }
+    }
+  }
+
+  const resolveByHints = (rawId: string): string | null => {
+    if (childToRoot.has(rawId)) return childToRoot.get(rawId)!;
+    if (!hasCatalog) return rawId;
+
+    const codeHint = billedCodeById.get(rawId) || hintCodeById.get(rawId) || "";
+    if (codeHint && codeToRoot.has(codeHint)) {
+      return codeToRoot.get(codeHint)!;
+    }
+
+    const nameFromCode = codeHint ? hintNameByCode.get(codeHint) : "";
+    const nameHint = hintNameById.get(rawId) || nameFromCode || "";
+    if (nameHint && nameToRoot.has(nameHint)) {
+      return nameToRoot.get(nameHint)!;
+    }
+
+    return null;
+  };
 
   const bookedMetaIds =
     patReport?.meta?.booked_test_ids ??
@@ -237,8 +304,10 @@ export function resolveRootBookedTestIdsFromReport(
     const resolved: string[] = [];
     for (const rawId of bookedMetaIds) {
       if (typeof rawId !== "string" || !rawId.trim()) continue;
-      const rootId = childToRoot.get(rawId) || rawId;
-      if (!resolved.includes(rootId)) resolved.push(rootId);
+      const mapped = resolveByHints(rawId);
+      if (mapped && !resolved.includes(mapped)) {
+        resolved.push(mapped);
+      }
     }
     if (resolved.length > 0) return resolved;
   }
@@ -254,11 +323,14 @@ export function resolveRootBookedTestIdsFromReport(
         continue;
       }
 
+      let topAncestor = testObj;
       while (testObj) {
+        topAncestor = testObj;
         const parentId = testObj.parentId ?? testObj.parent_id ?? testObj.parent?.id;
         if (!parentId) break;
         if (childToRoot.has(String(parentId))) {
           testObj = { id: childToRoot.get(String(parentId))! };
+          topAncestor = testObj;
           break;
         }
         testObj = testObj.parent ? testObj.parent : { id: parentId };
@@ -270,9 +342,22 @@ export function resolveRootBookedTestIdsFromReport(
         res?.test?.parentId ??
         res?.test_id ??
         res?.testId;
-      if (typeof mainId === "string" && mainId && !resolved.includes(mainId)) {
-        const finalId = childToRoot.get(mainId) || mainId;
-        if (!resolved.includes(finalId)) resolved.push(finalId);
+
+      if (typeof mainId === "string" && mainId) {
+        const mapped = resolveByHints(mainId);
+        if (mapped && !resolved.includes(mapped)) {
+          resolved.push(mapped);
+          continue;
+        }
+      }
+
+      if (hasCatalog && topAncestor && typeof topAncestor === "object") {
+        const ancCode = normKey(topAncestor.test_code ?? topAncestor.testCode ?? topAncestor.code);
+        const ancName = normKey(topAncestor.name ?? topAncestor.testName ?? topAncestor.test_name);
+        const matched = (ancCode && codeToRoot.get(ancCode)) || (ancName && nameToRoot.get(ancName)) || null;
+        if (matched && !resolved.includes(matched)) {
+          resolved.push(matched);
+        }
       }
     }
     return resolved;

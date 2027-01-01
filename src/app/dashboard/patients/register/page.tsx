@@ -2229,7 +2229,18 @@ function RegisterPatientPage() {
     if (!key || hydratedReportForEditRef.current === key) return;
     const resolvedIds = resolveRootBookedTestIdsFromReport(existingReport, existingBill, availableTests);
     if (resolvedIds.length > 0) {
-      setSelectedTests(resolvedIds);
+      setSelectedTests((prev) => {
+        const validPrev = prev.filter((id) =>
+          availableTests.some((t) => containsCatalogTestId(t, new Set([String(id)])))
+        );
+        return Array.from(new Set([...resolvedIds, ...validPrev]));
+      });
+    } else {
+      setSelectedTests((prev) =>
+        prev.filter((id) =>
+          availableTests.some((t) => containsCatalogTestId(t, new Set([String(id)])))
+        )
+      );
     }
     hydratedReportForEditRef.current = key;
   }, [isEditMode, existingReport, existingBill, availableTests, editId]);
@@ -2681,13 +2692,33 @@ function RegisterPatientPage() {
       const isCollectionCenterUser = userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE";
       const isB2BUser = userRole === "B2B";
       const isReceptionistUser = userRole === "RECEPTIONIST";
+      const existingB2bId = isEditMode
+        ? (newPatient?.meta?.b2b_user_id ?? newPatient?.meta?.b2bUserId ?? null)
+        : null;
+      const isSwitchedToCcCenter = Boolean(
+        selectedMatchedCenter &&
+        (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") ||
+          String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))
+      );
+      const isExplicitSwitchToMainLab = Boolean(
+        existingB2bId &&
+        userTouchedIntakeRef.current.collectedAt &&
+        !selectedB2bCenter &&
+        !isSwitchedToCcCenter
+      );
+      const preservedB2bId = !isCollectionCenterUser && !isB2BUser && existingB2bId && !isSwitchedToCcCenter && !isExplicitSwitchToMainLab
+        ? existingB2bId
+        : null;
+
       const effectiveCollectedAt = selectedB2bCenter
         ? (selectedB2bCenter.name || collectedAtSelect)
-        : (isB2BUser
-          ? (storedUser?.name || collectedAtSelect)
-          : (isCollectionCenterUser
-            ? (storedUser?.lab_name || storedUser?.labName || storedUser?.name || collectedAtSelect)
-            : `${collectedAtSelect} (${collectedBySelect})`));
+        : (preservedB2bId
+          ? (newPatient?.meta?.b2b_name || newPatient?.meta?.b2bName || collectedAtSelect || newPatient?.collected_at)
+          : (isB2BUser
+            ? (storedUser?.name || collectedAtSelect)
+            : (isCollectionCenterUser
+              ? (storedUser?.lab_name || storedUser?.labName || storedUser?.name || collectedAtSelect)
+              : `${collectedAtSelect} (${collectedBySelect})`)));
 
       const effectiveRegistrationDateTime =
         collectionDateTime ||
@@ -2731,8 +2762,8 @@ function RegisterPatientPage() {
             registeredAtTime: effectiveRegistrationDateTime,
             registration_date_time: effectiveRegistrationDateTime,
             created_at: effectiveRegistrationDateTime,
-            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedB2bId),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedB2bId),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
               : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
@@ -2860,8 +2891,8 @@ function RegisterPatientPage() {
             registeredAtTime: effectiveRegistrationDateTime,
             registration_date_time: effectiveRegistrationDateTime,
             created_at: effectiveRegistrationDateTime,
-            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedB2bId),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedB2bId),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
               : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
@@ -3462,13 +3493,32 @@ function RegisterPatientPage() {
       const isCollectionCenterUser = userRole === "COLLECTION_CENTER" || userRole === "COLLECTION_CENTRE";
       const isB2BUser = userRole === "B2B";
       const isReceptionistUser = userRole === "RECEPTIONIST";
+      const existingConfirmB2bId = isEditMode
+        ? (newPatient?.meta?.b2b_user_id ?? newPatient?.meta?.b2bUserId ?? null)
+        : null;
+      const confirmSwitchedToCc = Boolean(
+        selectedMatchedCenter &&
+        (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") ||
+          String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE"))
+      );
+      const confirmExplicitSwitchMain = Boolean(
+        existingConfirmB2bId &&
+        userTouchedIntakeRef.current.collectedAt &&
+        !selectedB2bCenter &&
+        !confirmSwitchedToCc
+      );
+      const preservedConfirmB2bId = !isCollectionCenterUser && !isB2BUser && existingConfirmB2bId && !confirmSwitchedToCc && !confirmExplicitSwitchMain
+        ? existingConfirmB2bId
+        : null;
       const effectiveCollectedAt = selectedB2bCenter
         ? (selectedB2bCenter.name || collectedAtSelect)
-        : (isB2BUser
-          ? (storedUser?.name || collectedAtSelect)
-          : (isCollectionCenterUser
-            ? (storedUser?.lab_name || storedUser?.labName || storedUser?.name || collectedAtSelect)
-            : `${collectedAtSelect} (${collectedBySelect})`));
+        : (preservedConfirmB2bId
+          ? (newPatient?.meta?.b2b_name || newPatient?.meta?.b2bName || collectedAtSelect || newPatient?.collected_at)
+          : (isB2BUser
+            ? (storedUser?.name || collectedAtSelect)
+            : (isCollectionCenterUser
+              ? (storedUser?.lab_name || storedUser?.labName || storedUser?.name || collectedAtSelect)
+              : `${collectedAtSelect} (${collectedBySelect})`)));
 
       const isAutoPaid = selectedPaymentMode === "CASH" || selectedPaymentMode === "UPI";
       const computedPaid = isAutoPaid && grandTotal > 0 && !userEnteredPartial ? grandTotal : effectivePaid;
@@ -3477,9 +3527,14 @@ function RegisterPatientPage() {
       const computedDiscount = parsedDiscount;
       const effectivePaymentMode = isAutoPaid ? selectedPaymentMode : (computedPaid > 0 ? "ADVANCE" : "UNPAID");
 
-      // Sanitize testIds: Only send valid unique UUIDs to PostgreSQL backend
+      // Sanitize testIds: Only send valid unique UUIDs present in the lab's active catalog to backend
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       let validTestIds = Array.from(new Set(selectedTests.filter(id => uuidRegex.test(id))));
+      if (availableTests.length > 0) {
+        validTestIds = validTestIds.filter((id) =>
+          availableTests.some((t) => containsCatalogTestId(t, new Set([String(id)])))
+        );
+      }
 
       if (validTestIds.length === 0 && selectedPackage) {
         validTestIds = Array.from(new Set(resolvePackageTestIds(selectedPackage, availableTests).filter(id => uuidRegex.test(id))));
@@ -3591,18 +3646,23 @@ function RegisterPatientPage() {
       if (isEditMode && (currentBillId || existingReport?.id) && !needsNewInHouseReport) {
         // EDIT MODE: Update existing bill and report records
         if (currentBillId) {
+          const billUpdateBody = canGenerateOrderBill
+            ? {
+                test_ids: validTestIds,
+                total: grandTotal,
+                discount: computedDiscount,
+                paid_amount: computedPaid,
+                paidAmount: computedPaid,
+                payment_mode: effectivePaymentMode,
+                paymentMode: effectivePaymentMode,
+                status: computedStatus,
+              }
+            : {
+                test_ids: validTestIds,
+              };
           const updatedBill = await fetchFromLaravel(`/bills/${currentBillId}`, {
             method: "PUT",
-            body: JSON.stringify({
-              test_ids: validTestIds,
-              total: grandTotal,
-              discount: computedDiscount,
-              paid_amount: computedPaid,
-              paidAmount: computedPaid,
-              payment_mode: effectivePaymentMode,
-              paymentMode: effectivePaymentMode,
-              status: computedStatus,
-            }),
+            body: JSON.stringify(billUpdateBody),
           });
           setExistingBill(updatedBill);
           assignedBillCustomId = updatedBill.custom_id || updatedBill.customId || existingBill?.custom_id || existingBill?.customId || "INV-UPDATED";
@@ -3794,8 +3854,8 @@ function RegisterPatientPage() {
             vial_barcode: joinedBarcodes,
             vialBarcode: joinedBarcodes,
             vial_barcodes: activeVialBarcodes,
-            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
-            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : null),
+            b2b_user_id: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedConfirmB2bId),
+            b2bUserId: (!isCollectionCenterUser && !isB2BUser && selectedB2bCenter) ? selectedB2bCenter.id : (isB2BUser ? (storedUser?.id || null) : preservedConfirmB2bId),
             collection_center_id: (isCollectionCenterUser && storedUser)
               ? storedUser.id
               : (!isCollectionCenterUser && selectedMatchedCenter && (String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTER") || String(selectedMatchedCenter.role || "").toUpperCase().includes("COLLECTION_CENTRE")))
@@ -4007,7 +4067,9 @@ function RegisterPatientPage() {
       setIsModalOpen(false);
     } catch (err: any) {
       console.error("Booking error:", err);
-      setBookingError(err.message || "Failed to complete booking and create invoice.");
+      const errMsg = err?.message || "Failed to complete booking and create invoice.";
+      setBookingError(errMsg);
+      toastError("Update Failed", errMsg);
     } finally {
       setBooking(false);
     }
@@ -6293,6 +6355,13 @@ function RegisterPatientPage() {
                       <p className="text-[11px] text-muted-foreground">
                         Unique barcodes are automatically assigned to {specimenTubes.length || "all"} specimen tube(s) for dispatch to Central Lab. Order billing is handled centrally.
                       </p>
+                    </div>
+                  )}
+
+                  {bookingError && (
+                    <div className="flex items-start gap-2 rounded-md bg-destructive/10 border border-destructive/30 p-3 text-xs font-medium text-destructive">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{bookingError}</span>
                     </div>
                   )}
 

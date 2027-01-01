@@ -12078,6 +12078,63 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     "[B2B UNIFIED ACCOUNT DROPDOWN] Removes partner strip and lists all B2B & Collection Centre users directly inside top header dropdown"
   );
 
+  // =========================================================================
+  // MODULE 150: EDIT PATIENT STALE / CROSS-CATALOG TEST ID RESOLUTION & ERROR UI
+  // =========================================================================
+  console.log("\n🩹 MODULE 150: Edit Patient Stale Test ID Resolution & Visible Step 2 Error Banner");
+
+  const nishaCatalog = [
+    {
+      id: "01a2c1a2-8767-7039-bd5a-a4f2bd48556f",
+      name: "Complete Blood Count (CBC 5-Part)",
+      test_code: "TEST-7665",
+      subTests: [],
+    },
+    {
+      id: "01a2bded-0f5b-72f5-a4a6-815f93fa75bf",
+      name: "Complete Blood Count (CBC)",
+      test_code: "HAEM_CBC_STANDALONE",
+      subTests: [],
+    },
+  ];
+  const nishaReport = {
+    meta: {
+      bookedTestIds: ["01a2b671-74a6-7330-afcd-ed577e08640f"],
+      billedTestCodes: { "01a2b671-74a6-7330-afcd-ed577e08640f": "HAEM_CBC_5PART" },
+    },
+    results: [
+      {
+        test: {
+          id: "01a2b671-leaf-hb",
+          name: "Hemoglobin",
+          parent_id: "01a2b671-61ac-7069-8af2-9eadb3292b97",
+          parent: {
+            id: "01a2b671-61ac-7069-8af2-9eadb3292b97",
+            name: "Complete Blood Count (CBC 5-Part)",
+            testCode: "HAEM_CBC_5PART",
+          },
+        },
+      },
+    ],
+  };
+  const resolvedNishaIds = resolveRootBookedTestIdsFromReport(nishaReport, null, nishaCatalog);
+  const deletedOnlyIds = resolveRootBookedTestIdsFromReport(
+    { meta: { booked_test_ids: ["00000000-0000-0000-0000-00000000dead"] }, results: [] },
+    null,
+    nishaCatalog
+  );
+
+  assert(
+    resolvedNishaIds.length === 1 &&
+    resolvedNishaIds[0] === "01a2c1a2-8767-7039-bd5a-a4f2bd48556f" &&
+    deletedOnlyIds.length === 0 &&
+    registerPageSrc.includes('toastError("Update Failed"') &&
+    registerPageSrc.includes("validTestIds = validTestIds.filter((id) =>") &&
+    registerPageSrc.includes("const preservedB2bId =") &&
+    registerPageSrc.includes("const billUpdateBody = canGenerateOrderBill"),
+    "[EDIT PATIENT STALE TEST RESOLUTION] Maps stale/cross-catalog bookedTestIds via code/name to active lab catalog IDs, drops dead UUIDs before PUT /bills, preserves B2B ownership & Lab Tech test sync, and surfaces bookingError + toast on Step 2"
+  );
+
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);
   console.log("===============================================================================");
 
