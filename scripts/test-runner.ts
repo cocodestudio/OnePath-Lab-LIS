@@ -1766,11 +1766,11 @@ assert(
   "[TAB VISIBILITY] Navbar polling checks document.hidden to eliminate inactive background tab queries"
 );
 
-// 19.4 Async WhatsApp Worker Dispatch
+// 19.4 Synchronous Confirmed WhatsApp Dispatch
 const printPreviewSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/print-preview-dialog.tsx"), "utf-8");
 assert(
-  printPreviewSrc.includes("async: true,"),
-  "[ASYNC WHATSAPP] Print preview dialog dispatches WhatsApp requests with async: true"
+  printPreviewSrc.includes("async: false,"),
+  "[SYNC WHATSAPP] Print preview dialog dispatches WhatsApp requests with async: false"
 );
 
 // 19.5 Natural Responsive Table Scroll Container & Mobile Touch Ergonomics
@@ -7506,12 +7506,12 @@ assert(
   "[WHATSAPP LETTERHEAD MOUNT - DIALOG] whatsappPrintRef is rendered in fixed offscreen container in PrintPreviewDialog"
 );
 
-// 90.6 Fast Async WhatsApp Dispatch
+// 90.6 Confirmed Synchronous WhatsApp Dispatch
 assert(
-  fullscreenPrintModalSrc.includes("async: true") &&
-  reportsPageSrc90.includes("async: true") &&
-  printPreviewDialogSrc90.includes("async: true"),
-  "[FAST ASYNC WHATSAPP DISPATCH] All WhatsApp dispatchers pass async: true for < 100ms background queue response"
+  fullscreenPrintModalSrc.includes("async: false") &&
+  reportsPageSrc90.includes("async: false") &&
+  printPreviewDialogSrc90.includes("async: false"),
+  "[CONFIRMED SYNC WHATSAPP DISPATCH] All WhatsApp dispatchers pass async: false so real Meta Cloud API errors surface"
 );
 
 // 90.7 CloudFront S3 PDF Caching & Reuse for WhatsApp/Print
@@ -7698,23 +7698,23 @@ assert(
   "[META WABA TEMPLATE RESOLUTION] WhatsAppService defaults bill templates to approved patient_report_delivery, eliminating 132001 OAuth template errors"
 );
 
-// 92.3 Invoice Async Dispatching in Billing, Register, and B2B Portals
+// 92.3 Invoice Confirmed Dispatching in Billing, Register, and B2B Portals
 assert(
   billingPageSrc92.includes("fetchFromLaravel(`/bills/${selectedBillForInvoice.id}/send-whatsapp`") &&
-  billingPageSrc92.includes("async: true"),
-  "[BILLING ASYNC DISPATCH] billing/page.tsx passes async: true for sub-second invoice dispatch"
+  billingPageSrc92.includes("async: false"),
+  "[BILLING SYNC DISPATCH] billing/page.tsx passes async: false for confirmed invoice dispatch"
 );
 
 assert(
   registerPageSrc92.includes("fetchFromLaravel(`/bills/${successDetails.billId}/send-whatsapp`") &&
-  registerPageSrc92.includes("async: true"),
-  "[REGISTRATION ASYNC DISPATCH] patients/register/page.tsx passes async: true for immediate registration receipt delivery"
+  registerPageSrc92.includes("async: false"),
+  "[REGISTRATION SYNC DISPATCH] patients/register/page.tsx passes async: false for confirmed registration receipt delivery"
 );
 
 assert(
   b2bPageSrc92.includes("fetchFromLaravel(`/bills/${billId}/send-whatsapp`") &&
-  b2bPageSrc92.includes("async: true"),
-  "[B2B ASYNC DISPATCH] b2b/page.tsx passes async: true for fast partner invoice delivery"
+  b2bPageSrc92.includes("async: false"),
+  "[B2B SYNC DISPATCH] b2b/page.tsx passes async: false for confirmed partner invoice delivery"
 );
 
 // 92.4 Background PDF Prefetching for Invoices
@@ -7724,29 +7724,29 @@ assert(
   "[INVOICE PDF PRE-WARMING] billing/page.tsx pre-warms vector PDF in the background upon invoice modal open"
 );
 
-// 92.5 Instant Optimistic Feedback (Zero-Waiting WhatsApp Dispatch)
+// 92.5 Loading + Confirmed Feedback (No Fake Optimistic Success Toasts)
 assert(
-  fullscreenPrintModalSrc.includes("toast.success(") &&
-  fullscreenPrintModalSrc.includes("in the background"),
-  "[OPTIMISTIC INSTANT DISPATCH - REPORT] FullscreenPrintReportModal fires instant success popup on button click while PDF & WhatsApp dispatch runs in the background"
+  fullscreenPrintModalSrc.includes("toast.loading(") &&
+  fullscreenPrintModalSrc.includes("toast.success("),
+  "[CONFIRMED DISPATCH - REPORT] FullscreenPrintReportModal shows loading state until Meta API confirms delivery"
 );
 
 assert(
-  billingPageSrc92.includes("toast.success(\"Sent on WhatsApp!\"") &&
-  billingPageSrc92.includes("in the background"),
-  "[OPTIMISTIC INSTANT DISPATCH - BILLING] billing/page.tsx triggers immediate success toast on button click without blocking user on PDF rendering"
+  billingPageSrc92.includes("toast.loading(\"Sending WhatsApp...\"") &&
+  billingPageSrc92.includes("toast.success(\"Sent on WhatsApp!\""),
+  "[CONFIRMED DISPATCH - BILLING] billing/page.tsx shows loading toast until Meta API confirms delivery"
 );
 
 assert(
-  registerPageSrc92.includes("toastSuccess(\"Sent on WhatsApp!\"") &&
-  registerPageSrc92.includes("in the background"),
-  "[OPTIMISTIC INSTANT DISPATCH - REGISTER] patients/register/page.tsx provides instant feedback on WhatsApp button click"
+  registerPageSrc92.includes("toast.loading(\"Sending WhatsApp...\"") &&
+  registerPageSrc92.includes("toastSuccess(\"Sent on WhatsApp!\""),
+  "[CONFIRMED DISPATCH - REGISTER] patients/register/page.tsx shows loading toast until Meta API confirms delivery"
 );
 
 assert(
-  b2bPageSrc92.includes("toast.success(\"Sent on WhatsApp!\"") &&
-  b2bPageSrc92.includes("in the background"),
-  "[OPTIMISTIC INSTANT DISPATCH - B2B] b2b/page.tsx triggers immediate success popup on button click"
+  b2bPageSrc92.includes("toast.loading(\"Sending WhatsApp...\"") &&
+  b2bPageSrc92.includes("toast.success(\"Sent on WhatsApp!\""),
+  "[CONFIRMED DISPATCH - B2B] b2b/page.tsx shows loading toast until Meta API confirms delivery"
 );
 
 // ==============================================================================
@@ -7912,7 +7912,7 @@ assert(
 // 94.6 B2B Page Multi-Field Bill ID Resolution & Clean Toast Formatting
 assert(
   b2bPageSrc94.includes("selectedPatientForInvoice.bill?.id || selectedPatientForInvoice.bill_id || (selectedPatientForInvoice as any).billId || selectedPatientForInvoice.id") &&
-  b2bPageSrc94.includes("Invoice PDF is being delivered to +91 ${tenDigits} in the background."),
+  b2bPageSrc94.includes("Delivering invoice PDF to +91 ${tenDigits}..."),
   "[B2B BILL ID & NOTIFICATION] b2b/page.tsx provides multi-field bill ID fallbacks and cleanly formatted WhatsApp delivery toast"
 );
 

@@ -1030,14 +1030,16 @@ export default function BillingPage() {
 
     const tenDigits = digitsOnly.slice(-10);
 
-    // Instant Success Popup (Optimistic Instant Response)
-    toast.success("Sent on WhatsApp!", `Tax invoice PDF is being delivered to +91 ${tenDigits}`);
+    const toastId = toast.loading("Sending WhatsApp...", `Delivering tax invoice PDF to +91 ${tenDigits}...`);
 
-    // Run PDF generation & delivery in background without blocking user
+    // Run PDF generation & confirmed Meta Cloud API dispatch
     (async () => {
       try {
         const container = invoicePrintRef.current;
-        if (!container) return;
+        if (!container) {
+          toast.dismiss(toastId);
+          return;
+        }
 
         const pName = (selectedBillForInvoice.patient?.name || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
         const invNo = getBillInvoiceNo(selectedBillForInvoice).replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -1053,14 +1055,18 @@ export default function BillingPage() {
           body: JSON.stringify({
             pdf_base64: pdfBase64,
             phone: tenDigits,
-            async: true,
+            async: false,
           }),
         });
 
+        toast.dismiss(toastId);
         if (res && (res.status === "error" || res.error)) {
           toast.error("WhatsApp Dispatch Failed", res?.message || "Could not deliver WhatsApp message via Meta Cloud API.");
+        } else {
+          toast.success("Sent on WhatsApp!", res?.message || `Tax invoice PDF delivered to +91 ${tenDigits}.`);
         }
       } catch (err: any) {
+        toast.dismiss(toastId);
         console.error("WhatsApp invoice dispatch error:", err);
         toast.error("WhatsApp Error", err?.message || "An unexpected error occurred while delivering invoice via WhatsApp.");
       }

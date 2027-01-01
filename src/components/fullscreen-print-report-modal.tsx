@@ -833,14 +833,13 @@ export function FullscreenPrintReportModal({
 
     const tenDigits = digitsOnly.slice(-10);
 
-    // Instant Success Popup (Optimistic Instant Response)
     setIsPhonePromptOpen(false);
-    toast.success(
-      "Sent on WhatsApp!",
-      `Report is being delivered to patient's WhatsApp (+91 ${tenDigits}) in the background.`
+    const toastId = toast.loading(
+      "Sending WhatsApp...",
+      `Delivering report PDF to patient's WhatsApp (+91 ${tenDigits})...`
     );
 
-    // Background Async PDF Generation & Delivery (Never blocks the user)
+    // Async PDF Generation & Confirmed Meta Cloud API Delivery (Never fakes success)
     (async () => {
       try {
         let targetRef = whatsappPrintRef.current;
@@ -856,7 +855,11 @@ export function FullscreenPrintReportModal({
           targetRef = printRef.current;
         }
 
-        if (!targetRef || !activeReportData) return;
+        if (!targetRef || !activeReportData) {
+          toast.dismiss(toastId);
+          toast.error("Not Ready", "Report print preview is not ready yet.");
+          return;
+        }
 
         const pName = (report?.patient?.name || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
         const rCode = (report?.customId || report?.id || "Report").replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -878,15 +881,22 @@ export function FullscreenPrintReportModal({
             pdf_base64: pdfBase64,
             phone: tenDigits,
             save_phone: Boolean(overridePhone && savePhoneToProfile),
-            async: true,
+            async: false,
           }),
         });
 
+        toast.dismiss(toastId);
         if (res && (res.status === "error" || res.error)) {
           toast.error("Dispatch Failed", res?.message || "Could not deliver WhatsApp message via Meta Cloud API.");
+        } else {
+          toast.success(
+            "Sent on WhatsApp!",
+            res?.message || `Report delivered to patient's WhatsApp (+91 ${tenDigits}).`
+          );
         }
       } catch (err: any) {
-        console.error("Background WhatsApp dispatch error:", err);
+        toast.dismiss(toastId);
+        console.error("WhatsApp dispatch error:", err);
         toast.error("WhatsApp Error", err?.message || "An unexpected error occurred while preparing the report.");
       }
     })();

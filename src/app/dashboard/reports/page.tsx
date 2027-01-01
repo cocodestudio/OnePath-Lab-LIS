@@ -753,14 +753,12 @@ export default function ReportsListPage() {
       }
     }
 
-    // Instant Success Popup (Optimistic Instant Response)
-    toast({
-      variant: "success",
-      title: "Sent on WhatsApp!",
-      description: `Report is being delivered to patient's WhatsApp (${tenDigits})`,
-    });
+    const toastId = toast.loading(
+      "Sending WhatsApp...",
+      `Preparing & delivering report PDF to +91 ${tenDigits}...`
+    );
 
-    // Run background generation & dispatch without blocking the user
+    // Run PDF generation & confirmed Meta Cloud API dispatch
     (async () => {
       try {
         const fullReport = await fetchFromLaravel(`/reports/${rep.id}`);
@@ -834,10 +832,11 @@ export default function ReportsListPage() {
             pdf_base64: pdfBase64,
             phone: tenDigits,
             save_phone: false,
-            async: true,
+            async: false,
           }),
         });
 
+        toast.dismiss(toastId);
         if (res && (res.status === "error" || res.error)) {
           const errorMsg = res?.message || "Could not deliver WhatsApp message via server gateway.";
           toast({
@@ -849,9 +848,16 @@ export default function ReportsListPage() {
             `Dear ${rep.patient?.name || "Patient"}, your diagnostic laboratory report #${rCode} from ${currentLab.name || "OnePath Lab"} is ready.`
           );
           window.open(`https://wa.me/91${tenDigits}?text=${text}`, "_blank");
+        } else {
+          toast({
+            variant: "success",
+            title: "Sent on WhatsApp!",
+            description: res?.message || `Report delivered to patient's WhatsApp (+91 ${tenDigits}).`,
+          });
         }
       } catch (err: any) {
-        console.error("WhatsApp background dispatch error:", err);
+        toast.dismiss(toastId);
+        console.error("WhatsApp dispatch error:", err);
         toast({
           variant: "error",
           title: "WhatsApp Dispatch Failed",

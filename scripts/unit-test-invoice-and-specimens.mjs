@@ -1,5 +1,7 @@
 // Unit Test: Diagnostic Specimens & Invoice Payment Status Logic
 import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
 
 // 1. Recreate resolveSampleType logic identical to src/components/invoice-sheet.tsx
 function resolveSampleType(testObj) {
@@ -662,5 +664,38 @@ assert.strictEqual(bookedItems[0].name, "Complete Blood Count (CBC) with DLC & E
 console.log("  ✓ Case 6.3 (Booked Test IDs Priority): Directly mapped booked_test_ids without exposing any leaf parameters");
 
 console.log("-> Suite 6 Passed: 3/3 Invoice Main Test Resolution tests.\n");
+
+// ── TEST SUITE 7: WhatsApp Synchronous Dispatch Integrity (No Fake Optimistic Toasts) ──
+console.log("--- Suite 7: WhatsApp Synchronous Dispatch Integrity ---");
+
+const whatsappCallers = [
+  "src/components/fullscreen-print-report-modal.tsx",
+  "src/components/print-preview-dialog.tsx",
+  "src/app/dashboard/reports/page.tsx",
+  "src/app/dashboard/billing/page.tsx",
+  "src/app/dashboard/b2b/page.tsx",
+  "src/app/dashboard/patients/register/page.tsx",
+  "src/app/dashboard/reports/[id]/smart-report/page.tsx",
+];
+
+for (const relPath of whatsappCallers) {
+  const fullPath = path.resolve(process.cwd(), relPath);
+  const src = fs.readFileSync(fullPath, "utf8");
+  assert.ok(
+    !src.includes("Instant Success Popup (Optimistic Instant Response)"),
+    `${relPath} must NOT trigger optimistic success toast before Meta API confirmation`
+  );
+  assert.ok(
+    src.includes("async: false"),
+    `${relPath} must dispatch WhatsApp synchronously (async: false) so real failures surface to the user`
+  );
+  assert.ok(
+    !/send-whatsapp[\s\S]{0,400}async:\s*true/.test(src),
+    `${relPath} must NOT pass async: true to send-whatsapp`
+  );
+  console.log(`  ✓ Verified ${relPath} enforces synchronous WhatsApp confirmation`);
+}
+
+console.log(`-> Suite 7 Passed: ${whatsappCallers.length}/${whatsappCallers.length} WhatsApp dispatch guards passed.\n`);
 
 console.log("=== ALL UNIT TESTS PASSED SUCCESSFULLY! ===");

@@ -982,7 +982,7 @@ export function PrintPreviewDialog({
             pdf_base64: pdfBase64,
             phone: tenDigits,
             save_phone: false,
-            async: true,
+            async: false,
           }),
         });
 
@@ -990,7 +990,7 @@ export function PrintPreviewDialog({
         if (res && (res.status === "error" || res.error)) {
           toast.error("Dispatch Failed", res?.message || "Could not deliver WhatsApp message via Meta Cloud API.");
         } else {
-          toast.success("Sent on WhatsApp!", `Report delivery queued for patient's WhatsApp (+91 ${tenDigits}).`);
+          toast.success("Sent on WhatsApp!", res?.message || `Report delivered to patient's WhatsApp (+91 ${tenDigits}).`);
         }
       } catch (err: any) {
         toast.dismiss(toastId);

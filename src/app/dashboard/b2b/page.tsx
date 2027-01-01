@@ -378,14 +378,16 @@ export default function B2bSalesPage() {
 
     const tenDigits = digitsOnly.slice(-10);
 
-    // Instant Success Popup (Optimistic Instant Response)
-    toast.success("Sent on WhatsApp!", `Invoice PDF is being delivered to +91 ${tenDigits} in the background.`);
+    const toastId = toast.loading("Sending WhatsApp...", `Delivering invoice PDF to +91 ${tenDigits}...`);
 
-    // Run PDF generation & delivery in background without blocking user
+    // Run PDF generation & confirmed Meta Cloud API dispatch
     (async () => {
       try {
         const container = invoicePrintRef.current;
-        if (!container) return;
+        if (!container) {
+          toast.dismiss(toastId);
+          return;
+        }
 
         const pName = (selectedPatientForInvoice.name || "Patient").replace(/[^a-zA-Z0-9_-]/g, "_");
         const invNo = (selectedPatientForInvoice.bill?.custom_id || selectedPatientForInvoice.bill_custom_id || selectedPatientForInvoice.custom_id).replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -401,14 +403,18 @@ export default function B2bSalesPage() {
           body: JSON.stringify({
             pdf_base64: pdfBase64,
             phone: tenDigits,
-            async: true,
+            async: false,
           }),
         });
 
+        toast.dismiss(toastId);
         if (res && (res.status === "error" || res.error)) {
           toast.error("WhatsApp Dispatch Failed", res?.message || "Could not deliver WhatsApp message.");
+        } else {
+          toast.success("Sent on WhatsApp!", res?.message || `Invoice PDF delivered to +91 ${tenDigits}.`);
         }
       } catch (err: any) {
+        toast.dismiss(toastId);
         console.error("WhatsApp invoice dispatch error:", err);
         toast.error("WhatsApp Error", err?.message || "An unexpected error occurred while sending WhatsApp.");
       }

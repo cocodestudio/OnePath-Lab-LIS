@@ -274,10 +274,9 @@ export default function SmartReportGeneratedPage() {
 
     setIsPhonePromptOpen(false);
 
-    // Instant Success Popup (Optimistic Instant Response)
-    toast.success("Sent on WhatsApp!", `AI Smart Report is being delivered to +91 ${cleanPhone}`);
+    const toastId = toast.loading("Sending WhatsApp...", `Delivering AI Smart Report to +91 ${cleanPhone}...`);
 
-    // Run PDF generation & delivery in background without blocking user
+    // Run PDF generation & confirmed Meta Cloud API dispatch
     (async () => {
       try {
         let pdfBase64: string | null = null;
@@ -290,6 +289,13 @@ export default function SmartReportGeneratedPage() {
           } catch { }
         }
 
+        if (!pdfBase64) {
+          toast.dismiss(toastId);
+          toast.warning("PDF Unavailable", "Could not render Smart Report PDF. Opening direct WhatsApp chat...");
+          openWhatsAppDirectLink(cleanPhone);
+          return;
+        }
+
         const res = await fetchFromLaravel(`/reports/${report.id}/send-whatsapp`, {
           method: "POST",
           body: JSON.stringify({
@@ -297,15 +303,21 @@ export default function SmartReportGeneratedPage() {
             phone: cleanPhone,
             save_phone: savePhoneToProfile,
             message_type: "smart_report",
-            async: true,
+            async: false,
           }),
         });
 
+        toast.dismiss(toastId);
         if (res && (res.status === "error" || res.error)) {
+          toast.warning("Gateway Alert", res?.message || "Opening direct WhatsApp chat...");
           openWhatsAppDirectLink(cleanPhone);
+        } else {
+          toast.success("Sent on WhatsApp!", res?.message || `AI Smart Report delivered to +91 ${cleanPhone}.`);
         }
       } catch (err: any) {
+        toast.dismiss(toastId);
         console.warn("Backend WhatsApp dispatch failed, opening direct link:", err);
+        toast.warning("Gateway Alert", err?.message || "Opening direct WhatsApp chat...");
         openWhatsAppDirectLink(cleanPhone);
       }
     })();
