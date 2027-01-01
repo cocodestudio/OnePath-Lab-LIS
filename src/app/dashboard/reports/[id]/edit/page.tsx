@@ -12,7 +12,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser, clearApiCache } from "@/lib/api-client";
 import { fetchPickerTestsFast } from "@/lib/test-catalog-cache";
-import { matchMachineParamToTest, normalizeMachineParamValue, type MachineMatchContext } from "@/lib/machine-param-matcher";
+import {
+  matchMachineParamToTest,
+  normalizeMachineParamValue,
+  resolveAnalyzerDepartmentLabel,
+  formatMachineTestedDateTime,
+  type MachineMatchContext,
+} from "@/lib/machine-param-matcher";
 import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
@@ -29,7 +35,6 @@ import ChevronDown from "@icons-d2/react/icons/alt-arrow-down-linear";
 import ChevronLeft from "@icons-d2/react/icons/alt-arrow-left-linear";
 import ChevronRight from "@icons-d2/react/icons/alt-arrow-right-linear";
 import FileText from "@icons-d2/react/icons/file-text-linear";
-import Eye from "@icons-d2/react/icons/eye-linear";
 import Pencil from "@icons-d2/react/icons/pen-linear";
 import Building2 from "@icons-d2/react/icons/buildings-2-linear";
 import Phone from "@icons-d2/react/icons/phone-linear";
@@ -241,6 +246,8 @@ function ResultEntryContent() {
   const [loadingMachineResults, setLoadingMachineResults] = useState(false);
   const [autoFetchingMachine, setAutoFetchingMachine] = useState(false);
   const [isSimulatingMachine, setIsSimulatingMachine] = useState(false);
+  const [clearingUnmatched, setClearingUnmatched] = useState(false);
+  const [confirmClearUnmatched, setConfirmClearUnmatched] = useState(false);
 
   const filterSameLabRows = (data: any, activeReport: any): any[] => {
     const rawRows = data?.data || (Array.isArray(data) ? data : []);
@@ -305,6 +312,24 @@ function ResultEntryContent() {
       toast.error("Machine Fetch Failed", err?.message || "Could not query analyzer queue.");
     } finally {
       setAutoFetchingMachine(false);
+    }
+  };
+
+  const handleClearUnmatchedResults = async () => {
+    if (clearingUnmatched) return;
+    try {
+      setClearingUnmatched(true);
+      const res = await fetchFromLaravel("/instruments/results/unmatched", {
+        method: "DELETE",
+        skipCache: true,
+      });
+      setConfirmClearUnmatched(false);
+      setMachineResults([]);
+      toast.success("Unmatched Queue Cleared", res?.message || "Old unmatched analyzer readings cleared.");
+    } catch (err: any) {
+      toast.error("Clear Failed", err?.message || "Could not clear unmatched analyzer readings.");
+    } finally {
+      setClearingUnmatched(false);
     }
   };
 
@@ -543,8 +568,8 @@ function ResultEntryContent() {
     setIsMachineModalOpen(false);
 
     const instrLabel = validRuns.length > 1
-      ? validRuns.map((r) => r.instrument_name || "Analyzer").filter((v, i, a) => a.indexOf(v) === i).join(" & ")
-      : (primaryRun.instrument_name || "Analyzer");
+      ? validRuns.map((r) => resolveAnalyzerDepartmentLabel(r)).filter((v, i, a) => a.indexOf(v) === i).join(" & ")
+      : resolveAnalyzerDepartmentLabel(primaryRun);
 
     toast.success(
       "Machine Results Auto-Filled",
@@ -2113,31 +2138,6 @@ function ResultEntryContent() {
                 )}
               </div>
             </div>
-          </div>
-
-          {/* View Details & Add Test Buttons beside patient name */}
-          <div className="flex items-center gap-2.5 w-full md:w-auto flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleOpenAddTestModal}
-              disabled={modifyingTest}
-              className="h-9 px-3.5 gap-1.5 font-bold text-xs border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary cursor-pointer shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Test</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsPatientDetailsOpen(true)}
-              className="h-9 px-3.5 gap-1.5 font-bold text-xs border-border/90 hover:bg-muted text-foreground cursor-pointer shadow-xs"
-            >
-              <Eye className="h-4 w-4 text-primary" />
-              <span>View Details</span>
-            </Button>
           </div>
         </div>
 
@@ -3738,35 +3738,55 @@ function ResultEntryContent() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMachineQueueTab("matched");
-                  void fetchMachineResults("matched");
-                }}
-                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
-                  machineQueueTab === "matched"
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                }`}
-              >
-                Matched for This Patient
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMachineQueueTab("unmatched");
-                  void fetchMachineResults("unmatched");
-                }}
-                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
-                  machineQueueTab === "unmatched"
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                }`}
-              >
-                Unmatched / Manual Queue
-              </button>
+            <div className="flex items-center justify-between gap-2 pt-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMachineQueueTab("matched");
+                    void fetchMachineResults("matched");
+                  }}
+                  className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                    machineQueueTab === "matched"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  Matched for This Patient
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMachineQueueTab("unmatched");
+                    void fetchMachineResults("unmatched");
+                  }}
+                  className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                    machineQueueTab === "unmatched"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  Unmatched / Manual Queue
+                </button>
+              </div>
+
+              {machineQueueTab === "unmatched" && machineResults.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmClearUnmatched(true)}
+                  disabled={clearingUnmatched}
+                  className="h-8 px-3 text-xs font-semibold gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                >
+                  {clearingUnmatched ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Clear Old Readings</span>
+                </Button>
+              )}
             </div>
           </DialogHeader>
 
@@ -3819,10 +3839,10 @@ function ResultEntryContent() {
                           </span>
                         )}
                         <span className="text-xs font-semibold text-foreground">
-                          {run.instrument_name || "Hematology Analyzer"}
+                          {resolveAnalyzerDepartmentLabel(run)}
                         </span>
                         <span className="text-[11px] text-muted-foreground font-mono">
-                          • Tested: {new Date(run.tested_at || run.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                          • Tested: {formatMachineTestedDateTime(run.tested_at || run.created_at)}
                         </span>
                       </div>
 
@@ -3874,6 +3894,16 @@ function ResultEntryContent() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmClearUnmatched}
+        onOpenChange={setConfirmClearUnmatched}
+        title="Clear Unmatched Readings?"
+        description="This will permanently remove all old unmatched/unapplied analyzer readings from your lab queue. Matched or already applied readings will not be affected."
+        confirmLabel={clearingUnmatched ? "Clearing..." : "Clear All"}
+        variant="destructive"
+        onConfirm={handleClearUnmatchedResults}
+      />
 
       {/* 4. Fullscreen Print & Report Preview Modal (3-Column Layout) */}
       <FullscreenPrintReportModal

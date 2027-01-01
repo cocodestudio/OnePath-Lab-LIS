@@ -20,7 +20,12 @@ import {
 import { clearApiCache } from "../src/lib/api-client";
 import { sanitizeHtml } from "../src/lib/sanitize";
 import { getTodayStr, getYesterdayStr, getDaysAgoStr, getStartOfMonthStr, getRecordLocalDate } from "../src/lib/date-utils";
-import { matchMachineParamToTest, normalizeMachineParamValue } from "../src/lib/machine-param-matcher";
+import {
+  matchMachineParamToTest,
+  normalizeMachineParamValue,
+  resolveAnalyzerDepartmentLabel,
+  formatMachineTestedDateTime,
+} from "../src/lib/machine-param-matcher";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "../src/lib/test-catalog-search";
 import {
   getTrueTestBaseMrp,
@@ -12177,6 +12182,36 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     reportEditSrc151.includes("applyMachineRunsToReport") &&
     reportEditSrc151.includes("instrumentCategory:"),
     "[MACHINE FETCH ISOLATION] Blocks RBC->ESR, ALB/GLU/WBC/RBC/SGOT->Urine, BILD->Indirect Bilirubin, UREA->BUN, and SGOT/CREAT->Ratios while preserving CBC & Serum Biochem matching"
+  );
+
+  // ==============================================================================
+  // 152. Enter Results Header Cleanup & Department-Only Machine Queue Labels
+  // ==============================================================================
+  console.log("\n🧪 MODULE 152: Enter Results Header Cleanup & Machine Queue Department/Clear UI");
+
+  const haemDept = resolveAnalyzerDepartmentLabel({ instrument_name: "Aveacon 3-Part Cell Counter", category: "Haematology" });
+  const biochemDept = resolveAnalyzerDepartmentLabel({ instrument_name: "Beacon UNIKON 230", category: "Biochemistry" });
+  const inferredHaem = resolveAnalyzerDepartmentLabel({ instrument_name: "Aveacon Analyzer", category: "", parsed_parameters: { WBC: 8200 } });
+  const inferredBiochem = resolveAnalyzerDepartmentLabel({ instrument_name: "Beacon Analyzer", category: "", parsed_parameters: { SGOT: 28 } });
+  const formattedDateTime = formatMachineTestedDateTime("2027-01-01T10:09:13Z");
+
+  assert(
+    haemDept === "Haematology" &&
+    biochemDept === "Biochemistry" &&
+    inferredHaem === "Haematology" &&
+    inferredBiochem === "Biochemistry" &&
+    !haemDept.toLowerCase().includes("aveacon") &&
+    !biochemDept.toLowerCase().includes("beacon") &&
+    formattedDateTime.includes("2027") &&
+    formattedDateTime.includes("Jan") &&
+    formattedDateTime.includes(":") &&
+    !reportEditSrc151.includes("<span>View Details</span>") &&
+    !reportEditSrc151.includes("/* View Details & Add Test Buttons beside patient name */") &&
+    reportEditSrc151.includes("resolveAnalyzerDepartmentLabel(run)") &&
+    reportEditSrc151.includes("formatMachineTestedDateTime(run.tested_at || run.created_at)") &&
+    reportEditSrc151.includes("Clear Old Readings") &&
+    reportEditSrc151.includes("/instruments/results/unmatched"),
+    "[ENTER RESULTS & MACHINE QUEUE UI] Removes View Details/Add Test ribbon buttons, displays department + full date/time instead of counter name, and wires Clear Old Readings"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

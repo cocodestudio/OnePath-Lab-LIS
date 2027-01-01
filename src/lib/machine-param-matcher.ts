@@ -535,3 +535,87 @@ export function normalizeMachineParamValue(
 
   return cleanVal;
 }
+
+/**
+ * Resolves a clean department label (e.g., "Haematology", "Biochemistry") for an analyzer reading
+ * without exposing vendor/counter brand names such as Aveacon or Beacon.
+ */
+export function resolveAnalyzerDepartmentLabel(run: {
+  category?: string | null;
+  instrument?: { category?: string | null; name?: string | null } | null;
+  instrument_name?: string | null;
+  parsed_parameters?: Record<string, any> | null;
+} | null | undefined): string {
+  const rawCat = String(run?.category || run?.instrument?.category || "").trim();
+  const catLower = rawCat.toLowerCase();
+
+  if (catLower) {
+    if (catLower.includes("haemat") || catLower.includes("hemat") || catLower.includes("cbc") || catLower.includes("cell")) {
+      return "Haematology";
+    }
+    if (catLower.includes("biochem") || catLower.includes("chem")) {
+      return "Biochemistry";
+    }
+    if (catLower.includes("urine") || catLower.includes("urinal")) {
+      return "Urine Examination";
+    }
+    if (catLower.includes("immun") || catLower.includes("hormon") || catLower.includes("elisa")) {
+      return "Immunology";
+    }
+    if (catLower.includes("coag")) {
+      return "Coagulation";
+    }
+    if (catLower.includes("serol")) {
+      return "Serology";
+    }
+    if (catLower.includes("micro")) {
+      return "Microbiology";
+    }
+    if (catLower.includes("clinical")) {
+      return "Clinical Pathology";
+    }
+    if (!catLower.includes("analyzer") && !catLower.includes("counter")) {
+      return rawCat;
+    }
+  }
+
+  const instrHint = String(run?.instrument_name || run?.instrument?.name || "").toLowerCase();
+  if (instrHint.includes("haemat") || instrHint.includes("hemat") || instrHint.includes("cell") || instrHint.includes("cbc") || instrHint.includes("3-part") || instrHint.includes("5-part") || instrHint.includes("aveacon") || instrHint.includes("mindray bc") || instrHint.includes("sysmex") || instrHint.includes("kohden")) {
+    return "Haematology";
+  }
+  if (instrHint.includes("biochem") || instrHint.includes("chem") || instrHint.includes("unikon") || instrHint.includes("beacon") || instrHint.includes("mindray bs")) {
+    return "Biochemistry";
+  }
+
+  const keys = Object.keys(run?.parsed_parameters || {}).map((k) => normalizeMachineParamKey(k));
+  if (keys.some((k) => HAEM_PARAM_KEYS.has(k))) {
+    return "Haematology";
+  }
+  if (keys.some((k) => BIOCHEM_PARAM_KEYS.has(k))) {
+    return "Biochemistry";
+  }
+
+  return "Lab Department";
+}
+
+/**
+ * Formats an analyzer timestamp with both Date and Time for unambiguous queue inspection.
+ */
+export function formatMachineTestedDateTime(rawTimestamp: string | null | undefined): string {
+  if (!rawTimestamp) return "—";
+  const dt = new Date(rawTimestamp);
+  if (Number.isNaN(dt.getTime())) return "—";
+
+  const datePart = dt.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const timePart = dt.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  return `${datePart}, ${timePart}`;
+}
