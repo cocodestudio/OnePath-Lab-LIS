@@ -71,6 +71,7 @@ import { CollectionCentersTab } from "@/components/collection-centers-tab";
 import { PaymentGatewayTab } from "@/components/payment-gateway-tab";
 import { MachineIntegrationTab } from "@/components/machine-integration-tab";
 import { AbhaIntegrationSection } from "@/components/abha-integration-section";
+import { ExcludedDepartmentsCard } from "@/components/excluded-departments-card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { fetchFromLaravel, getCleanLetterheadUrl, clearApiCache, getStoredUser } from "@/lib/api-client";
@@ -2117,6 +2118,16 @@ function SettingsContent() {
               </div>
             </div>
           </div>
+
+          <ExcludedDepartmentsCard
+            excludedDepartments={layoutSettings.excludedReportDepartments || []}
+            onChange={(nextDepts) => {
+              setLayoutSettings(prev => ({
+                ...prev,
+                excludedReportDepartments: nextDepts,
+              }));
+            }}
+          />
 
           {/* SECTION 3: PATIENT INTAKE & REGISTRATION FIELDS (FORM RULES) */}
           <div className="p-4 sm:p-6 bg-card border border-border/90 rounded-2xl shadow-xs space-y-6">

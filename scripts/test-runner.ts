@@ -13,6 +13,9 @@ import { isSubscriptionExpired } from "../src/lib/subscription";
 import {
   isGenuineCustomEditorTest,
   getCustomEditorInitialTemplate,
+  shouldShowFalseNegativeCultureNote,
+  getSampleCulturePreviewValue,
+  FALSE_NEGATIVE_CULTURE_CONDITIONS,
   DEFAULT_WIDAL_TEMPLATE,
   DEFAULT_CULTURE_TEMPLATE,
   DEFAULT_BIOPSY_TEMPLATE,
@@ -43,6 +46,17 @@ import {
   sanitizePackageDisplayTitle,
 } from "../src/lib/package-bill-items";
 import { resolveWhiteLabelBranding } from "../src/lib/white-label";
+import {
+  normalizeClinicalTestStatus,
+  deriveMainTestGroupStatus,
+  summarizeReportTestProgress,
+  flattenReportsToTestRows,
+} from "../src/lib/report-test-status";
+import {
+  isTestExcludedFromReporting,
+  filterReportableResults,
+  resolveExcludedReportDepartments,
+} from "../src/lib/report-visibility";
 import {
   buildSavedSnapshotFromResults,
   buildReportResultsPayload,
@@ -454,6 +468,45 @@ assert(
   }) === true,
   "[BUG FIX] X Ray Mastoids keeps Custom Editor layout (does not falsely match 'ast')"
 );
+assert(
+  isGenuineCustomEditorTest({
+    name: "Culture & Sensitivity (Dropdown)",
+    category: "Microbiology",
+    fieldType: "Multiple Field",
+    subTests: [{ name: "Specimen Type", valueType: "Select", fieldType: "Single Field" }],
+  }) === false,
+  "[FEATURE] Structured Multiple Field Culture test uses parameter dropdown mode instead of Custom Editor"
+);
+assert(
+  isGenuineCustomEditorTest({
+    name: "Culture Growth / Status",
+    category: "Microbiology",
+    fieldType: "Single Field",
+    parent: { name: "Culture & Sensitivity (Dropdown)", fieldType: "Multiple Field" },
+  }) === false,
+  "[FEATURE] Child parameter under Multiple Field Culture test uses dropdown mode even if name contains 'culture'"
+);
+assert(
+  shouldShowFalseNegativeCultureNote("Culture and Sensitivity (Dropdown)", [
+    { resultValue: "URINE", test: { name: "SPECIMEN" } },
+    { resultValue: "No organism isolated after 48 hours of incubation at 37° C Temperature.", test: { name: "ORGANISM ISOLATED" } },
+    { resultValue: ".", test: { name: "REMARKS", parent: { name: "CULTURE ANTIBIOTICS" } } },
+  ]) === true && FALSE_NEGATIVE_CULTURE_CONDITIONS.length === 5,
+  "[FEATURE] Sterile Culture with no antibiotics filled displays 5-point False Negative Culture note"
+);
+assert(
+  shouldShowFalseNegativeCultureNote("Culture and Sensitivity (Dropdown)", [
+    { resultValue: "URINE", test: { name: "SPECIMEN" } },
+    { resultValue: "E-COLI GROWTH OF AEROBIC PYOGENIC ORGANISM AFTER 48 hrs OF INCUBATION AT 37° C", test: { name: "ORGANISM ISOLATED" } },
+    { resultValue: "HIGH SENSITIVE", test: { name: "AMPICILLIN / SULBACTAM (AS)", parent: { name: "CULTURE ANTIBIOTICS" } } },
+  ]) === false,
+  "[FEATURE] Positive Culture with filled antibiotics hides False Negative Culture note"
+);
+assert(
+  getSampleCulturePreviewValue("ORGANISM ISOLATED", 0)?.includes("E-COLI") === true &&
+    getSampleCulturePreviewValue("AMPICILLIN / SULBACTAM (AS)", 0) === "HIGH SENSITIVE",
+  "[FEATURE] Culture Live Preview sample generator supplies realistic Microbiology values"
+);
 
 // ==============================================================================
 // 7. Test Catalog Edit & Invalidation Propagation Engine
@@ -523,6 +576,20 @@ const malariaIgmOpts = getCompleteParameterOptions("Malaria IgM Antibody", "Mala
 assert(
   malariaIgmOpts.options.includes("Non-Reactive") && malariaIgmOpts.options.includes("Reactive"),
   "Malaria IgM Antibody options include Non-Reactive and Reactive"
+);
+
+const cultureAntibioticOpts = getCompleteParameterOptions(
+  "AMOXYCLAV (AMC)",
+  "Culture & Sensitivity (Dropdown)",
+  "Microbiology",
+  ["Sensitive", "High Sensitive", "Intermediate", "Resistant"]
+);
+assert(
+  cultureAntibioticOpts.hasDropdown === true &&
+    cultureAntibioticOpts.options.includes("Sensitive") &&
+    cultureAntibioticOpts.options.includes("Intermediate") &&
+    cultureAntibioticOpts.options.includes("Resistant"),
+  "Structured Culture antibiotic parameter resolves custom sensitivity dropdown options"
 );
 
 // Verify default_tests.json strictly separates subtests
@@ -12212,6 +12279,154 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     reportEditSrc151.includes("Clear Old Readings") &&
     reportEditSrc151.includes("/instruments/results/unmatched"),
     "[ENTER RESULTS & MACHINE QUEUE UI] Removes View Details/Add Test ribbon buttons, displays department + full date/time instead of counter name, and wires Clear Old Readings"
+  );
+
+  // ==============================================================================
+  // 153. Dual-Mode Single-Test & Full-Report Entry, Per-Test Approval & Print
+  // ==============================================================================
+  console.log("\n🧪 MODULE 153: Dual-Mode Single-Test & Full-Report Entry, Per-Test Approval & Print");
+
+  const cbcParent = { id: "mt-cbc", name: "COMPLETE BLOOD COUNT (CBC)", category: "Haematology" };
+  const lftParent = { id: "mt-lft", name: "LIVER FUNCTION TEST (LFT)", category: "Biochemistry" };
+  const kftParent = { id: "mt-kft", name: "KIDNEY FUNCTION TEST (KFT)", category: "Biochemistry" };
+
+  const sampleMixedReport = {
+    id: "rep-153",
+    custom_id: "OPL153",
+    status: "IN_PROGRESS",
+    patient: { name: "Madiha Fatima", gender: "Female", age: 24 },
+    results: [
+      { id: "rt-1", result_value: "13.2", is_abnormal: false, status: "APPROVED", test: { id: "t-hb", name: "Hemoglobin", category: "Haematology", parent: cbcParent } },
+      { id: "rt-2", result_value: "7800", is_abnormal: true, status: "APPROVED", test: { id: "t-wbc", name: "WBC Count", category: "Haematology", parent: cbcParent } },
+      { id: "rt-3", result_value: "1.1", is_abnormal: false, status: null, test: { id: "t-bili", name: "Bilirubin", category: "Biochemistry", parent: lftParent } },
+      { id: "rt-4", result_value: "", is_abnormal: false, status: null, test: { id: "t-creat", name: "Creatinine", category: "Biochemistry", parent: kftParent } },
+    ],
+  };
+
+  const legacyApprovedReport = {
+    id: "rep-legacy",
+    custom_id: "OPL154",
+    status: "APPROVED",
+    results: [
+      { id: "rt-l1", result_value: "14.0", is_abnormal: false, status: null, test: { id: "t-l1", name: "Hemoglobin", category: "Haematology", parent: cbcParent } },
+    ],
+  };
+
+  const metaFallbackReport = {
+    id: "rep-meta-fallback",
+    custom_id: "OPL155",
+    status: "IN_PROGRESS",
+    meta: { test_statuses: { "mt-lft": "APPROVED" } },
+    results: [
+      { id: "rt-m1", result_value: "1.0", is_abnormal: false, status: null, test: { id: "t-bili", name: "Bilirubin", category: "Biochemistry", parent: lftParent } },
+      { id: "rt-m2", result_value: "", is_abnormal: false, status: null, test: { id: "t-creat", name: "Creatinine", category: "Biochemistry", parent: kftParent } },
+    ],
+  };
+
+  const mixedSummary = summarizeReportTestProgress(sampleMixedReport);
+  const metaFallbackSummary = summarizeReportTestProgress(metaFallbackReport);
+  const flatRows153 = flattenReportsToTestRows([sampleMixedReport, legacyApprovedReport]);
+  const emptySummary153 = summarizeReportTestProgress(null);
+
+  const cbcRow153 = mixedSummary.tests.find((t) => t.id === "mt-cbc");
+  const lftRow153 = mixedSummary.tests.find((t) => t.id === "mt-lft");
+  const kftRow153 = mixedSummary.tests.find((t) => t.id === "mt-kft");
+  const metaLft153 = metaFallbackSummary.tests.find((t) => t.id === "mt-lft");
+  const metaKft153 = metaFallbackSummary.tests.find((t) => t.id === "mt-kft");
+
+  const reportsListSrc153 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/page.tsx"), "utf-8");
+  const printModalSrc153 = fs.readFileSync(path.resolve(__dirname, "../src/components/fullscreen-print-report-modal.tsx"), "utf-8");
+  const reportCtrlSrc153 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ReportController.php"), "utf-8");
+
+  assert(
+    normalizeClinicalTestStatus("completed") === "APPROVED" &&
+    normalizeClinicalTestStatus(null) === "NEW" &&
+    deriveMainTestGroupStatus(legacyApprovedReport.results, "APPROVED") === "APPROVED" &&
+    deriveMainTestGroupStatus([{ id: "r1", result_value: "11.2", status: null }], "NEW") === "IN_PROGRESS" &&
+    mixedSummary.totalTests === 3 &&
+    mixedSummary.approvedCount === 1 &&
+    mixedSummary.inProgressCount === 1 &&
+    mixedSummary.newCount === 1 &&
+    cbcRow153?.status === "APPROVED" &&
+    cbcRow153?.hasAbnormal === true &&
+    lftRow153?.status === "IN_PROGRESS" &&
+    kftRow153?.status === "NEW" &&
+    metaLft153?.status === "APPROVED" &&
+    metaKft153?.status === "NEW" &&
+    emptySummary153.totalTests === 0 &&
+    flatRows153.length === 4 &&
+    flatRows153[0].isFirstInReport === true &&
+    flatRows153[1].isFirstInReport === false &&
+    flatRows153[3].isFirstInReport === true &&
+    reportsListSrc153.includes("flattenReportsToTestRows") &&
+    reportsListSrc153.includes("Report-Wise") &&
+    reportsListSrc153.includes("Test-Wise") &&
+    reportsListSrc153.includes("w-[84px] justify-center") &&
+    reportsListSrc153.includes("w-[52px] shrink-0 flex justify-end") &&
+    reportsListSrc153.includes("<span>Entry</span>") &&
+    !reportsListSrc153.includes("Test Entry") &&
+    reportsListSrc153.includes("initialIncludedMainTestIds={printTargetTestIds}") &&
+    reportEditSrc151.includes('searchParams?.get("testId")') &&
+    reportEditSrc151.includes("View All Tests") &&
+    reportEditSrc151.includes('"single_test"') &&
+    reportEditSrc151.includes("target_test_id") &&
+    !reportEditSrc151.includes("setPrintSingleTestIds([group.mainTestId])") &&
+    printModalSrc153.includes("initialIncludedMainTestIds") &&
+    reportCtrlSrc153.includes("target_test_id") &&
+    reportCtrlSrc153.includes("test_statuses") &&
+    reportCtrlSrc153.includes("single_test"),
+    "[PER-TEST ENTRY & APPROVAL] Dual-mode Reports/Test-Wise view, ?testId single-test edit mode, per-test status rollup + meta fallback, equal Entry/Print buttons, and backend scope isolation verified"
+  );
+
+  // ==============================================================================
+  // 154. Billing-Only Department & Per-Test Reporting Exclusion
+  // ==============================================================================
+  console.log("\n🧪 MODULE 154: Billing-Only Department & Per-Test Reporting Exclusion");
+
+  const usgTest154 = { id: "t-usg", name: "USG Whole Abdomen", category: "Radiology / Imaging", type: "Radiology / Imaging" };
+  const cbcTest154 = { id: "t-cbc", name: "Hemoglobin", category: "Haematology", type: "Pathology" };
+  const ecgTest154 = { id: "t-ecg", name: "ECG 12 Lead", category: "Clinical Pathology", exclude_from_reporting: true };
+
+  const mixedBillingReport154 = {
+    id: "rep-154-mixed",
+    custom_id: "OPL154M",
+    status: "NEW",
+    lab: { report_settings: { excludedReportDepartments: ["Radiology / Imaging"] } },
+    results: [
+      { id: "r-cbc", result_value: "", status: "NEW", test: cbcTest154 },
+      { id: "r-usg", result_value: "", status: "NEW", test: usgTest154 },
+      { id: "r-ecg", result_value: "", status: "NEW", test: ecgTest154 },
+    ],
+  };
+
+  const usgOnlyReport154 = {
+    id: "rep-154-usg",
+    custom_id: "OPL154U",
+    status: "NEW",
+    lab: { report_settings: { excludedReportDepartments: ["Radiology / Imaging"] } },
+    results: [{ id: "r-usg-only", result_value: "", status: "NEW", test: usgTest154 }],
+  };
+
+  const excludedCardSrc154 = fs.readFileSync(path.resolve(__dirname, "../src/components/excluded-departments-card.tsx"), "utf-8");
+  const settingsSrc154 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/settings/page.tsx"), "utf-8");
+  const testsSrc154 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/tests/page.tsx"), "utf-8");
+
+  assert(
+    resolveExcludedReportDepartments(mixedBillingReport154).length === 1 &&
+    isTestExcludedFromReporting(usgTest154, ["Radiology / Imaging"]) === true &&
+    isTestExcludedFromReporting(usgTest154, []) === false &&
+    isTestExcludedFromReporting(cbcTest154, ["Radiology / Imaging"]) === false &&
+    isTestExcludedFromReporting(ecgTest154, []) === true &&
+    filterReportableResults(mixedBillingReport154.results, ["Radiology / Imaging"]).length === 1 &&
+    summarizeReportTestProgress(mixedBillingReport154).totalTests === 1 &&
+    summarizeReportTestProgress(usgOnlyReport154).totalTests === 0 &&
+    excludedCardSrc154.includes("Billing-Only Departments") &&
+    settingsSrc154.includes("ExcludedDepartmentsCard") &&
+    testsSrc154.includes("exclude_from_reporting") &&
+    reportsListSrc153.includes("filterReportableResults") &&
+    reportEditSrc151.includes("filterReportableResults") &&
+    printModalSrc153.includes("filterReportableResults"),
+    "[BILLING-ONLY REPORTING EXCLUSION] Lab-level excluded departments + per-test exclude_from_reporting flag filter Enter Results, Reports worklist, and Print modal cleanly while preserving full billing"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

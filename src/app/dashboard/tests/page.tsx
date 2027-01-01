@@ -50,6 +50,7 @@ import {
   isGenuineCustomEditorTest,
   isStandardAnalyteTest,
   getCustomEditorInitialTemplate,
+  getSampleCulturePreviewValue,
   DEFAULT_CULTURE_TEMPLATE,
   DEFAULT_WIDAL_TEMPLATE,
   DEFAULT_BIOPSY_TEMPLATE
@@ -197,6 +198,8 @@ export interface Test {
   isHidden?: boolean | null;
   auto_calculation_enabled?: boolean | null;
   autoCalculationEnabled?: boolean | null;
+  exclude_from_reporting?: boolean | null;
+  excludeFromReporting?: boolean | null;
   is_json_override?: boolean | null;
   isJsonOverride?: boolean | null;
   [key: string]: any;
@@ -250,6 +253,7 @@ export default function TestMasterPage() {
   const [type, setType] = useState("Pathology");
   const [price, setPrice] = useState("");
   const [autoCalculationEnabled, setAutoCalculationEnabled] = useState(true);
+  const [excludeFromReporting, setExcludeFromReporting] = useState(false);
   const [reportFormat, setReportFormat] = useState<"standard" | "custom_editor">("standard");
   const [customLayout, setCustomLayout] = useState("");
   const [interpretation, setInterpretation] = useState("");
@@ -511,8 +515,19 @@ export default function TestMasterPage() {
 
     const results: ReportTest[] = [];
 
+    const isCulturePanel =
+      (test.name || "").toLowerCase().includes("culture") &&
+      Boolean(test.subTests?.length || (test as any).sub_tests?.length);
+    let sampleCultureIdx = 0;
+
     // Helper to generate typical physiological sample value
     const generateSampleValue = (item: any): { value: string; isAbnormal: boolean } => {
+      if (isCulturePanel) {
+        const sampleCultureVal = getSampleCulturePreviewValue(item.name || "", sampleCultureIdx++);
+        if (sampleCultureVal !== null) {
+          return { value: sampleCultureVal, isAbnormal: false };
+        }
+      }
       const name = (item.name || "").toLowerCase();
 
       // Realistic values for standard CBC & haematology parameters matching doctor LIS reports
@@ -610,7 +625,7 @@ export default function TestMasterPage() {
                 sort_order: nested.sort_order ?? nested.sortOrder ?? 0,
                 sortOrder: nested.sort_order ?? nested.sortOrder ?? 0,
                 unit: nested.unit || "",
-                category: nested.category || sub.category || test.category,
+                category: test.category || sub.category || nested.category,
                 parent: {
                   id: sub.id || sub.testCode || sub.test_code,
                   name: sub.name,
@@ -652,7 +667,7 @@ export default function TestMasterPage() {
               sort_order: sub.sort_order ?? sub.sortOrder ?? 0,
               sortOrder: sub.sort_order ?? sub.sortOrder ?? 0,
               unit: sub.unit || "",
-              category: sub.category || test.category,
+              category: test.category || sub.category,
               parent: {
                 id: test.id || test.testCode || (test as any).test_code,
                 name: test.name,
@@ -777,6 +792,7 @@ export default function TestMasterPage() {
     setType("Pathology");
     setPrice("");
     setAutoCalculationEnabled(true);
+    setExcludeFromReporting(false);
     setReportFormat("standard");
     setCustomLayout("");
     latestLayoutRef.current = "";
@@ -861,6 +877,7 @@ export default function TestMasterPage() {
         setType(test.type || "Pathology");
         setPrice(test.price !== undefined && test.price !== null ? String(test.price) : "");
         setAutoCalculationEnabled(isTestAutoCalculationEnabled(test as any));
+        setExcludeFromReporting(Boolean(test.excludeFromReporting ?? (test as any).exclude_from_reporting));
 
         // 1. Separate customLayout for the result table
         const initialLayout = test.customLayout || test.custom_layout || getCustomEditorInitialTemplate(test) || "";
@@ -1491,6 +1508,8 @@ export default function TestMasterPage() {
       field_type: isCustomEditor ? "Custom Editor" : (isSingleField ? "Single Field" : "Multiple Field"),
       auto_calculation_enabled: autoCalculationEnabled,
       autoCalculationEnabled,
+      exclude_from_reporting: excludeFromReporting,
+      excludeFromReporting,
       is_json_override: true,
     };
 
@@ -1620,6 +1639,8 @@ export default function TestMasterPage() {
           field_type: payload.field_type,
           autoCalculationEnabled,
           auto_calculation_enabled: autoCalculationEnabled,
+          excludeFromReporting,
+          exclude_from_reporting: excludeFromReporting,
           customLayout: isCustomEditor ? safeCustomLayout : t.customLayout,
           custom_layout: isCustomEditor ? safeCustomLayout : t.custom_layout,
           interpretation: safeInterpretation,
@@ -2557,6 +2578,47 @@ export default function TestMasterPage() {
                     </div>
                   );
                 })()}
+
+                {/* Billing-Only Toggle (Exclude from Enter Results & Report Printing) */}
+                <div className="lg:col-span-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/30 px-4 py-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="font-bold text-xs text-foreground block">
+                      Billing Only (Exclude from Enter Results &amp; Reporting)
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      {excludeFromReporting
+                        ? "ON — Billed normally in Registration & Invoices, hidden from Enter Results and Pathology Reports."
+                        : "OFF — Shown in Enter Results & Reports (unless its entire department is excluded in Settings)."}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span
+                      className={`text-[11px] font-bold uppercase tracking-wider ${
+                        excludeFromReporting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"
+                      }`}
+                    >
+                      {excludeFromReporting ? "BILLING ONLY" : "REPORTABLE"}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={excludeFromReporting}
+                      aria-label="Toggle Billing Only Exclude from Reporting"
+                      data-testid="toggle-exclude-from-reporting"
+                      onClick={() => setExcludeFromReporting((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        excludeFromReporting ? "bg-amber-600" : "bg-muted-foreground/30"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition-transform ${
+                          excludeFromReporting ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 

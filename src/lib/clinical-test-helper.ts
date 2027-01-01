@@ -89,9 +89,20 @@ export function isGenuineCustomEditorTest(test: any): boolean {
   const fieldType = test.fieldType || test.field_type;
   const isUserOverride = Boolean(test.is_json_override ?? test.isJsonOverride);
   const customLayout = test.customLayout || test.custom_layout;
+  const hasSubTests =
+    (Array.isArray(test.subTests) && test.subTests.length > 0) ||
+    (Array.isArray(test.sub_tests) && test.sub_tests.length > 0);
+  const isStructuredMultiField =
+    fieldType === "Multiple Field" ||
+    hasSubTests ||
+    (Boolean(test.parent || test.parentId || test.parent_id) && fieldType !== "Custom Editor");
 
-  // 0. Explicit user override with Custom Editor or custom layout ALWAYS wins
-  if (isUserOverride && (fieldType === "Custom Editor" || (customLayout && customLayout.trim().length > 0 && customLayout !== "<p></p>"))) {
+  // 0. Explicit user override with Custom Editor or custom layout ALWAYS wins (unless structured Multiple Field)
+  if (
+    isUserOverride &&
+    (fieldType === "Custom Editor" ||
+      (!isStructuredMultiField && customLayout && customLayout.trim().length > 0 && customLayout !== "<p></p>"))
+  ) {
     return true;
   }
 
@@ -100,9 +111,9 @@ export function isGenuineCustomEditorTest(test: any): boolean {
     return false;
   }
 
-  // 2. Culture & Sensitivity tests are ALWAYS Custom Editor
+  // 2. Culture & Sensitivity tests: Custom Editor by default UNLESS explicitly configured as structured Multiple Field / Parameters
   if (name.includes("culture")) {
-    return true;
+    return !isStructuredMultiField;
   }
 
   // 3. Widal Slide Method uses the 4-dilution antigen matrix table
@@ -265,5 +276,100 @@ export function getCustomEditorInitialTemplate(test: any): string {
   }
 
   return "<p>Clinical and microscopic evaluation within normal reference limits.</p>";
+}
+
+export const FALSE_NEGATIVE_CULTURE_CONDITIONS: string[] = [
+  "1. Patient is on antibiotics. Please repeat culture post therapy.",
+  "2. Anaerobic bacterial infection.",
+  "3. Fastidious aerobic bacteria which are not able to grow on routine culture media.",
+  "4. Besides all these factors, at least in 25-40 % of cases there is no direct correlation between in vivo clinical picture and in vitro culture results.",
+  "5. Renal tuberculosis to be confirmed by AFB studies.",
+];
+
+const CULTURE_NON_ANTIBIOTIC_PARAM_REGEX =
+  /^(specimen|sample|receiving|reporting|collection|date|pus\s*cells?|rbc|epithelial|organism|colony|incubation|growth|remark|comment|note|microscop|culture\s*result|urine\s*culture)/i;
+
+/**
+ * Determines whether a structured (Multiple Field) Culture & Sensitivity report
+ * represents a sterile / no-growth result with no antibiotic sensitivity filled,
+ * in which case the "Conditions which can cause a false Negative Culture" note should render.
+ */
+export function shouldShowFalseNegativeCultureNote(
+  mainTestName: string,
+  items: Array<{ resultValue?: any; result_value?: any; test?: { name?: string; parent?: { name?: string } } }>
+): boolean {
+  const mainLower = (mainTestName || "").toLowerCase();
+  if (!mainLower.includes("culture") || !Array.isArray(items) || items.length === 0) {
+    return false;
+  }
+
+  let hasSterileOrganism = false;
+  let hasAntibioticSensitivityFilled = false;
+
+  for (const item of items) {
+    const val = String(item?.resultValue ?? item?.result_value ?? "").trim();
+    if (!val || val === "—" || val === "-") continue;
+
+    const pName = String(item?.test?.name || "").trim();
+    const parentName = String(item?.test?.parent?.name || "").trim();
+    const pLower = pName.toLowerCase();
+    const parentLower = parentName.toLowerCase();
+    const valLower = val.toLowerCase();
+
+    if (
+      pLower.includes("organism") ||
+      pLower.includes("growth") ||
+      pLower.includes("culture result")
+    ) {
+      if (
+        valLower.includes("no organism") ||
+        valLower.includes("sterile") ||
+        valLower.includes("no growth") ||
+        valLower.includes("no bacterial growth") ||
+        valLower.includes("no pathogenic growth")
+      ) {
+        hasSterileOrganism = true;
+      }
+      continue;
+    }
+
+    if (CULTURE_NON_ANTIBIOTIC_PARAM_REGEX.test(pLower)) {
+      continue;
+    }
+
+    if (
+      parentLower.includes("antibiotic") ||
+      /\([a-z/]+\)\s*$/i.test(pName) ||
+      /\b(sensitive|resistant|intermediate)\b|\+/i.test(valLower)
+    ) {
+      hasAntibioticSensitivityFilled = true;
+    }
+  }
+
+  return hasSterileOrganism && !hasAntibioticSensitivityFilled;
+}
+
+/**
+ * Generates realistic sample values when previewing a structured (Multiple Field)
+ * Culture & Sensitivity panel in Test Master Live Preview.
+ */
+export function getSampleCulturePreviewValue(paramName: string, idx: number): string | null {
+  const n = (paramName || "").trim().toLowerCase();
+  if (n === "specimen" || n.includes("sample type")) return "URINE";
+  if (n.includes("receiving date")) return "27/12/2026";
+  if (n.includes("reporting date")) return "29/12/2026";
+  if (n.includes("collection date")) return "27/12/2026";
+  if (n.includes("pus cells")) return "1-2";
+  if (n.includes("organism isolated")) {
+    return "E-COLI GROWTH OF AEROBIC PYOGENIC ORGANISM AFTER 48 hrs OF INCUBATION AT 37° C";
+  }
+  if (n.includes("colony count")) return "10^5 CFU/ML";
+  if (n.includes("incubation")) return "Significant bacterial growth after 24-48 Hours at 37°C.";
+  if (n === "remarks" || n === "remark") return "";
+  if (/\([a-z/]+\)\s*$/i.test(paramName || "")) {
+    const samples = ["HIGH SENSITIVE", "RESISTANT", "SENSITIVE"];
+    return samples[idx % samples.length];
+  }
+  return null;
 }
 

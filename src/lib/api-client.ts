@@ -238,6 +238,18 @@ export function clearApiCache(prefix?: string) {
       }
       notifyTestCacheCleared();
     }
+    if (cleanPrefix.includes("report") && typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("lis_cached_reports");
+        sessionStorage.setItem("lis_reports_dirty_at", Date.now().toString());
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith("lis_cached_reports_")) keysToRemove.push(k);
+        }
+        keysToRemove.forEach((k) => sessionStorage.removeItem(k));
+      } catch {}
+    }
   }
 
   if (typeof window !== "undefined") {

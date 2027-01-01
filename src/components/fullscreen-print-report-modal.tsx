@@ -33,7 +33,12 @@ import {
   type PrintSettings,
   type ReportSheetData,
 } from "@/components/report-sheet";
-import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
+import {
+  getReportMainTestKey,
+  getVisibleMainTestIds,
+  filterReportableResults,
+  resolveExcludedReportDepartments,
+} from "@/lib/report-visibility";
 import { WhatsAppQrDialog } from "@/components/whatsapp-qr-dialog";
 import { AiReportGenerationModal } from "@/components/ai-report-generation-modal";
 import { useToast } from "@/components/ui/toast";
@@ -199,6 +204,7 @@ interface FullscreenPrintReportModalProps {
   paramRemarks?: Record<string, string>;
   testNotes?: Record<string, { notes?: string; remarks?: string; advices?: string }>;
   printedInterpretations?: string[];
+  initialIncludedMainTestIds?: string[] | null;
 }
 
 import { compareClinicalTests } from "@/lib/clinical-order";
@@ -213,6 +219,7 @@ export function FullscreenPrintReportModal({
   paramRemarks,
   testNotes,
   printedInterpretations,
+  initialIncludedMainTestIds = null,
 }: FullscreenPrintReportModalProps) {
   const router = useRouter();
   const toast = useToast();
@@ -287,8 +294,10 @@ export function FullscreenPrintReportModal({
   // ── Extract distinct Main Tests ───────────────────────
   const mainTests = useMemo(() => {
     if (!report?.results || !Array.isArray(report.results)) return [];
+    const excludedDepts = resolveExcludedReportDepartments(liveLab || report);
+    const reportable = filterReportableResults(report.results, excludedDepts);
     const map = new Map<string, { id: string; name: string; category?: string }>();
-    report.results.forEach((item: any) => {
+    reportable.forEach((item: any) => {
       const t = item?.test;
       if (!t) return;
       const mt = t.parent?.parent ? t.parent.parent : (t.parent ? t.parent : t);
@@ -302,7 +311,7 @@ export function FullscreenPrintReportModal({
         { name: b.name, category: b.category }
       );
     });
-  }, [report]);
+  }, [report, liveLab]);
 
   // ── Sync on modal open & Fetch Latest Lab Settings ────
   useEffect(() => {
@@ -376,9 +385,34 @@ export function FullscreenPrintReportModal({
     }
   }, [liveLab, report?.lab]);
 
+  const appliedInitialFilterKeyRef = useRef<string>("");
+
+  useEffect(() => {
+    if (!open) {
+      appliedInitialFilterKeyRef.current = "";
+      return;
+    }
+    if (!report) return;
+
+    const filterKey = `${report?.id || ""}::${(initialIncludedMainTestIds || []).join(",")}`;
+    if (appliedInitialFilterKeyRef.current !== filterKey) {
+      if (initialIncludedMainTestIds && initialIncludedMainTestIds.length > 0) {
+        if (mainTests.length > 0) {
+          const allowedSet = new Set(initialIncludedMainTestIds.map(String));
+          setExcludedMainTestIds(
+            mainTests.filter((mt) => !allowedSet.has(String(mt.id))).map((mt) => mt.id)
+          );
+          appliedInitialFilterKeyRef.current = filterKey;
+        }
+      } else {
+        setExcludedMainTestIds([]);
+        appliedInitialFilterKeyRef.current = filterKey;
+      }
+    }
+  }, [open, report?.id, mainTests, initialIncludedMainTestIds]);
+
   useEffect(() => {
     if (open && report) {
-      setExcludedMainTestIds([]);
       setEditRegisteredUnlocked(false);
       setIsManualDate(false);
 
@@ -477,7 +511,11 @@ export function FullscreenPrintReportModal({
   const activeReportData: ReportSheetData | null = useMemo(() => {
     if (!report) return null;
     const currentLab = liveLab || report.lab;
-    const rawResults = Array.isArray(report.results) ? report.results : [];
+    const excludedDepts = resolveExcludedReportDepartments(currentLab || report);
+    const rawResults = filterReportableResults(
+      Array.isArray(report.results) ? report.results : [],
+      excludedDepts
+    );
     const visibleMainTestIds = getVisibleMainTestIds(rawResults);
     const filteredResults = rawResults
       .filter((item: any) => {

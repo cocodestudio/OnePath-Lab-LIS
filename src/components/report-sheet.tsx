@@ -15,7 +15,14 @@ import {
 import { getClinicalInterpretation } from "@/lib/clinical-interpretations";
 import { getReportPackage } from "@/lib/packages";
 import { compareClinicalTests, compareClinicalParameters, getClinicalTestPriority } from "@/lib/clinical-order";
-import { isGenuineCustomEditorTest, getDefaultUnitForTest, getDefaultRangeForTest, getCustomEditorInitialTemplate } from "@/lib/clinical-test-helper";
+import {
+  isGenuineCustomEditorTest,
+  getDefaultUnitForTest,
+  getDefaultRangeForTest,
+  getCustomEditorInitialTemplate,
+  shouldShowFalseNegativeCultureNote,
+  FALSE_NEGATIVE_CULTURE_CONDITIONS,
+} from "@/lib/clinical-test-helper";
 import { resolveTestReferenceRange, extractPatientAgeContext, resolveReportColumnOrder, type ReportColumnKey } from "@/lib/reference-range";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { cleanPatientNameForReport } from "@/lib/patient-title-helper";
@@ -617,18 +624,12 @@ export function buildReportBlocks(
 
   const groupedTests: Record<string, Record<string, ReportTest[]>> = {};
   activeResults.forEach((item) => {
-    let cat = item.test.category || "General Pathology";
-    if (isDeptGroupingEnabled) {
-      let rootTest: any = item.test;
-      if (item.test.parent) {
-        if (item.test.parent.parent) {
-          rootTest = item.test.parent.parent;
-        } else {
-          rootTest = item.test.parent;
-        }
-      }
-      cat = rootTest.category || item.test.category || "General Pathology";
-    }
+    const rootTest: any = item.test.parent
+      ? (item.test.parent.parent ? item.test.parent.parent : item.test.parent)
+      : item.test;
+    const cat =
+      (item.test.parent ? (rootTest.category || item.test.category) : item.test.category) ||
+      "General Pathology";
     if (!groupedTests[cat]) groupedTests[cat] = {};
 
     let mainTestName = item.test.name;
@@ -1398,6 +1399,25 @@ export function buildReportBlocks(
             });
           }
         });
+
+        if (shouldShowFalseNegativeCultureNote(mainTestName, itemsList)) {
+          pushBlock({
+            key: `false-negative-culture-${category}-${mainTestName}`,
+            node: (
+              <div
+                className="mt-2 pt-1.5 text-[10px] leading-snug text-zinc-800 space-y-0.5"
+                style={{ fontFamily: 'inherit', pageBreakInside: 'avoid' }}
+              >
+                <p className="font-semibold text-zinc-900">Conditions which can cause a false Negative Culture :-</p>
+                {FALSE_NEGATIVE_CULTURE_CONDITIONS.map((line, lIdx) => (
+                  <p key={lIdx} className="m-0">
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ),
+          });
+        }
       }
 
       // Test Section Findings: Notes, Remarks, Advices

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
-import { useRouter, useParams } from "next/navigation";
+import React, { Suspense, useState, useEffect, useMemo } from "react";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,12 @@ import {
   formatMachineTestedDateTime,
   type MachineMatchContext,
 } from "@/lib/machine-param-matcher";
-import { getReportMainTestKey, getVisibleMainTestIds } from "@/lib/report-visibility";
+import {
+  getReportMainTestKey,
+  getVisibleMainTestIds,
+  filterReportableResults,
+  resolveExcludedReportDepartments,
+} from "@/lib/report-visibility";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import ArrowLeft from "@icons-d2/react/icons/arrow-left-linear";
 import Loader2 from "@icons-d2/react/vadivam/icons/loader-circle";
@@ -65,6 +70,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import dynamic from "next/dynamic";
 import { FullscreenPrintReportModal } from "@/components/fullscreen-print-report-modal";
+import { ReportsTestStatusPill } from "@/components/reports-test-status-pill";
+import { deriveMainTestGroupStatus, summarizeReportTestProgress } from "@/lib/report-test-status";
 import { getClinicalInterpretation } from "@/lib/clinical-interpretations";
 import { getReportPackage } from "@/lib/packages";
 import { compareClinicalTests, compareClinicalParameters, getClinicalTestPriority } from "@/lib/clinical-order";
@@ -114,8 +121,25 @@ let globalAvailableTestsCache: Test[] | null = null;
 function ResultEntryContent() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const rawId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string) || "";
   const reportId = typeof rawId === "string" ? decodeURIComponent(rawId).trim() : "";
+  const focusedTestIdParam = (searchParams?.get("testId") || "").trim();
+  const [activeFocusedTestId, setActiveFocusedTestId] = useState<string>(focusedTestIdParam);
+  useEffect(() => {
+    setActiveFocusedTestId(focusedTestIdParam);
+  }, [focusedTestIdParam]);
+  const [printSingleTestIds, setPrintSingleTestIds] = useState<string[] | null>(null);
+  const switchFocusedTest = (nextTestId: string | null) => {
+    const clean = (nextTestId || "").trim();
+    setActiveFocusedTestId(clean);
+    router.replace(
+      clean
+        ? `/dashboard/reports/${reportId}/edit?testId=${encodeURIComponent(clean)}`
+        : `/dashboard/reports/${reportId}/edit`,
+      { scroll: false }
+    );
+  };
   const toast = useToast();
 
   const [report, setReport] = useState<Report | null>(null);
@@ -1372,35 +1396,81 @@ function ResultEntryContent() {
       savedSnapshot: savedResultsSnapshotRef.current,
     });
 
-  // Auto-save & approve report in background, then open Print Report modal
+  const collectTestGroupScope = (mainTestId: string) => {
+    const targetGrp = mainGroups.find((g) => g.mainTestId === mainTestId);
+    const targetResultIds: string[] = [];
+    if (targetGrp) {
+      for (const sec of targetGrp.sections) {
+        for (const item of sec.items) {
+          if (item?.id) targetResultIds.push(item.id);
+        }
+      }
+    }
+    return {
+      targetGrp,
+      targetResultIds,
+      targetIdSet: new Set(targetResultIds),
+    };
+  };
+
+  // Auto-save & approve report (or single focused test) in background, then open Print Report modal
   const handlePrintReport = async () => {
     if (saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     setPrintingAndApproving(true);
+    const scopedId = focusedMainGroup?.mainTestId || "";
     try {
       const { payload, currentSnapshot } = buildLeanResultsPayload();
+      const { targetResultIds, targetIdSet } = scopedId
+        ? collectTestGroupScope(scopedId)
+        : { targetResultIds: [] as string[], targetIdSet: new Set<string>() };
+      const scopedPayload = scopedId ? payload.filter((p) => targetIdSet.has(p.id)) : payload;
 
-      await fetchFromLaravel(`/reports/${reportId}`, {
+      const bodyPayload: Record<string, any> = {
+        status: "APPROVED",
+        scope: scopedId ? "single_test" : "full_report",
+        results: scopedPayload,
+        printed_interpretations: printedInterpretations,
+        test_notes: testNotes,
+      };
+      if (scopedId) {
+        bodyPayload.target_test_id = scopedId;
+        bodyPayload.target_result_ids = targetResultIds;
+      }
+
+      const updateRes = await fetchFromLaravel(`/reports/${reportId}`, {
         method: "PUT",
         timeoutMs: 45000,
-        body: JSON.stringify({
-          status: "APPROVED",
-          results: payload,
-          printed_interpretations: printedInterpretations,
-          test_notes: testNotes,
-        }),
+        body: JSON.stringify(bodyPayload),
       });
 
-      savedResultsSnapshotRef.current = currentSnapshot;
-
-      // Update in-memory state so modal and report print reflect APPROVED
-      setReport((prev) => (prev ? { ...prev, status: "APPROVED" } : prev));
-      if (reportRef.current) {
-        reportRef.current.status = "APPROVED";
+      if (scopedId) {
+        const nextSnap = { ...savedResultsSnapshotRef.current };
+        targetIdSet.forEach((id) => {
+          if (currentSnapshot[id]) nextSnap[id] = currentSnapshot[id];
+        });
+        savedResultsSnapshotRef.current = nextSnap;
+        setPrintSingleTestIds([scopedId]);
+      } else {
+        savedResultsSnapshotRef.current = currentSnapshot;
+        setPrintSingleTestIds(null);
       }
+
+      // Update in-memory state so modal and report print reflect updated test & report statuses
+      if (updateRes && updateRes.id) {
+        setReport((prev) => (prev ? { ...prev, ...updateRes } : updateRes));
+        reportRef.current = reportRef.current ? { ...reportRef.current, ...updateRes } : updateRes;
+      } else {
+        setReport((prev) => (prev ? { ...prev, status: scopedId ? prev.status : "APPROVED" } : prev));
+        if (reportRef.current && !scopedId) {
+          reportRef.current.status = "APPROVED";
+        }
+      }
+      clearApiCache("/reports");
     } catch (err: any) {
       console.error("Auto-approve on print failed:", err);
       toast.error("Auto-Approve Notice", "Opening print modal, but saving approval failed: " + (err.message || "Network error"));
+      if (scopedId) setPrintSingleTestIds([scopedId]);
     } finally {
       saveInFlightRef.current = false;
       setPrintingAndApproving(false);
@@ -1408,10 +1478,23 @@ function ResultEntryContent() {
     }
   };
 
-  const handleSaveResults = async (targetStatus?: "IN_PROGRESS" | "FINAL" | "APPROVED", andNext: boolean = false) => {
+  const handleSaveResults = async (
+    targetStatus?: "IN_PROGRESS" | "FINAL" | "APPROVED",
+    andNext: boolean = false,
+    options?: { scope?: "single_test" | "full_report"; targetTestId?: string; stayOnPage?: boolean }
+  ) => {
     if (saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     setSaving(true);
+    const effectiveTargetTestId =
+      options?.scope === "single_test"
+        ? (options.targetTestId || focusedMainGroup?.mainTestId || "").trim()
+        : options?.scope === "full_report"
+        ? ""
+        : (focusedMainGroup?.mainTestId || "").trim();
+    const effectiveScope: "single_test" | "full_report" = effectiveTargetTestId ? "single_test" : "full_report";
+    const stayOnPage = Boolean(options?.stayOnPage);
+
     if (andNext && targetStatus === "APPROVED") {
       setSavingAction("APPROVE_NEXT");
     } else if (targetStatus === "APPROVED") {
@@ -1427,28 +1510,54 @@ function ResultEntryContent() {
     setSuccess(null);
 
     const { payload, currentSnapshot } = buildLeanResultsPayload();
+    const { targetGrp, targetResultIds, targetIdSet } =
+      effectiveScope === "single_test"
+        ? collectTestGroupScope(effectiveTargetTestId)
+        : { targetGrp: undefined, targetResultIds: [] as string[], targetIdSet: new Set<string>() };
+    const finalResultsPayload =
+      effectiveScope === "single_test"
+        ? payload.filter((p) => targetIdSet.has(p.id))
+        : payload;
 
-    const resolvedStatus = targetStatus 
-      ? targetStatus 
+    const resolvedStatus = targetStatus
+      ? targetStatus
       : (report?.status === "FINAL" || report?.status === "APPROVED" ? report.status : "IN_PROGRESS");
+
+    const requestBody: Record<string, any> = {
+      status: resolvedStatus,
+      scope: effectiveScope,
+      results: finalResultsPayload,
+      printed_interpretations: printedInterpretations,
+      test_notes: testNotes,
+    };
+    if (effectiveScope === "single_test") {
+      requestBody.target_test_id = effectiveTargetTestId;
+      requestBody.target_result_ids = targetResultIds;
+    }
 
     try {
       const updateRes = await fetchFromLaravel(`/reports/${reportId}`, {
         method: "PUT",
         timeoutMs: 45000,
-        body: JSON.stringify({
-          status: resolvedStatus,
-          results: payload,
-          printed_interpretations: printedInterpretations,
-          test_notes: testNotes,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
-      savedResultsSnapshotRef.current = currentSnapshot;
+      if (effectiveScope === "single_test") {
+        const nextSnap = { ...savedResultsSnapshotRef.current };
+        targetIdSet.forEach((id) => {
+          if (currentSnapshot[id]) nextSnap[id] = currentSnapshot[id];
+        });
+        savedResultsSnapshotRef.current = nextSnap;
+      } else {
+        savedResultsSnapshotRef.current = currentSnapshot;
+      }
 
       // If user opted to also update the master template for future reports, sync it to Test Master
       const customEditorSyncPromises = Object.entries(syncMasterOnSave)
-        .filter(([itemId, shouldSync]) => shouldSync && values[itemId])
+        .filter(([itemId, shouldSync]) => {
+          if (!shouldSync || !values[itemId]) return false;
+          return effectiveScope === "single_test" ? targetIdSet.has(itemId) : true;
+        })
         .map(async ([itemId]) => {
           const rItem = report?.results.find((r) => r.id === itemId);
           if (rItem?.test?.id) {
@@ -1469,18 +1578,27 @@ function ResultEntryContent() {
         await Promise.all(customEditorSyncPromises);
       }
 
-      let successMsg = "Diagnostic results saved successfully.";
+      const testLabel = targetGrp?.mainTestName ? `${targetGrp.mainTestName} ` : "Test ";
+      let successMsg = effectiveScope === "single_test"
+        ? `${testLabel}results saved successfully.`
+        : "Diagnostic results saved successfully.";
       if (resolvedStatus === "IN_PROGRESS") {
-        successMsg = "Report results saved & marked as IN PROGRESS.";
+        successMsg = effectiveScope === "single_test"
+          ? `${testLabel}saved as IN PROGRESS.`
+          : "Report results saved & marked as IN PROGRESS.";
       }
       if (targetStatus === "FINAL" || resolvedStatus === "FINAL") {
-        successMsg = "Report results saved & marked as FINAL.";
+        successMsg = effectiveScope === "single_test"
+          ? `${testLabel}saved & marked FINAL.`
+          : "Report results saved & marked as FINAL.";
       }
       if (targetStatus === "APPROVED" || resolvedStatus === "APPROVED") {
         const isAbdmLinked = updateRes?.abdm_status === "LINKED" || updateRes?.abdmStatus === "LINKED";
         const hasAbha = report?.patient?.abhaAddress || (report?.patient as any)?.abha_address || report?.patient?.abhaNumber || (report?.patient as any)?.abha_number;
 
-        if (isAbdmLinked) {
+        if (effectiveScope === "single_test") {
+          successMsg = `${testLabel}saved & APPROVED!`;
+        } else if (isAbdmLinked) {
           successMsg = "Report APPROVED! Dispatched to Ayushman Bharat Digital Mission (ABDM M2).";
         } else if (hasAbha) {
           successMsg = "Report APPROVED! Synced to Ayushman Bharat Digital Mission (ABDM M2).";
@@ -1492,18 +1610,25 @@ function ResultEntryContent() {
       setSuccess(successMsg);
       toast.success("Success", successMsg);
 
-      // Update in-memory state so UI updates immediately
-      if (report) {
-        setReport((prev) => prev ? { ...prev, status: resolvedStatus } : prev);
-      }
-      if (reportRef.current) {
-        reportRef.current.status = resolvedStatus;
+      // Update in-memory state immediately with authoritative per-test & rolled-up parent status
+      if (updateRes && updateRes.id) {
+        setReport((prev) => (prev ? { ...prev, ...updateRes } : updateRes));
+        reportRef.current = reportRef.current ? { ...reportRef.current, ...updateRes } : updateRes;
+      } else if (report) {
+        setReport((prev) => (prev ? { ...prev, status: effectiveScope === "single_test" ? prev.status : resolvedStatus } : prev));
+        if (reportRef.current && effectiveScope === "full_report") {
+          reportRef.current.status = resolvedStatus;
+        }
       }
 
       // Purge cached reports so returning to the reports list or print preview loads fresh results immediately
       clearApiCache("/reports");
 
-      if (andNext) {
+      if (stayOnPage) {
+        saveInFlightRef.current = false;
+        setSaving(false);
+        setSavingAction(null);
+      } else if (andNext) {
         if (nextReportId) {
           router.push(`/dashboard/reports/${nextReportId}/edit`);
         } else {
@@ -1657,9 +1782,16 @@ function ResultEntryContent() {
     }
   };
 
+  const excludedReportDepartments = useMemo(
+    () => resolveExcludedReportDepartments(report),
+    [report]
+  );
+
   // Hierarchy grouping & ordering
   const mainGroups = useMemo(() => {
     if (!report || !report.results || !Array.isArray(report.results)) return [];
+
+    const reportableResults = filterReportableResults(report.results, excludedReportDepartments);
 
     const map = new Map<string, {
       mainTestName: string;
@@ -1671,7 +1803,7 @@ function ResultEntryContent() {
     const seenParamKeys = new Set<string>();
 
     // 1. Maintain strict catalog sort_order sequence (never disrupt with entered values)
-    const sortedResults = [...report.results].filter(Boolean).sort((a, b) => {
+    const sortedResults = [...reportableResults].filter(Boolean).sort((a, b) => {
       const orderA = a?.test?.sort_order ?? (a?.test as any)?.sortOrder ?? 0;
       const orderB = b?.test?.sort_order ?? (b?.test as any)?.sortOrder ?? 0;
       if (orderA !== orderB && orderA !== 0 && orderB !== 0) return orderA - orderB;
@@ -1790,7 +1922,36 @@ function ResultEntryContent() {
           { name: b.mainTestName || "", category: catB }
         );
       });
-  }, [report]);
+      },
+      [report, excludedReportDepartments]
+  );
+
+  const testProgressSummary = useMemo(() => {
+    if (!report) return null;
+    return summarizeReportTestProgress(report);
+      },
+      [report, excludedReportDepartments]
+  );
+
+  const groupStatusByMainId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof deriveMainTestGroupStatus>>();
+    const parentStatus = report?.status;
+    for (const grp of mainGroups) {
+      const flatItems = grp.sections.flatMap((sec) => sec.items);
+      map.set(grp.mainTestId, deriveMainTestGroupStatus(flatItems, parentStatus));
+    }
+    return map;
+  }, [mainGroups, report?.status]);
+
+  const focusedMainGroup = useMemo(() => {
+    if (!activeFocusedTestId) return null;
+    return mainGroups.find((g) => g.mainTestId === activeFocusedTestId) || null;
+  }, [mainGroups, activeFocusedTestId]);
+
+  const visibleMainGroups = useMemo(() => {
+    if (!focusedMainGroup) return mainGroups;
+    return [focusedMainGroup];
+  }, [mainGroups, focusedMainGroup]);
 
   if (loading) {
     return (
@@ -2011,13 +2172,45 @@ function ResultEntryContent() {
               </Button>
             </Link>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">Enter Results</h1>
-              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Enter laboratory parameters, remarks, and clinical findings below.</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">Enter Results</h1>
+                {focusedMainGroup && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 border border-primary/25 text-xs font-semibold text-primary notranslate" translate="no">
+                    Single Test: {focusedMainGroup.mainTestName}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                {focusedMainGroup
+                  ? `Editing only ${focusedMainGroup.mainTestName}. Other tests in this booking stay untouched.`
+                  : "Enter laboratory parameters, remarks, and clinical findings below."}
+              </p>
+              {Array.isArray((report as any)?.excludedBillingOnlyTests) && (report as any).excludedBillingOnlyTests.length > 0 && (
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Billing-Only (excluded from entry):{" "}
+                  <span className="font-medium text-foreground">
+                    {(report as any).excludedBillingOnlyTests.map((t: any) => t.name).join(", ")}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Split Action Button: Instant Patient Fetch | Manual Queue Dropdown */}
-          <div className="inline-flex items-center rounded-md border border-primary/35 bg-primary/5 overflow-hidden shadow-2xs shrink-0">
+          <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+            {focusedMainGroup && mainGroups.length > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => switchFocusedTest(null)}
+                className="h-10 px-3 gap-1.5 text-xs font-semibold cursor-pointer border-border"
+                title={`Switch to all ${mainGroups.length} tests in this report`}
+              >
+                <span>View All Tests ({mainGroups.length})</span>
+              </Button>
+            )}
+
+            {/* Split Action Button: Instant Patient Fetch | Manual Queue Dropdown */}
+            <div className="inline-flex items-center rounded-md border border-primary/35 bg-primary/5 overflow-hidden shadow-2xs shrink-0">
             <Button
               type="button"
               variant="ghost"
@@ -2047,6 +2240,7 @@ function ResultEntryContent() {
             >
               <ChevronDown className="h-4 w-4" />
             </Button>
+            </div>
           </div>
         </div>
 
@@ -2086,6 +2280,11 @@ function ResultEntryContent() {
                   }`} />
                   {report.status === "IN_PROGRESS" ? "In Progress" : report.status === "NEW" ? "New" : report.status}
                 </span>
+                {testProgressSummary && testProgressSummary.totalTests > 1 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-muted text-foreground border border-border tabular-nums">
+                    {testProgressSummary.approvedCount}/{testProgressSummary.totalTests} Approved
+                  </span>
+                )}
                 {activePackageName && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
                     <Boxes className="h-3 w-3" />
@@ -2165,10 +2364,14 @@ function ResultEntryContent() {
                 </div>
                 <div className="max-w-md mx-auto space-y-1.5">
                   <h3 className="text-base font-semibold text-foreground">
-                    No Test Parameters Loaded on This Report
+                    {Array.isArray((report as any)?.excludedBillingOnlyTests) && (report as any).excludedBillingOnlyTests.length > 0
+                      ? "All Booked Tests Are Marked Billing-Only"
+                      : "No Test Parameters Loaded on This Report"}
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    This report has no active investigation parameters yet. Reload to recover booked tests or add tests directly below.
+                    {Array.isArray((report as any)?.excludedBillingOnlyTests) && (report as any).excludedBillingOnlyTests.length > 0
+                      ? `Excluded from reporting: ${(report as any).excludedBillingOnlyTests.map((t: any) => t.name).join(", ")}. You can change this under Settings → Report Layout or Test Catalog.`
+                      : "This report has no active investigation parameters yet. Reload to recover booked tests or add tests directly below."}
                   </p>
                 </div>
                 <div className="flex items-center justify-center gap-3 flex-wrap pt-1">
@@ -2194,21 +2397,35 @@ function ResultEntryContent() {
               </div>
             )}
             <div className="space-y-6">
-              {mainGroups.map((group) => {
+              {visibleMainGroups.map((group) => {
                 const allCustomEditor = group.sections.every(sec => sec.items.every(item => isGenuineCustomEditorTest(item.test)));
                 const hasAnyNumeric = group.sections.some(sec => sec.items.some(item => !isGenuineCustomEditorTest(item.test) && (item.test?.valueType || item.test?.value_type) !== "Custom"));
                 const currentTestMeta = testNotes[group.mainTestId] || {};
+                const groupStatus = groupStatusByMainId.get(group.mainTestId) || "NEW";
 
                 return (
                   <div key={group.mainTestId} className="bg-card border border-border/70 rounded-xl shadow-card overflow-hidden">
 
                     {/* Main Panel Banner */}
-                    <div className="bg-muted/30 px-6 py-3.5 border-b border-border/60 flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
+                    <div className="bg-muted/30 px-4 sm:px-6 py-3.5 border-b border-border/60 flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                         <FlaskConical className="h-[18px] w-[18px] text-primary shrink-0" />
                         <h3 className="notranslate text-sm font-bold tracking-wider uppercase text-foreground" translate="no">{group.mainTestName}</h3>
+                        <ReportsTestStatusPill status={groupStatus} compact />
                       </div>
-                      <div className="flex items-center space-x-4">
+                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                        {!focusedMainGroup && mainGroups.length > 1 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => switchFocusedTest(group.mainTestId)}
+                            className="h-7 px-2.5 text-xs font-semibold cursor-pointer border-border"
+                            title={`Focus only ${group.mainTestName}`}
+                          >
+                            Focus
+                          </Button>
+                        )}
                         {group.hasInterpretation && (
                           <div className="flex items-center space-x-2">
                             <Checkbox
@@ -2888,7 +3105,13 @@ function ResultEntryContent() {
                 ) : (
                   <Printer className="h-3.5 sm:h-4 w-3.5 sm:w-4 text-primary" />
                 )}
-                <span>{printingAndApproving ? "Approving…" : "Print Report"}</span>
+                <span>
+                  {printingAndApproving
+                    ? "Approving…"
+                    : focusedMainGroup
+                    ? "Print Test"
+                    : "Print Report"}
+                </span>
               </Button>
 
               <Button
@@ -2896,7 +3119,7 @@ function ResultEntryContent() {
                 onClick={() => handleSaveResults("APPROVED", false)}
                 disabled={saving || printingAndApproving}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 sm:px-4 h-9 sm:h-10 gap-1.5 cursor-pointer shadow-sm rounded-xl text-xs"
-                title="Approve Report"
+                title={focusedMainGroup ? `Approve only ${focusedMainGroup.mainTestName}` : "Approve Report"}
               >
                 {savingAction === "APPROVE" ? (
                   <Loader2 className="h-3.5 sm:h-4 w-3.5 sm:w-4 animate-spin" />
@@ -3908,13 +4131,19 @@ function ResultEntryContent() {
       {/* 4. Fullscreen Print & Report Preview Modal (3-Column Layout) */}
       <FullscreenPrintReportModal
         open={isPrintModalOpen}
-        onOpenChange={setIsPrintModalOpen}
+        onOpenChange={(open) => {
+          setIsPrintModalOpen(open);
+          if (!open) setPrintSingleTestIds(null);
+        }}
         report={activePackageName && report ? { ...report, packageName: activePackageName } : report}
         enteredValues={values}
         abnormalOverrides={abnormalOverrides}
         paramRemarks={paramRemarks}
         testNotes={testNotes}
         printedInterpretations={printedInterpretations}
+        initialIncludedMainTestIds={
+          printSingleTestIds ?? (focusedMainGroup ? [focusedMainGroup.mainTestId] : null)
+        }
       />
 
       {confirmDialog && (
@@ -3990,7 +4219,9 @@ class ReportErrorBoundary extends React.Component<
 export default function ResultEntryPage() {
   return (
     <ReportErrorBoundary>
-      <ResultEntryContent />
+      <Suspense fallback={<div className="p-6"><Skeleton className="h-40 w-full rounded-lg" /></div>}>
+        <ResultEntryContent />
+      </Suspense>
     </ReportErrorBoundary>
   );
 }

@@ -203,7 +203,7 @@ export function departmentsMatch(a?: string | null, b?: string | null): boolean 
     ["histopath", "cytolog", "biops"],
     ["clinical path", "urine", "stool"],
     ["molecular", "pcr"],
-    ["radiolog", "imaging", "xray", "ultrasound", "ct", "mri"],
+    ["radiolog", "imaging", "xray", "x ray", "ultrasound", "usg", "sonography", "ct", "mri"],
     ["cardio", "ecg"],
     ["general", "other"],
   ];
@@ -507,6 +507,7 @@ export interface ReportLayoutSettings {
   showSignatureOnly?: boolean;
   groupByDepartment?: boolean;
   departmentOrder?: string[];
+  excludedReportDepartments?: string[];
   separatePagePerTest?: boolean;
   smartReport?: SmartReportSettings;
   /** Custom starting series for specimen/vacutainer barcodes (e.g. "0000001", "100001", "OPL-0001") */
@@ -688,6 +689,7 @@ export const defaultReportLayoutSettings: ReportLayoutSettings = {
   ],
   groupByDepartment: true,
   departmentOrder: [...DEFAULT_DEPARTMENT_ORDER],
+  excludedReportDepartments: [],
   intakeFields: DEFAULT_INTAKE_FIELDS,
   smartReport: { ...defaultSmartReportSettings },
   barcodeSeries: "",
@@ -1122,6 +1124,15 @@ export function normalizeReportSettings(raw: any): ReportLayoutSettings {
     res.departmentOrder = rawDeptOrder;
   } else {
     res.departmentOrder = [...DEFAULT_DEPARTMENT_ORDER];
+  }
+
+  const rawExcludedDepts = raw.excludedReportDepartments ?? raw.excluded_report_departments;
+  if (Array.isArray(rawExcludedDepts)) {
+    res.excludedReportDepartments = Array.from(
+      new Set(rawExcludedDepts.map((d: any) => String(d || "").trim()).filter(Boolean))
+    );
+  } else {
+    res.excludedReportDepartments = [];
   }
 
   res.separatePagePerTest = raw.separatePagePerTest !== undefined

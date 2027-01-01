@@ -33,6 +33,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FullscreenPrintReportModal, resolvePatientPhone } from "@/components/fullscreen-print-report-modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateFilterRibbon } from "@/components/date-filter-ribbon";
+import { ReportsTestStatusPill } from "@/components/reports-test-status-pill";
+import { summarizeReportTestProgress, flattenReportsToTestRows } from "@/lib/report-test-status";
+import { filterReportableResults, resolveExcludedReportDepartments } from "@/lib/report-visibility";
 import { fetchFromLaravel, getStoredUser, getCleanLetterheadUrl } from "@/lib/api-client";
 import { isReadOnlyUser } from "@/lib/rbac-modules";
 import { hasPermission } from "@/lib/permissions";
@@ -81,7 +84,12 @@ interface DistinctReportTest {
 }
 
 function getDistinctReportTests(rep: any): DistinctReportTest[] {
-  const results = Array.isArray(rep?.results) ? rep.results : [];
+  const rawResults = Array.isArray(rep?.results) ? rep.results : [];
+  const excludedDepts = resolveExcludedReportDepartments(rep);
+  const results = filterReportableResults(rawResults, excludedDepts);
+  if (rawResults.length > 0 && results.length === 0) {
+    return [];
+  }
   if (results.length === 0) {
     if (rep?.package_name) {
       return [{ id: "pkg", name: rep.package_name, category: "Package", hasAbnormal: false }];
@@ -123,6 +131,15 @@ const reportDetailCache = new Map<string, any>();
 const dateReportsCache = new Map<string, any[]>();
 
 function getCachedReportsForDate(dateKey: string): any[] | null {
+  if (typeof window !== "undefined") {
+    try {
+      if (sessionStorage.getItem("lis_reports_dirty_at")) {
+        dateReportsCache.clear();
+        reportDetailCache.clear();
+        return null;
+      }
+    } catch { }
+  }
   const cleanKey = (dateKey && dateKey !== "null" && dateKey !== "undefined") ? dateKey : "all";
   if (dateReportsCache.has(cleanKey)) {
     const mem = dateReportsCache.get(cleanKey);
@@ -294,8 +311,19 @@ export default function ReportsListPage() {
   };
 
   const [printReport, setPrintReport] = useState<any | null>(null);
+  const [printTargetTestIds, setPrintTargetTestIds] = useState<string[] | null>(null);
   const [isHydratingReport, setIsHydratingReport] = useState<boolean>(false);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [expandedReportIds, setExpandedReportIds] = useState<Set<string>>(() => new Set());
+  const [viewMode, setViewMode] = useState<"grouped" | "test_wise">("grouped");
+  const toggleExpandReport = (reportId: string) => {
+    setExpandedReportIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(reportId)) next.delete(reportId);
+      else next.add(reportId);
+      return next;
+    });
+  };
   const [printingId, setPrintingId] = useState<string | null>(null);
   const [sendingWhatsAppId, setSendingWhatsAppId] = useState<string | null>(null);
   const [whatsAppReportData, setWhatsAppReportData] = useState<ReportSheetData | null>(null);
@@ -310,6 +338,7 @@ export default function ReportsListPage() {
   const [updatingReportBillId, setUpdatingReportBillId] = useState<string | null>(null);
 
   const [hoveredTestsPopover, setHoveredTestsPopover] = useState<{
+    reportId: string;
     repCode: string;
     tests: any[];
     x: number;
@@ -317,7 +346,7 @@ export default function ReportsListPage() {
   } | null>(null);
   const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleOpenPopover = (e: React.MouseEvent, repCode: string, tests: any[]) => {
+  const handleOpenPopover = (e: React.MouseEvent, repCode: string, tests: any[], reportId = "") => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     const targetEl = (e.target as HTMLElement) || (e.currentTarget as HTMLElement);
     const rect = targetEl.getBoundingClientRect();
@@ -340,6 +369,7 @@ export default function ReportsListPage() {
     if (x < 16) x = 16;
 
     setHoveredTestsPopover({
+      reportId,
       repCode,
       tests,
       x,
@@ -461,6 +491,7 @@ export default function ReportsListPage() {
       }
 
       // Always save to multi-date cache for effectiveDate so future switches are instant 0ms
+      try { sessionStorage.removeItem("lis_reports_dirty_at"); } catch { }
       if (list.length > 0) {
         if (dateMode === "single") {
           setCachedReportsForDate(effectiveDate, list);
@@ -506,24 +537,39 @@ export default function ReportsListPage() {
 
   // Reactive date & sort order fetching: ensures reports for any past date or date range are loaded immediately
   useEffect(() => {
-    if (dateMode === "single" && filterDate) {
+    let isDirty = false;
+    try {
+      isDirty = Boolean(sessionStorage.getItem("lis_reports_dirty_at"));
+    } catch { }
+    if (!isDirty && dateMode === "single" && filterDate) {
       const cached = getCachedReportsForDate(filterDate);
       if (cached && cached.length > 0) {
         setReports(cached);
       }
     }
-    fetchReports(false, filterDate);
+    fetchReports(isDirty, filterDate);
   }, [dateMode, filterDate, startDate, endDate, sortOrder, fetchReports]);
 
   useEffect(() => {
     setCurrentUser(getStoredUser());
 
-    const handleSync = () => {
-      fetchReports(false, activeDateRef.current);
+    const handleSync = (e?: Event) => {
+      const prefix = (e as CustomEvent)?.detail?.prefix;
+      if (!prefix || String(prefix).includes("report")) {
+        dateReportsCache.clear();
+        reportDetailCache.clear();
+        fetchReports(true, activeDateRef.current);
+      }
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        fetchReports(false, activeDateRef.current);
+        let isDirty = false;
+        try { isDirty = Boolean(sessionStorage.getItem("lis_reports_dirty_at")); } catch { }
+        if (isDirty) {
+          dateReportsCache.clear();
+          reportDetailCache.clear();
+        }
+        fetchReports(isDirty, activeDateRef.current);
       }
     };
     window.addEventListener("lis_online_sync", handleSync);
@@ -544,9 +590,16 @@ export default function ReportsListPage() {
     return () => window.removeEventListener("b2b_wallet_updated", handleWalletUpdated);
   }, [fetchReports]);
 
-  const triggerPrint = async (rep: any) => {
+  const triggerPrint = async (rep: any, targetTestIds: string[] | null = null) => {
     const isFinal = rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED";
-    if (isPartnerOrCC && !isFinal) {
+    const isSingleTargetFinal =
+      Array.isArray(targetTestIds) &&
+      targetTestIds.length > 0 &&
+      targetTestIds.every((tid) => {
+        const match = summarizeReportTestProgress(rep).tests.find((t) => t.id === tid);
+        return match?.status === "FINAL" || match?.status === "APPROVED";
+      });
+    if (isPartnerOrCC && !isFinal && !isSingleTargetFinal) {
       toast({
         variant: "info",
         title: "Report Not Finalized",
@@ -554,6 +607,8 @@ export default function ReportsListPage() {
       });
       return;
     }
+
+    setPrintTargetTestIds(targetTestIds && targetTestIds.length > 0 ? targetTestIds : null);
 
     try {
       setPrintingId(rep.id);
@@ -1047,6 +1102,13 @@ export default function ReportsListPage() {
 
   const filteredReports = candidateReports.filter((r: any) => {
     if (!r) return false;
+    const rawResults = Array.isArray(r?.results) ? r.results : [];
+    if (rawResults.length > 0) {
+      const reportable = filterReportableResults(rawResults, resolveExcludedReportDepartments(r));
+      if (reportable.length === 0) {
+        return false; // Hide pure Billing-Only bookings (e.g. USG-only) from Reports worklist
+      }
+    }
     const patName = formatPatientListDisplayName(r.patient?.name, r.patient?.designation);
     const rawPatName = r.patient?.name || "";
     const patPhone = String(r.patient?.phone || "");
@@ -1128,6 +1190,7 @@ export default function ReportsListPage() {
   const indexOfLastRow = currentPage * rowsPerPage;
   const indexOfFirstRow = indexOfLastRow - rowsPerPage;
   const currentRows = sortedReports.slice(indexOfFirstRow, indexOfLastRow);
+  const flattenedTestRows = useMemo(() => flattenReportsToTestRows(currentRows), [currentRows]);
 
   const isAllCurrentPageSelected =
     currentRows.length > 0 &&
@@ -1215,6 +1278,11 @@ export default function ReportsListPage() {
     const isApproved = rep.status === "APPROVED" || rep.status === "COMPLETED";
     const isFinal = rep.status === "FINAL";
     const isInProgress = rep.status === "IN_PROGRESS";
+    const testProgress = summarizeReportTestProgress(rep);
+    const hasPartialApproval =
+      testProgress.totalTests > 1 &&
+      testProgress.approvedCount > 0 &&
+      testProgress.approvedCount < testProgress.totalTests;
 
     return (
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1236,6 +1304,14 @@ export default function ReportsListPage() {
         ) : (
           <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25">
             <span>NEW</span>
+          </span>
+        )}
+        {hasPartialApproval && (
+          <span
+            className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap tabular-nums"
+            title={`${testProgress.approvedCount} of ${testProgress.totalTests} tests approved`}
+          >
+            <span>{testProgress.approvedCount}/{testProgress.totalTests} Approved</span>
           </span>
         )}
         {(isApproved || isFinal) && abnormalCount > 0 && (
@@ -1338,14 +1414,17 @@ export default function ReportsListPage() {
     }
 
     const btnHeight = isMobileCard ? "min-h-[44px] flex-1" : "h-8 px-2";
+    const desktopPrimaryW = isMobileCard ? "" : "md:w-[84px] justify-center";
+    const desktopPrintW = isMobileCard ? "" : (isB2B || isReadOnly ? "lg:w-[88px]" : "lg:w-[84px]") + " justify-center";
+    const desktopWhatsappW = isMobileCard ? "" : "xl:w-[98px] justify-center";
 
     return (
       <div className={isMobileCard ? "flex items-center justify-between gap-2 w-full" : "flex items-center justify-end gap-1.5 whitespace-nowrap"}>
         {canEnterOrApproveReports && (
-          <Link href={`/dashboard/reports/${rep.id}/edit`} className={isMobileCard ? "flex-1" : ""}>
+          <Link href={`/dashboard/reports/${rep.id}/edit`} className={isMobileCard ? "flex-1" : "shrink-0"}>
             <Button
               size="sm"
-              className={`${btnHeight} ${isMobileCard ? "w-full" : ""} gap-1.5 font-semibold text-xs cursor-pointer rounded-md`}
+              className={`${btnHeight} ${desktopPrimaryW} ${isMobileCard ? "w-full" : ""} gap-1.5 font-semibold text-xs cursor-pointer rounded-md`}
               title="Enter Results"
             >
               <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -1360,7 +1439,7 @@ export default function ReportsListPage() {
             size="sm"
             onClick={() => triggerPrint(rep)}
             disabled={printingId === rep.id}
-            className={`${btnHeight} gap-1.5 font-semibold text-xs rounded-md cursor-pointer ${isPartnerOrCC || isReadOnly ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted text-foreground"}`}
+            className={`${btnHeight} ${desktopPrintW} gap-1.5 font-semibold text-xs rounded-md cursor-pointer shrink-0 ${isPartnerOrCC || isReadOnly ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted text-foreground"}`}
             title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
           >
             {printingId === rep.id ? (
@@ -1392,7 +1471,7 @@ export default function ReportsListPage() {
             size="sm"
             onClick={() => triggerWhatsApp(rep)}
             disabled={sendingWhatsAppId === rep.id}
-            className={`${btnHeight} gap-1.5 font-semibold text-xs rounded-md cursor-pointer border-emerald-600/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15 transition-colors disabled:opacity-60 disabled:cursor-not-allowed`}
+            className={`${btnHeight} ${desktopWhatsappW} gap-1.5 font-semibold text-xs rounded-md cursor-pointer shrink-0 border-emerald-600/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15 transition-colors disabled:opacity-60 disabled:cursor-not-allowed`}
             title="Send report directly to patient's WhatsApp"
           >
             <ChatRoundLineLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -1415,7 +1494,35 @@ export default function ReportsListPage() {
             {totalRows} {totalRows === 1 ? "report" : "reports"}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div
+            className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5"
+            role="group"
+            aria-label="Reports view mode"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("grouped")}
+              className={`min-h-[34px] md:min-h-0 md:h-7 px-2.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === "grouped"
+                  ? "bg-background text-foreground border border-border/80 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Report-Wise
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("test_wise")}
+              className={`min-h-[34px] md:min-h-0 md:h-7 px-2.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === "test_wise"
+                  ? "bg-background text-foreground border border-border/80 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Test-Wise
+            </button>
+          </div>
           <Button
             variant="outline"
             size="sm"
@@ -1743,162 +1850,501 @@ export default function ReportsListPage() {
             </div>
           ) : (
             <>
-              {/* Phone Card Worklist (<768px) — zero horizontal clipping */}
-              <div className={`md:hidden divide-y divide-border ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
-                {currentRows.map((rep: any) => {
-                  const isSelected = selectedIds.includes(rep.id);
-                  const resultsList = getDistinctReportTests(rep);
-                  const rawResults = Array.isArray(rep.results) ? rep.results : [];
-                  const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
-                  const repId = rep.custom_id || rep.customId || "REP";
-                  const repDate = rep.created_at || rep.createdAt;
-
-                  return (
-                    <article
-                      key={rep.id}
-                      className={`p-3.5 space-y-2.5 ${isSelected ? "bg-primary/5" : ""}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="min-w-[36px] min-h-[36px] flex items-center justify-center -ml-1">
-                            <Checkbox
-                              checked={isSelected}
-                              onCheckedChange={() => toggleSelectReport(rep.id)}
-                              aria-label={`Select report ${repId}`}
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="font-mono text-xs font-bold text-primary tabular-nums block">{repId}</span>
-                            <p className="font-semibold text-sm text-foreground truncate" title={patName}>{patName}</p>
-                          </div>
-                        </div>
-                        <div className="shrink-0">{renderPaymentBadge(rep)}</div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        {renderStatusBadges(rep, rawResults)}
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
-                        </span>
-                      </div>
-
-                      {resultsList.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span
-                            className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[200px] truncate"
-                            translate="no"
-                          >
-                            {resultsList[0].name}
-                          </span>
-                          {resultsList.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenPopover(e, repId, resultsList)}
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary border border-primary/25 cursor-pointer tabular-nums"
-                            >
-                              +{resultsList.length - 1} more
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {renderRowActions(rep, true)}
-                    </article>
-                  );
-                })}
-              </div>
-
-              {/* Tablet & Desktop Table (>=768px) */}
-              <div className={`hidden md:block w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-muted/40 border-b border-border">
-                      <th className="w-9 px-2 py-2.5 text-center">
-                        <Checkbox
-                          checked={isAllCurrentPageSelected}
-                          onCheckedChange={toggleSelectAllCurrentPage}
-                          aria-label="Select all reports on this page"
-                        />
-                      </th>
-                      {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
-                        <th key={h + i} className={`px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden md:table-cell" : h === "Received" ? "hidden lg:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
+              {viewMode === "grouped" ? (
+                <>
+                  {/* Phone Card Worklist (<768px) — zero horizontal clipping */}
+                  <div className={`md:hidden divide-y divide-border ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
                     {currentRows.map((rep: any) => {
                       const isSelected = selectedIds.includes(rep.id);
-                      const distinctTests = getDistinctReportTests(rep);
-                      const resultsList = distinctTests;
+                      const resultsList = getDistinctReportTests(rep);
+                      const testProgress = summarizeReportTestProgress(rep);
+                      const isExpanded = expandedReportIds.has(rep.id);
                       const rawResults = Array.isArray(rep.results) ? rep.results : [];
                       const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
                       const repId = rep.custom_id || rep.customId || "REP";
                       const repDate = rep.created_at || rep.createdAt;
 
                       return (
-                        <tr
+                        <article
                           key={rep.id}
-                          className={`border-b border-border/60 last:border-0 hover:bg-muted/30 transition-colors ${isSelected ? "bg-primary/5 dark:bg-primary/10" : ""}`}
+                          className={`p-3.5 space-y-2.5 ${isSelected ? "bg-primary/5" : ""}`}
                         >
-                          <td className="w-9 px-2 py-2.5 text-center">
-                            <Checkbox
-                              checked={isSelected}
-                              onCheckedChange={() => toggleSelectReport(rep.id)}
-                              aria-label={`Select report ${repId}`}
-                            />
-                          </td>
-                          <td className="px-3.5 py-2.5 sm:py-3 font-mono text-xs font-bold text-primary whitespace-nowrap tabular-nums">
-                            {repId}
-                          </td>
-                          <td className="px-2.5 py-2.5">
-                            <p className="font-semibold text-foreground text-xs sm:text-sm tracking-tight truncate max-w-[130px] xl:max-w-[180px]" title={patName}>
-                              {patName}
-                            </p>
-                          </td>
-                          <td className="px-2.5 py-2.5 hidden md:table-cell whitespace-nowrap">
-                            {resultsList.length === 0 ? (
-                              <span className="text-xs text-muted-foreground italic">No tests</span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="flex items-center gap-1.5 cursor-pointer text-left"
-                                onClick={(e) => handleOpenPopover(e, repId, resultsList)}
-                                onMouseEnter={(e) => handleOpenPopover(e, repId, resultsList)}
-                                onMouseLeave={handleScheduleClosePopover}
-                              >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="min-w-[36px] min-h-[36px] flex items-center justify-center -ml-1">
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => toggleSelectReport(rep.id)}
+                                  aria-label={`Select report ${repId}`}
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <span className="font-mono text-xs font-bold text-primary tabular-nums block">{repId}</span>
+                                <p className="font-semibold text-sm text-foreground truncate" title={patName}>{patName}</p>
+                              </div>
+                            </div>
+                            <div className="shrink-0">{renderPaymentBadge(rep)}</div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            {renderStatusBadges(rep, rawResults)}
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                            </span>
+                          </div>
+
+                          {resultsList.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {canEnterOrApproveReports && resultsList[0].id !== "pkg" ? (
+                                <Link
+                                  href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(resultsList[0].id)}`}
+                                  className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[200px] truncate hover:border-primary/50"
+                                  translate="no"
+                                >
+                                  {resultsList[0].name}
+                                </Link>
+                              ) : (
                                 <span
-                                  className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[130px] truncate hover:border-primary/50 transition-colors"
-                                  title={resultsList[0].name}
+                                  className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[200px] truncate"
                                   translate="no"
                                 >
                                   {resultsList[0].name}
                                 </span>
-                                {resultsList.length > 1 && (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25 hover:bg-primary/20 transition-colors select-none tabular-nums">
-                                    +{resultsList.length - 1} more
-                                  </span>
-                                )}
-                              </button>
-                            )}
-                          </td>
-                          <td className="px-2.5 py-2.5 whitespace-nowrap">
-                            {renderStatusBadges(rep, rawResults)}
-                          </td>
-                          <td className="px-2.5 py-2.5 whitespace-nowrap">
-                            {renderPaymentBadge(rep)}
-                          </td>
-                          <td className="px-2.5 py-2.5 text-muted-foreground text-xs hidden lg:table-cell whitespace-nowrap tabular-nums">
-                            {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
-                          </td>
-                          <td className="px-2.5 py-2.5 text-right">
-                            {renderRowActions(rep, false)}
-                          </td>
-                        </tr>
+                              )}
+                              {testProgress.tests.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpandReport(rep.id)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary border border-primary/25 cursor-pointer tabular-nums"
+                                >
+                                  <AltArrowRightLinear className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>{isExpanded ? "Hide Tests" : `${testProgress.tests.length} Tests`}</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {isExpanded && testProgress.tests.length > 1 && (
+                            <div className="rounded-md border border-border bg-muted/25 divide-y divide-border/60">
+                              {testProgress.tests.map((t) => (
+                                <div key={t.id} className="px-2.5 py-2 flex items-center justify-between gap-2">
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-xs font-medium text-foreground truncate notranslate" translate="no" title={t.name}>
+                                      {t.name}
+                                    </p>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <ReportsTestStatusPill status={t.status} hasAbnormal={t.hasAbnormal} compact />
+                                      {t.totalCount > 0 && (
+                                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                                          {t.filledCount}/{t.totalCount}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {canEnterOrApproveReports && (
+                                      <Link href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(t.id)}`}>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-8 w-[82px] justify-center px-2 gap-1 text-xs font-semibold cursor-pointer border-primary/35 text-primary hover:bg-primary/10"
+                                          title={`Enter or approve only ${t.name}`}
+                                        >
+                                          <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                          <span>Entry</span>
+                                        </Button>
+                                      </Link>
+                                    )}
+                                    {canPrintReports && (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => triggerPrint(rep, [t.id])}
+                                        className="h-8 w-[82px] justify-center px-2 gap-1 text-xs font-semibold cursor-pointer border-border"
+                                        title={`Print ${t.name}`}
+                                      >
+                                        <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                        <span>Print</span>
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {renderRowActions(rep, true)}
+                        </article>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+
+                  {/* Tablet & Desktop Table (>=768px) */}
+                  <div className={`hidden md:block w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="bg-muted/40 border-b border-border">
+                          <th className="w-9 px-2 py-2.5 text-center">
+                            <Checkbox
+                              checked={isAllCurrentPageSelected}
+                              onCheckedChange={toggleSelectAllCurrentPage}
+                              aria-label="Select all reports on this page"
+                            />
+                          </th>
+                          {["Report ID", "Patient", "Tests", "Status", "Payment", "Received", "Actions"].map((h, i) => (
+                            <th key={h + i} className={`px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap ${h === "Tests" ? "hidden md:table-cell" : h === "Received" ? "hidden lg:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentRows.map((rep: any) => {
+                          const isSelected = selectedIds.includes(rep.id);
+                          const distinctTests = getDistinctReportTests(rep);
+                          const testProgress = summarizeReportTestProgress(rep);
+                          const isExpanded = expandedReportIds.has(rep.id);
+                          const resultsList = distinctTests.map((dt) => {
+                            const match = testProgress.tests.find((tp) => tp.id === dt.id);
+                            return match ? { ...dt, status: match.status, filledCount: match.filledCount, totalCount: match.totalCount } : dt;
+                          });
+                          const rawResults = Array.isArray(rep.results) ? rep.results : [];
+                          const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
+                          const repId = rep.custom_id || rep.customId || "REP";
+                          const repDate = rep.created_at || rep.createdAt;
+                          const canExpandTests = testProgress.tests.length > 1;
+
+                          return (
+                            <React.Fragment key={rep.id}>
+                              <tr
+                                className={`border-b border-border/60 last:border-0 hover:bg-muted/30 transition-colors ${isSelected ? "bg-primary/5 dark:bg-primary/10" : ""}`}
+                              >
+                                <td className="w-9 px-2 py-2.5 text-center">
+                                  <Checkbox
+                                    checked={isSelected}
+                                    onCheckedChange={() => toggleSelectReport(rep.id)}
+                                    aria-label={`Select report ${repId}`}
+                                  />
+                                </td>
+                                <td className="px-3.5 py-2.5 sm:py-3 font-mono text-xs font-bold text-primary whitespace-nowrap tabular-nums">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {canExpandTests ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleExpandReport(rep.id)}
+                                        aria-expanded={isExpanded}
+                                        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${testProgress.tests.length} individual tests for ${repId}`}
+                                        title={`${isExpanded ? "Hide" : "Show"} ${testProgress.tests.length} individual tests`}
+                                        className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                      >
+                                        <AltArrowRightLinear className={`h-3.5 w-3.5 transition-transform ${isExpanded ? "rotate-90 text-primary" : ""}`} strokeWidth={1.75} aria-hidden="true" />
+                                      </button>
+                                    ) : (
+                                      <span className="w-4 inline-block" aria-hidden="true" />
+                                    )}
+                                    <span>{repId}</span>
+                                  </div>
+                                </td>
+                                <td className="px-2.5 py-2.5">
+                                  <p className="font-semibold text-foreground text-xs sm:text-sm tracking-tight truncate max-w-[130px] xl:max-w-[180px]" title={patName}>
+                                    {patName}
+                                  </p>
+                                </td>
+                                <td className="px-2.5 py-2.5 hidden md:table-cell whitespace-nowrap">
+                                  {resultsList.length === 0 ? (
+                                    <span className="text-xs text-muted-foreground italic">No tests</span>
+                                  ) : (
+                                    <div
+                                      className="flex items-center gap-1.5 text-left"
+                                      onMouseEnter={(e) => handleOpenPopover(e, repId, resultsList, rep.id)}
+                                      onMouseLeave={handleScheduleClosePopover}
+                                    >
+                                      {canEnterOrApproveReports && resultsList[0].id !== "pkg" ? (
+                                        <Link
+                                          href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(resultsList[0].id)}`}
+                                          className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[130px] truncate hover:border-primary/50 hover:text-primary transition-colors"
+                                          title={`Open only ${resultsList[0].name}`}
+                                          translate="no"
+                                        >
+                                          {resultsList[0].name}
+                                        </Link>
+                                      ) : (
+                                        <span
+                                          className="notranslate inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-muted text-foreground border border-border max-w-[130px] truncate"
+                                          title={resultsList[0].name}
+                                          translate="no"
+                                        >
+                                          {resultsList[0].name}
+                                        </span>
+                                      )}
+                                      {resultsList.length > 1 && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            toggleExpandReport(rep.id);
+                                            handleOpenPopover(e, repId, resultsList, rep.id);
+                                          }}
+                                          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary border border-primary/25 hover:bg-primary/20 transition-colors select-none cursor-pointer tabular-nums"
+                                          title="Click to expand individual tests"
+                                        >
+                                          +{resultsList.length - 1} more
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-2.5 py-2.5 whitespace-nowrap">
+                                  {renderStatusBadges(rep, rawResults)}
+                                </td>
+                                <td className="px-2.5 py-2.5 whitespace-nowrap">
+                                  {renderPaymentBadge(rep)}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-muted-foreground text-xs hidden lg:table-cell whitespace-nowrap tabular-nums">
+                                  {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                                </td>
+                                <td className="px-2.5 py-2.5 text-right">
+                                  {renderRowActions(rep, false)}
+                                </td>
+                              </tr>
+                              {isExpanded && canExpandTests && testProgress.tests.map((t) => (
+                                <tr
+                                  key={`${rep.id}-sub-${t.id}`}
+                                  className="bg-muted/20 hover:bg-muted/35 border-b border-border/50 text-xs"
+                                >
+                                  <td className="w-9 px-2 py-2" />
+                                  <td className="px-3 py-2 text-muted-foreground font-mono text-[11px] pl-8">↳</td>
+                                  <td className="px-2.5 py-2" colSpan={2}>
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span className="font-medium text-foreground truncate max-w-[240px] notranslate" translate="no" title={t.name}>
+                                        {t.name}
+                                      </span>
+                                      {t.totalCount > 0 && (
+                                        <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                          ({t.filledCount}/{t.totalCount})
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-2.5 py-2 whitespace-nowrap">
+                                    <ReportsTestStatusPill status={t.status} hasAbnormal={t.hasAbnormal} compact />
+                                  </td>
+                                  <td className="px-2.5 py-2 text-[11px] text-muted-foreground whitespace-nowrap">
+                                    {t.category}
+                                  </td>
+                                  <td className="px-2.5 py-2 hidden lg:table-cell" />
+                                  <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                      {canEnterOrApproveReports && (
+                                        <Link href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(t.id)}`} className="shrink-0">
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 w-[84px] justify-center px-2 gap-1.5 text-xs font-semibold rounded cursor-pointer border-primary/35 text-primary hover:bg-primary/10"
+                                            title={`Enter or approve only ${t.name}`}
+                                          >
+                                            <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                            <span>Entry</span>
+                                          </Button>
+                                        </Link>
+                                      )}
+                                      {canPrintReports && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => triggerPrint(rep, [t.id])}
+                                          disabled={printingId === rep.id}
+                                          className="h-7 w-[84px] justify-center px-2 gap-1.5 text-xs font-semibold rounded cursor-pointer border-border shrink-0"
+                                          title={`Print only ${t.name}`}
+                                        >
+                                          <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                          <span>Print</span>
+                                        </Button>
+                                      )}
+                                      {!isReadOnly && (
+                                        <span className="hidden lg:inline-block w-[32px] xl:w-[98px] shrink-0" aria-hidden="true" />
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </React.Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Phone Test-Wise Worklist (<768px) */}
+                  <div className={`md:hidden divide-y divide-border ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+                    {flattenedTestRows.map((tRow) => {
+                      const rep = tRow.report;
+                      const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
+                      const repId = rep.custom_id || rep.customId || "REP";
+                      return (
+                        <article key={tRow.rowKey} className="p-3.5 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs font-bold text-primary tabular-nums">{repId}</span>
+                                <span className="text-xs font-semibold text-foreground truncate">{patName}</span>
+                              </div>
+                              <p className="text-sm font-semibold text-foreground mt-0.5 truncate notranslate" translate="no">
+                                {tRow.testName}
+                              </p>
+                            </div>
+                            <div className="shrink-0">{renderPaymentBadge(rep)}</div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <ReportsTestStatusPill status={tRow.status} hasAbnormal={tRow.hasAbnormal} />
+                            <span className="text-xs text-muted-foreground">{tRow.category}</span>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1">
+                            {canEnterOrApproveReports && (
+                              <Link href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(tRow.testId)}`} className="flex-1">
+                                <Button size="sm" className="min-h-[40px] w-full gap-1.5 text-xs font-semibold cursor-pointer rounded-md">
+                                  <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                  <span>Entry</span>
+                                </Button>
+                              </Link>
+                            )}
+                            {canPrintReports && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => triggerPrint(rep, [tRow.testId])}
+                                disabled={printingId === rep.id}
+                                className="min-h-[40px] flex-1 px-3 gap-1.5 text-xs font-semibold rounded-md cursor-pointer"
+                              >
+                                <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                <span>Print</span>
+                              </Button>
+                            )}
+                            {canEnterOrApproveReports && (
+                              <div className="w-[68px] shrink-0">
+                                {tRow.reportTotalTests > 1 && (
+                                  <Link href={`/dashboard/reports/${rep.id}/edit`} className="block w-full">
+                                    <Button size="sm" variant="outline" className="min-h-[40px] w-full px-2 text-xs font-semibold rounded-md cursor-pointer justify-center tabular-nums">
+                                      All ({tRow.reportTotalTests})
+                                    </Button>
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Test-Wise Table (>=768px) */}
+                  <div className={`hidden md:block w-full max-w-full overflow-x-auto table-responsive-container transition-opacity duration-200 ${isFetching && safeReports.length > 0 ? "opacity-60 pointer-events-none" : ""}`}>
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="bg-muted/40 border-b border-border">
+                          {["Report ID", "Patient", "Individual Test", "Test Status", "Payment", "Received", "Actions"].map((h) => (
+                            <th key={h} className={`px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap ${h === "Received" ? "hidden lg:table-cell" : ""} ${h === "Actions" ? "text-right" : ""}`}>
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {flattenedTestRows.map((tRow) => {
+                          const rep = tRow.report;
+                          const patName = formatPatientListDisplayName(rep.patient?.name, rep.patient?.designation);
+                          const repId = rep.custom_id || rep.customId || "REP";
+                          const repDate = rep.created_at || rep.createdAt;
+                          return (
+                            <tr
+                              key={tRow.rowKey}
+                              className={`border-b border-border/60 last:border-0 hover:bg-muted/30 transition-colors ${tRow.isFirstInReport ? "border-t border-border/80" : ""}`}
+                            >
+                              <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary whitespace-nowrap tabular-nums">
+                                {repId}
+                              </td>
+                              <td className="px-2.5 py-2.5">
+                                <p className="font-semibold text-foreground text-xs sm:text-sm tracking-tight truncate max-w-[140px] xl:max-w-[180px]" title={patName}>
+                                  {patName}
+                                </p>
+                              </td>
+                              <td className="px-2.5 py-2.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-medium text-foreground text-xs sm:text-sm truncate max-w-[210px] notranslate" translate="no" title={tRow.testName}>
+                                    {tRow.testName}
+                                  </span>
+                                  {tRow.totalCount > 0 && (
+                                    <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                      {tRow.filledCount}/{tRow.totalCount}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-2.5 py-2.5 whitespace-nowrap">
+                                <ReportsTestStatusPill status={tRow.status} hasAbnormal={tRow.hasAbnormal} />
+                              </td>
+                              <td className="px-2.5 py-2.5 whitespace-nowrap">
+                                {renderPaymentBadge(rep)}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-muted-foreground text-xs hidden lg:table-cell whitespace-nowrap tabular-nums">
+                                {repDate ? new Date(repDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "N/A"}
+                              </td>
+                              <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  {canEnterOrApproveReports && (
+                                    <Link href={`/dashboard/reports/${rep.id}/edit?testId=${encodeURIComponent(tRow.testId)}`} className="shrink-0">
+                                      <Button
+                                        size="sm"
+                                        className="h-8 w-[84px] justify-center px-2 gap-1.5 font-semibold text-xs cursor-pointer rounded-md"
+                                        title={`Enter or approve only ${tRow.testName}`}
+                                      >
+                                        <PenNewSquareLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                        <span>Entry</span>
+                                      </Button>
+                                    </Link>
+                                  )}
+                                  {canPrintReports && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => triggerPrint(rep, [tRow.testId])}
+                                      disabled={printingId === rep.id}
+                                      className="h-8 w-[84px] justify-center px-2 gap-1.5 font-semibold text-xs rounded-md cursor-pointer border-border shrink-0"
+                                      title={`Print only ${tRow.testName}`}
+                                    >
+                                      <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                                      <span>Print</span>
+                                    </Button>
+                                  )}
+                                  {canEnterOrApproveReports && (
+                                    <div className="w-[52px] shrink-0 flex justify-end">
+                                      {tRow.reportTotalTests > 1 && (
+                                        <Link href={`/dashboard/reports/${rep.id}/edit`} className="w-full">
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-8 w-full justify-center px-2 text-xs font-semibold rounded-md cursor-pointer border-border"
+                                            title={`Open all ${tRow.reportTotalTests} tests together`}
+                                          >
+                                            All
+                                          </Button>
+                                        </Link>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </>
           )}
 
@@ -1957,12 +2403,14 @@ export default function ReportsListPage() {
           if (!open) {
             activePrintIdRef.current = null;
             setPrintReport(null);
+            setPrintTargetTestIds(null);
             setIsHydratingReport(false);
             fetchReports();
           }
         }}
         report={printReport}
         isHydrating={isHydratingReport}
+        initialIncludedMainTestIds={printTargetTestIds}
       />
 
       {/* Offscreen Target for Instant WhatsApp Vector PDF Rendering */}
@@ -2085,6 +2533,7 @@ export default function ReportsListPage() {
             {hoveredTestsPopover.tests.map((t: any, idx: number) => {
               const name = t.name || getReportTestName(t);
               const isAbn = t.hasAbnormal || t.isAbnormal || t.is_abnormal;
+              const canJumpToTest = Boolean(canEnterOrApproveReports && hoveredTestsPopover.reportId && t.id && t.id !== "pkg");
               return (
                 <div
                   key={t.id || idx}
@@ -2094,9 +2543,22 @@ export default function ReportsListPage() {
                       : "bg-muted/60 border-border text-foreground"
                   }`}
                 >
-                  <span className="notranslate truncate max-w-[220px]" title={name} translate="no">
-                    {name}
-                  </span>
+                  {canJumpToTest ? (
+                    <Link
+                      href={`/dashboard/reports/${hoveredTestsPopover.reportId}/edit?testId=${encodeURIComponent(t.id)}`}
+                      onClick={() => setHoveredTestsPopover(null)}
+                      className="notranslate truncate max-w-[220px] hover:text-primary hover:underline"
+                      title={`Enter or edit only ${name}`}
+                      translate="no"
+                    >
+                      {name}
+                    </Link>
+                  ) : (
+                    <span className="notranslate truncate max-w-[220px]" title={name} translate="no">
+                      {name}
+                    </span>
+                  )}
+                  {t.status && <ReportsTestStatusPill status={t.status} compact />}
                   {t.category && (
                     <span className="text-[11px] font-medium text-muted-foreground px-1 rounded bg-background border border-border/60 shrink-0">
                       {t.category}
