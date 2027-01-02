@@ -312,6 +312,8 @@ export default function ReportsListPage() {
 
   const [printReport, setPrintReport] = useState<any | null>(null);
   const [printTargetTestIds, setPrintTargetTestIds] = useState<string[] | null>(null);
+  const [printLetterheadOverride, setPrintLetterheadOverride] = useState<boolean | null>(null);
+  const [reportLockMessage, setReportLockMessage] = useState<string | null>(null);
   const [isHydratingReport, setIsHydratingReport] = useState<boolean>(false);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [expandedReportIds, setExpandedReportIds] = useState<Set<string>>(() => new Set());
@@ -517,6 +519,12 @@ export default function ReportsListPage() {
         setOutstandingLock(null);
       }
 
+      if (data?.is_report_locked) {
+        setReportLockMessage(data.report_lock_message || "Report downloads are locked by the central lab.");
+      } else {
+        setReportLockMessage(null);
+      }
+
       // Only update displayed state if user hasn't switched to another single date while in flight
       if (dateMode !== "single" || effectiveDate === activeDateRef.current) {
         setReports(list);
@@ -590,7 +598,7 @@ export default function ReportsListPage() {
     return () => window.removeEventListener("b2b_wallet_updated", handleWalletUpdated);
   }, [fetchReports]);
 
-  const triggerPrint = async (rep: any, targetTestIds: string[] | null = null) => {
+  const triggerPrint = async (rep: any, targetTestIds: string[] | null = null, forceLetterhead: boolean | null = null) => {
     const isFinal = rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED";
     const isSingleTargetFinal =
       Array.isArray(targetTestIds) &&
@@ -609,6 +617,7 @@ export default function ReportsListPage() {
     }
 
     setPrintTargetTestIds(targetTestIds && targetTestIds.length > 0 ? targetTestIds : null);
+    setPrintLetterheadOverride(forceLetterhead);
 
     try {
       setPrintingId(rep.id);
@@ -1137,19 +1146,26 @@ export default function ReportsListPage() {
       String(r.patient?.abha_address || r.patient?.abhaAddress || "").toLowerCase().includes(q);
 
     const isRepRejected = r.status === "REJECTED" || r.meta?.sample_status === "REJECTED" || r.patient?.meta?.sample_status === "REJECTED";
+    const repTestProgress = summarizeReportTestProgress(r);
+    const isRepPartial =
+      !isRepRejected &&
+      repTestProgress.totalTests > 1 &&
+      repTestProgress.approvedCount > 0 &&
+      repTestProgress.approvedCount < repTestProgress.totalTests;
 
     const matchesStatus =
       statusFilter === "ALL" ||
       (statusFilter === "REJECTED" && isRepRejected) ||
+      (statusFilter === "PARTIAL" && isRepPartial) ||
       (!isRepRejected && (
         statusFilter === "NEW"
           ? r.status === "NEW" || r.status === "PENDING"
           : statusFilter === "IN_PROGRESS"
-            ? r.status === "IN_PROGRESS"
+            ? r.status === "IN_PROGRESS" || r.status === "PROCESSING" || r.status === "COLLECTED"
             : statusFilter === "FINAL"
               ? r.status === "FINAL"
               : statusFilter === "APPROVED"
-                ? r.status === "COMPLETED" || r.status === "APPROVED"
+                ? r.status === "COMPLETED" || r.status === "APPROVED" || r.status === "FINAL"
                 : r.status === statusFilter
       ));
     const repSource = getReportSource(r);
@@ -1329,6 +1345,34 @@ export default function ReportsListPage() {
             <span>ABDM M2</span>
           </span>
         )}
+        {isB2B && (
+          <span
+            className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-border text-[11px] font-mono font-bold whitespace-nowrap tabular-nums"
+            title={
+              rep.status === "NEW"
+                ? "SNR: Sample Not Received at Central Lab"
+                : rep.status === "IN_PROGRESS" || rep.status === "PROCESSING"
+                  ? "O: Ongoing Testing in Lab"
+                  : isApproved || isFinal
+                    ? "R: Report Ready"
+                    : "Stage"
+            }
+          >
+            {isApproved || isFinal
+              ? "[R]"
+              : rep.status === "IN_PROGRESS" || rep.status === "PROCESSING"
+                ? "[O]"
+                : rep.meta?.is_outsourced
+                  ? "[OR]"
+                  : "[SNR]"}
+            {rep.created_at || rep.createdAt ? (() => {
+              const mins = Math.max(1, Math.round((Date.now() - new Date(rep.created_at || rep.createdAt).getTime()) / 60000));
+              if (mins < 60) return ` · ${mins}m`;
+              const hrs = Math.round(mins / 60);
+              return hrs < 48 ? ` · ${hrs}h` : ` · ${Math.round(hrs / 24)}d`;
+            })() : ""}
+          </span>
+        )}
         {isB2B && (isApproved || isFinal) && (
           rep.is_b2b_paid || rep.isB2bPaid ? (
             <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
@@ -1433,36 +1477,58 @@ export default function ReportsListPage() {
           </Link>
         )}
         {canPrintReports && (
-          <Button
-            type="button"
-            variant={isPartnerOrCC || isReadOnly ? "default" : "outline"}
-            size="sm"
-            onClick={() => triggerPrint(rep)}
-            disabled={printingId === rep.id}
-            className={`${btnHeight} ${desktopPrintW} gap-1.5 font-semibold text-xs rounded-md cursor-pointer shrink-0 ${isPartnerOrCC || isReadOnly ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted text-foreground"}`}
-            title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
-          >
-            {printingId === rep.id ? (
-              <RestartLinear className="h-3.5 w-3.5 animate-spin shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            ) : (
-              <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            )}
-            <span className={isMobileCard ? "tabular-nums" : "hidden lg:inline tabular-nums"}>
-              {isB2B
-                ? rep.is_b2b_paid || rep.isB2bPaid
-                  ? "Print"
-                  : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
-                    ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
-                    : "Awaiting"
-                : isCollectionCenter
-                  ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+          <div className={isMobileCard ? "flex items-center gap-1.5 flex-1" : "flex items-center gap-1"}>
+            <Button
+              type="button"
+              variant={isPartnerOrCC || isReadOnly ? "default" : "outline"}
+              size="sm"
+              onClick={() => triggerPrint(rep, null, null)}
+              disabled={printingId === rep.id}
+              className={`${btnHeight} ${desktopPrintW} gap-1.5 font-semibold text-xs rounded-md cursor-pointer shrink-0 ${isPartnerOrCC || isReadOnly ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted text-foreground"}`}
+              title={isPartnerOrCC && !(rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") ? "Report is awaiting final approval from central lab" : "Print / View report"}
+            >
+              {printingId === rep.id ? (
+                <RestartLinear className="h-3.5 w-3.5 animate-spin shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <PrinterLinear className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              )}
+              <span className={isMobileCard ? "tabular-nums" : "hidden lg:inline tabular-nums"}>
+                {isB2B
+                  ? rep.is_b2b_paid || rep.isB2bPaid
                     ? "Print"
-                    : "Awaiting"
-                  : isReadOnly
-                    ? "View PDF"
-                    : "Print"}
-            </span>
-          </Button>
+                    : (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                      ? `₹${Number(rep.b2b_price ?? rep.b2bPrice ?? 0).toLocaleString("en-IN")}`
+                      : "Awaiting"
+                  : isCollectionCenter
+                    ? (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED")
+                      ? "Print"
+                      : "Awaiting"
+                    : isReadOnly
+                      ? "View PDF"
+                      : "Print"}
+              </span>
+            </Button>
+            {isB2B && (rep.status === "FINAL" || rep.status === "APPROVED" || rep.status === "COMPLETED") && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => triggerPrint(rep, null, true)}
+                  className="hidden sm:inline-flex items-center px-2 h-8 rounded-md border border-border bg-card hover:bg-muted text-[11px] font-semibold text-foreground cursor-pointer"
+                  title="Print with Letterhead"
+                >
+                  LH
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerPrint(rep, null, false)}
+                  className="hidden sm:inline-flex items-center px-2 h-8 rounded-md border border-border bg-card hover:bg-muted text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Print on Plain Paper (No Header)"
+                >
+                  Plain
+                </button>
+              </>
+            )}
+          </div>
         )}
         {!isReadOnly && (
           <Button
@@ -1559,6 +1625,48 @@ export default function ReportsListPage() {
               Recharge Wallet
             </Button>
           </Link>
+        </div>
+      )}
+
+      {reportLockMessage && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-rose-800 dark:text-rose-300">
+          <ForbiddenCircleLinear className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span className="font-semibold">{reportLockMessage}</span>
+        </div>
+      )}
+
+      {isB2B && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { key: "ALL", label: "All", count: safeReports.length },
+            { key: "APPROVED", label: "Complete", count: safeReports.filter((r: any) => ["APPROVED", "FINAL", "COMPLETED"].includes(String(r.status || "").toUpperCase())).length },
+            { key: "PARTIAL", label: "Partially Complete", count: safeReports.filter((r: any) => { const p = summarizeReportTestProgress(r); return p.totalTests > 1 && p.approvedCount > 0 && p.approvedCount < p.totalTests; }).length },
+            { key: "IN_PROGRESS", label: "Pending / Lab", count: safeReports.filter((r: any) => ["IN_PROGRESS", "PROCESSING", "COLLECTED"].includes(String(r.status || "").toUpperCase())).length },
+            { key: "NEW", label: "Sample Pending", count: safeReports.filter((r: any) => ["NEW", "PENDING"].includes(String(r.status || "").toUpperCase())).length },
+            { key: "REJECTED", label: "Rejected", count: safeReports.filter((r: any) => r.status === "REJECTED" || r.meta?.sample_status === "REJECTED").length },
+          ].map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  setCurrentPage(1);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-card text-foreground border-border hover:bg-muted"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className={`font-mono tabular-nums px-1.5 py-0.2 rounded text-[11px] ${active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"}`}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -2404,6 +2512,7 @@ export default function ReportsListPage() {
             activePrintIdRef.current = null;
             setPrintReport(null);
             setPrintTargetTestIds(null);
+            setPrintLetterheadOverride(null);
             setIsHydratingReport(false);
             fetchReports();
           }
@@ -2411,6 +2520,7 @@ export default function ReportsListPage() {
         report={printReport}
         isHydrating={isHydratingReport}
         initialIncludedMainTestIds={printTargetTestIds}
+        initialLetterheadMode={printLetterheadOverride}
       />
 
       {/* Offscreen Target for Instant WhatsApp Vector PDF Rendering */}

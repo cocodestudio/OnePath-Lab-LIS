@@ -42,7 +42,7 @@ import {
 import { WhatsAppQrDialog } from "@/components/whatsapp-qr-dialog";
 import { AiReportGenerationModal } from "@/components/ai-report-generation-modal";
 import { useToast } from "@/components/ui/toast";
-import { fetchFromLaravel, getCleanLetterheadUrl } from "@/lib/api-client";
+import { fetchFromLaravel, getCleanLetterheadUrl, getStoredUser } from "@/lib/api-client";
 import { getReportPackage } from "@/lib/packages";
 import {
   downloadNativePdf,
@@ -205,6 +205,7 @@ interface FullscreenPrintReportModalProps {
   testNotes?: Record<string, { notes?: string; remarks?: string; advices?: string }>;
   printedInterpretations?: string[];
   initialIncludedMainTestIds?: string[] | null;
+  initialLetterheadMode?: boolean | null;
 }
 
 import { compareClinicalTests } from "@/lib/clinical-order";
@@ -220,6 +221,7 @@ export function FullscreenPrintReportModal({
   testNotes,
   printedInterpretations,
   initialIncludedMainTestIds = null,
+  initialLetterheadMode = null,
 }: FullscreenPrintReportModalProps) {
   const router = useRouter();
   const toast = useToast();
@@ -316,7 +318,12 @@ export function FullscreenPrintReportModal({
   // ── Sync on modal open & Fetch Latest Lab Settings ────
   useEffect(() => {
     if (open) {
-      setPrintWithHeaderFooter(false);
+      const b2bBranding = (getStoredUser() as any)?.b2b_branding_settings;
+      const defaultLh =
+        initialLetterheadMode !== null && initialLetterheadMode !== undefined
+          ? initialLetterheadMode
+          : Boolean(b2bBranding?.show_letterhead);
+      setPrintWithHeaderFooter(defaultLh);
       setShowClinicalInterpretation(true);
       const initialSetting = Boolean(
         report?.lab?.report_settings?.separatePagePerTest ??
@@ -476,10 +483,15 @@ export function FullscreenPrintReportModal({
     const hasBg = Boolean(rawBg && rawBg !== "null" && rawBg !== "undefined" && rawBg !== "none");
     const bgImage = printWithHeaderFooter && hasBg ? getCleanLetterheadUrl(rawBg) : null;
 
+    const currentAuthUser = getStoredUser() as any;
+    const b2bBranding = currentAuthUser?.role === "B2B" && currentAuthUser?.b2b_branding_settings && typeof currentAuthUser.b2b_branding_settings === "object"
+      ? currentAuthUser.b2b_branding_settings
+      : null;
+
     return {
       bgImage,
-      headerHeight: lab.printHeaderHeight ?? lab.print_header_height ?? report?.lab?.printHeaderHeight ?? report?.lab?.print_header_height ?? 185,
-      footerHeight: lab.printFooterHeight ?? lab.print_footer_height ?? report?.lab?.printFooterHeight ?? report?.lab?.print_footer_height ?? 95,
+      headerHeight: b2bBranding?.header_height_px ?? lab.printHeaderHeight ?? lab.print_header_height ?? report?.lab?.printHeaderHeight ?? report?.lab?.print_header_height ?? 185,
+      footerHeight: b2bBranding?.footer_height_px ?? lab.printFooterHeight ?? lab.print_footer_height ?? report?.lab?.printFooterHeight ?? report?.lab?.print_footer_height ?? 95,
       marginLeft: lab.printMarginLeft ?? lab.print_margin_left ?? report?.lab?.printMarginLeft ?? report?.lab?.print_margin_left ?? 32,
       marginRight: lab.printMarginRight ?? lab.print_margin_right ?? report?.lab?.printMarginRight ?? report?.lab?.print_margin_right ?? 32,
     };
@@ -580,16 +592,35 @@ export function FullscreenPrintReportModal({
       } catch { }
     }
 
+    const currentAuthUser = getStoredUser() as any;
+    const b2bBranding =
+      currentAuthUser?.role === "B2B" &&
+      currentAuthUser?.b2b_branding_settings &&
+      typeof currentAuthUser.b2b_branding_settings === "object"
+        ? currentAuthUser.b2b_branding_settings
+        : null;
+
+    const mergedLabSettings = {
+      ...labReportSettings,
+      separatePagePerTest,
+      ...(b2bBranding?.doctor_name
+        ? {
+            doctorName: b2bBranding.doctor_name,
+            doctorQualification: b2bBranding.doctor_qualification || "",
+            doctorSignature: b2bBranding.signature_url || labReportSettings.doctorSignature,
+          }
+        : {}),
+      ...(b2bBranding?.footer_text ? { footerText: b2bBranding.footer_text } : {}),
+    };
+
     const updatedLab = currentLab ? {
       ...currentLab,
-      report_settings: {
-        ...labReportSettings,
-        separatePagePerTest,
-      },
-      reportSettings: {
-        ...labReportSettings,
-        separatePagePerTest,
-      },
+      ...(b2bBranding?.header_name ? { name: b2bBranding.header_name, centreName: b2bBranding.header_name } : {}),
+      ...(b2bBranding?.address ? { address: b2bBranding.address } : {}),
+      ...(b2bBranding?.phone ? { phone: b2bBranding.phone } : {}),
+      ...(b2bBranding?.logo_url ? { logoUrl: b2bBranding.logo_url, logo_url: b2bBranding.logo_url } : {}),
+      report_settings: mergedLabSettings,
+      reportSettings: mergedLabSettings,
     } : currentLab;
 
     const regIso = registeredDate ? registeredDate.toISOString() : undefined;

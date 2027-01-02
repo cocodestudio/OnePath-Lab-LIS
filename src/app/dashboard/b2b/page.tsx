@@ -46,6 +46,7 @@ import { printInvoiceElement } from "@/lib/print-invoice";
 import { getNativePdfBase64, downloadNativePdf } from "@/lib/pdf-report-downloader";
 import { useToast } from "@/components/ui/toast";
 import { B2bMonthlyClosing } from "@/components/b2b-monthly-closing";
+import { B2bAdminQueues } from "@/components/b2b/b2b-admin-queues";
 
 interface B2bClient {
   id: number | string;
@@ -107,7 +108,7 @@ interface PatientRecord {
 
 export default function B2bSalesPage() {
   const [partnerType, setPartnerType] = useState<"B2B" | "COLLECTION_CENTER">("B2B");
-  const [activeViewMode, setActiveViewMode] = useState<"SALES" | "CLOSING">("SALES");
+  const [activeViewMode, setActiveViewMode] = useState<"SALES" | "CLOSING" | "QUEUES">("SALES");
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState("");
   const typeDropdownRef = useRef<HTMLDivElement>(null);
@@ -754,11 +755,25 @@ export default function B2bSalesPage() {
             <Calendar className="h-3.5 w-3.5" />
             <span>Monthly Closing &amp; Payment History</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveViewMode("QUEUES")}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeViewMode === "QUEUES"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Stock &amp; Clinical Queues</span>
+          </button>
         </div>
       )}
 
       {partnerType === "B2B" && activeViewMode === "CLOSING" ? (
         <B2bMonthlyClosing initialPartnerId={selectedB2bId} />
+      ) : partnerType === "B2B" && activeViewMode === "QUEUES" ? (
+        <B2bAdminQueues />
       ) : (
         <>
       {/* ── KPI Summary Strip (Clean Clinical Hierarchy) ── */}

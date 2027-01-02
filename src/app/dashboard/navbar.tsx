@@ -35,6 +35,7 @@ import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import UserIcon from "@icons-d2/react/icons/user-linear";
 import Lock from "@icons-d2/react/icons/lock-linear";
 import Globe from "@icons-d2/react/icons/global-linear";
+import Wallet from "@icons-d2/react/icons/wallet-linear";
 import { changeLanguage } from "@/components/google-translator";
 import { getStoredUser, logout, fetchFromLaravel } from "@/lib/api-client";
 import { isSubscriptionExpired } from "@/lib/subscription";
@@ -109,6 +110,16 @@ export default function Navbar() {
     !isModuleScoped ||
     hasModuleAccess(user, "mod_patients") ||
     hasModuleAccess(user, "mod_reports");
+  const canShowNavbarWallet = isB2B && (!isModuleScoped || hasModuleAccess(user, "mod_wallet"));
+
+  // Persistent B2B Navbar Wallet State & Quick Passbook Modal
+  const [b2bWallet, setB2bWallet] = useState<{
+    wallet_balance: number;
+    credit_limit: number;
+    effective_balance: number;
+    recent_transactions: any[];
+  } | null>(null);
+  const [isPassbookOpen, setIsPassbookOpen] = useState(false);
 
   // Global search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -201,10 +212,22 @@ export default function Navbar() {
         hasModuleAccess(currentUser, "mod_monthly_business") ||
         hasModuleAccess(currentUser, "mod_dues");
 
-      const [labRes, salesRes] = await Promise.all([
+      const [labRes, salesRes, b2bWalletRes] = await Promise.all([
         fetchFromLaravel("/lab?compact=1"),
         allowSalesFetch ? fetchFromLaravel("/today-sales") : Promise.resolve(null),
+        (currentUser?.role || "").toUpperCase().trim() === "B2B" &&
+        (!isModuleScopedUser(currentUser) || hasModuleAccess(currentUser, "mod_wallet"))
+          ? fetchFromLaravel("/b2b/wallet/summary", { skipCache: true }).catch(() => null)
+          : Promise.resolve(null),
       ]);
+      if (b2bWalletRes && typeof b2bWalletRes.wallet_balance !== "undefined") {
+        setB2bWallet({
+          wallet_balance: Number(b2bWalletRes.wallet_balance ?? 0),
+          credit_limit: Number(b2bWalletRes.credit_limit ?? 0),
+          effective_balance: Number(b2bWalletRes.effective_balance ?? b2bWalletRes.wallet_balance ?? 0),
+          recent_transactions: Array.isArray(b2bWalletRes.recent_transactions) ? b2bWalletRes.recent_transactions : [],
+        });
+      }
       if (labRes) {
         setLabData(labRes);
         const expired = isSubscriptionExpired(labRes, currentUser);
@@ -659,6 +682,26 @@ export default function Navbar() {
           </Link>
         )}
 
+        {/* Persistent Live B2B Wallet Badge + Quick Passbook Drawer */}
+        {canShowNavbarWallet && (
+          <button
+            type="button"
+            onClick={() => setIsPassbookOpen(true)}
+            className={`inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 min-h-[36px] max-sm:min-h-[44px] rounded-md border text-xs font-semibold transition-colors cursor-pointer shrink-0 tabular-nums ${
+              (b2bWallet?.wallet_balance ?? Number(user?.wallet_balance ?? 0)) < 0
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-500/15"
+                : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15"
+            }`}
+            title="View Wallet Passbook & Credit Limit"
+          >
+            <Wallet strokeWidth={1.5} aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline text-muted-foreground font-medium">Wallet</span>
+            <span className="font-mono font-bold">
+              ₹{(b2bWallet?.wallet_balance ?? Number(user?.wallet_balance ?? 0)).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+            </span>
+          </button>
+        )}
+
         {/* Help & Support Button with Direct Action Redirection */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1065,6 +1108,90 @@ export default function Navbar() {
         </DropdownMenu>
 
       </div>
+
+      {/* B2B Quick Wallet Passbook Modal */}
+      {canShowNavbarWallet && (
+        <Dialog open={isPassbookOpen} onOpenChange={setIsPassbookOpen}>
+          <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden overscroll-contain">
+            <DialogHeader className="px-5 py-4 border-b border-border bg-muted/20">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <Wallet strokeWidth={1.5} className="h-4 w-4 text-primary" />
+                <span>Partner Wallet Passbook</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Real-time prepaid balance, credit facility, and latest ledger movements.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-xl border border-border bg-muted/20">
+                  <span className="text-[11px] font-medium text-muted-foreground block">Cash Balance</span>
+                  <span className={`text-sm sm:text-base font-bold font-mono tabular-nums ${(b2bWallet?.wallet_balance ?? 0) < 0 ? "text-rose-600" : "text-foreground"}`}>
+                    ₹{(b2bWallet?.wallet_balance ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl border border-border bg-muted/20">
+                  <span className="text-[11px] font-medium text-muted-foreground block">Credit Limit</span>
+                  <span className="text-sm sm:text-base font-bold font-mono tabular-nums text-foreground">
+                    ₹{(b2bWallet?.credit_limit ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10">
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 block">Usable Limit</span>
+                  <span className="text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                    ₹{(b2bWallet?.effective_balance ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-foreground">Recent Transactions</p>
+                {!b2bWallet?.recent_transactions?.length ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center border border-dashed border-border rounded-xl">
+                    No recent wallet transactions recorded.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border rounded-xl border border-border max-h-60 overflow-y-auto">
+                    {b2bWallet.recent_transactions.map((txn: any) => {
+                      const isCredit = String(txn.type || "").toUpperCase() === "CREDIT";
+                      return (
+                        <div key={txn.id || txn.transaction_id} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground truncate">{txn.description || txn.transaction_id}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {txn.created_at ? new Date(txn.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
+                            </p>
+                          </div>
+                          <span className={`font-mono font-bold tabular-nums shrink-0 ${isCredit ? "text-emerald-600" : "text-rose-600"}`}>
+                            {isCredit ? "+" : "-"}₹{Number(txn.amount ?? 0).toFixed(2)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsPassbookOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  Close
+                </button>
+                <Link
+                  href="/dashboard/wallet"
+                  onClick={() => setIsPassbookOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-95"
+                >
+                  Open Wallet &amp; Recharge
+                </Link>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </header>
   );
 }

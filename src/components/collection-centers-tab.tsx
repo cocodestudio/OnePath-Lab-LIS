@@ -164,6 +164,16 @@ interface CollectionCenter {
   rateTier?: "HIGH" | "MEDIUM" | "LOW" | string;
   rate_list_id?: number | null;
   rate_list_name?: string | null;
+  center_code?: string | null;
+  b2b_tier?: string | null;
+  wallet_balance?: number;
+  credit_limit?: number;
+  credit_expiry_date?: string | null;
+  booking_lock?: boolean;
+  credit_booking_lock?: boolean;
+  report_lock?: boolean;
+  child_print_lock?: boolean;
+  kyc_details?: Record<string, any> | null;
   created_at?: string;
   createdAt?: string;
   updated_at?: string;
@@ -209,6 +219,8 @@ export function CollectionCentersTab() {
   const [role, setRole] = useState<"STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
   const [permissions, setPermissions] = useState<string[]>(ROLE_DEFAULT_PERMISSIONS.RECEPTIONIST);
   const [rateTier, setRateTier] = useState<string>("HIGH");
+  const [b2bCenterCode, setB2bCenterCode] = useState("");
+  const [b2bCreditLimit, setB2bCreditLimit] = useState("0");
   const [showPassword, setShowPassword] = useState(false);
 
   // Optional OTP Verification State (Direct creation without OTP is enabled by default)
@@ -235,6 +247,11 @@ export function CollectionCentersTab() {
   const [editRole, setEditRole] = useState<"STAFF" | "RECEPTIONIST" | "COLLECTION_CENTER" | "B2B">("RECEPTIONIST");
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [editRateTier, setEditRateTier] = useState<string>("HIGH");
+  const [editCenterCode, setEditCenterCode] = useState("");
+  const [editCreditLimit, setEditCreditLimit] = useState("0");
+  const [editBookingLock, setEditBookingLock] = useState(false);
+  const [editCreditBookingLock, setEditCreditBookingLock] = useState(false);
+  const [editReportLock, setEditReportLock] = useState(false);
   const [editPassword, setEditPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
 
@@ -395,6 +412,10 @@ export function CollectionCentersTab() {
         rate_tier: selectedRateTier,
         rate_list_id: selectedRateListId,
       };
+      if (role === "B2B") {
+        if (b2bCenterCode.trim()) payload.center_code = b2bCenterCode.trim().toUpperCase();
+        if (Number(b2bCreditLimit) > 0) payload.credit_limit = Number(b2bCreditLimit);
+      }
       if (otp && otp.trim()) {
         payload.otp = otp.trim();
       }
@@ -530,6 +551,11 @@ export function CollectionCentersTab() {
       const rawTier = c.rate_tier || c.rateTier || "HIGH";
       setEditRateTier(rawTier.toUpperCase() === "LOW" ? "LOW" : rawTier.toUpperCase() === "MEDIUM" ? "MEDIUM" : "HIGH");
     }
+    setEditCenterCode(c.center_code || "");
+    setEditCreditLimit(String(c.credit_limit ?? 0));
+    setEditBookingLock(Boolean(c.booking_lock));
+    setEditCreditBookingLock(Boolean(c.credit_booking_lock));
+    setEditReportLock(Boolean(c.report_lock));
     setEditPassword("");
     setShowEditPassword(false);
     setViewMode("EDIT");
@@ -562,6 +588,11 @@ export function CollectionCentersTab() {
           payload.rate_tier = editRateTier;
           payload.rate_list_id = null;
         }
+        payload.center_code = editCenterCode.trim().toUpperCase() || null;
+        payload.credit_limit = Math.max(0, Number(editCreditLimit) || 0);
+        payload.booking_lock = editBookingLock;
+        payload.credit_booking_lock = editCreditBookingLock;
+        payload.report_lock = editReportLock;
       }
       if (editPassword) {
         payload.password = editPassword;
@@ -785,31 +816,56 @@ export function CollectionCentersTab() {
                 </div>
 
                 {role === "B2B" && (
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-xs font-bold text-foreground flex items-center justify-between">
-                      <span>Assigned Rate Tier</span>
-                      <span className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
-                    </label>
-                    <select
-                      value={rateTier}
-                      onChange={(e) => setRateTier(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors cursor-pointer"
-                    >
-                      <optgroup label="Standard Base Wholesale Tiers">
-                        <option value="HIGH">High Tier Rate List (Default wholesale rate)</option>
-                        <option value="MEDIUM">Medium Tier Rate List (Moderate concession rate)</option>
-                        <option value="LOW">Low Tier Rate List (Lowest wholesale concession)</option>
-                      </optgroup>
-                      {customRateLists && customRateLists.length > 0 && (
-                        <optgroup label="Custom Rate Lists (Rate List Master)">
-                          {customRateLists.map((rl) => (
-                            <option key={rl.id} value={`RATELIST_${rl.id}`}>
-                              {rl.name} {rl.items_count ? `(${rl.items_count} custom test rates)` : ""}
-                            </option>
-                          ))}
+                  <div className="space-y-3 pt-1">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-foreground flex items-center justify-between">
+                        <span>Assigned Rate Tier</span>
+                        <span className="text-[11px] text-teal-600 dark:text-teal-400 font-bold">Confidential Tariff</span>
+                      </label>
+                      <select
+                        value={rateTier}
+                        onChange={(e) => setRateTier(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors cursor-pointer"
+                      >
+                        <optgroup label="Standard Base Wholesale Tiers">
+                          <option value="HIGH">High Tier Rate List (Default wholesale rate)</option>
+                          <option value="MEDIUM">Medium Tier Rate List (Moderate concession rate)</option>
+                          <option value="LOW">Low Tier Rate List (Lowest wholesale concession)</option>
                         </optgroup>
-                      )}
-                    </select>
+                        {customRateLists && customRateLists.length > 0 && (
+                          <optgroup label="Custom Rate Lists (Rate List Master)">
+                            {customRateLists.map((rl) => (
+                              <option key={rl.id} value={`RATELIST_${rl.id}`}>
+                                {rl.name} {rl.items_count ? `(${rl.items_count} custom test rates)` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-foreground">Center Code</label>
+                        <input
+                          type="text"
+                          value={b2bCenterCode}
+                          onChange={(e) => setB2bCenterCode(e.target.value.toUpperCase())}
+                          placeholder="e.g. NGP101"
+                          className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-mono font-semibold focus:border-primary outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-foreground">Credit Limit (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={b2bCreditLimit}
+                          onChange={(e) => setB2bCreditLimit(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-semibold tabular-nums focus:border-primary outline-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1127,31 +1183,87 @@ export function CollectionCentersTab() {
                 </div>
 
                 {editRole === "B2B" && (
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-xs font-bold text-foreground flex items-center justify-between">
-                      <span>Assigned Rate Tier</span>
-                      <span className="text-[11px] text-purple-600 dark:text-purple-400 font-bold">Confidential Tariff</span>
-                    </label>
-                    <select
-                      value={editRateTier}
-                      onChange={(e) => setEditRateTier(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors cursor-pointer"
-                    >
-                      <optgroup label="Standard Base Wholesale Tiers">
-                        <option value="HIGH">High Tier Rate List (Default wholesale rate)</option>
-                        <option value="MEDIUM">Medium Tier Rate List (Moderate concession rate)</option>
-                        <option value="LOW">Low Tier Rate List (Lowest wholesale concession)</option>
-                      </optgroup>
-                      {customRateLists && customRateLists.length > 0 && (
-                        <optgroup label="Custom Rate Lists (Rate List Master)">
-                          {customRateLists.map((rl) => (
-                            <option key={rl.id} value={`RATELIST_${rl.id}`}>
-                              {rl.name} {rl.items_count ? `(${rl.items_count} custom test rates)` : ""}
-                            </option>
-                          ))}
+                  <div className="space-y-3 pt-1">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-foreground flex items-center justify-between">
+                        <span>Assigned Rate Tier</span>
+                        <span className="text-[11px] text-teal-600 dark:text-teal-400 font-bold">Confidential Tariff</span>
+                      </label>
+                      <select
+                        value={editRateTier}
+                        onChange={(e) => setEditRateTier(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm font-semibold focus:border-primary outline-none transition-colors cursor-pointer"
+                      >
+                        <optgroup label="Standard Base Wholesale Tiers">
+                          <option value="HIGH">High Tier Rate List (Default wholesale rate)</option>
+                          <option value="MEDIUM">Medium Tier Rate List (Moderate concession rate)</option>
+                          <option value="LOW">Low Tier Rate List (Lowest wholesale concession)</option>
                         </optgroup>
-                      )}
-                    </select>
+                        {customRateLists && customRateLists.length > 0 && (
+                          <optgroup label="Custom Rate Lists (Rate List Master)">
+                            {customRateLists.map((rl) => (
+                              <option key={rl.id} value={`RATELIST_${rl.id}`}>
+                                {rl.name} {rl.items_count ? `(${rl.items_count} custom test rates)` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-foreground">Center Code</label>
+                        <input
+                          type="text"
+                          value={editCenterCode}
+                          onChange={(e) => setEditCenterCode(e.target.value.toUpperCase())}
+                          placeholder="e.g. NGP101"
+                          className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-mono font-semibold focus:border-primary outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-foreground">Credit Limit (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={editCreditLimit}
+                          onChange={(e) => setEditCreditLimit(e.target.value)}
+                          className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs font-semibold tabular-nums focus:border-primary outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editBookingLock}
+                          onChange={(e) => setEditBookingLock(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-rose-600 cursor-pointer"
+                        />
+                        <span>Booking Lock</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editCreditBookingLock}
+                          onChange={(e) => setEditCreditBookingLock(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-rose-600 cursor-pointer"
+                        />
+                        <span>Credit Booking Lock</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={editReportLock}
+                          onChange={(e) => setEditReportLock(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-rose-600 cursor-pointer"
+                        />
+                        <span>Report Lock</span>
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>

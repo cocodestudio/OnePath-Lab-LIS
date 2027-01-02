@@ -19,13 +19,21 @@ export type AdminModuleKey =
 export type B2bModuleKey =
   | "mod_overview"
   | "mod_add_patient"
+  | "mod_bulk_booking"
   | "mod_patients"
   | "mod_today_samples"
+  | "mod_sample_exceptions"
+  | "mod_clinical_queries"
   | "mod_reports"
   | "mod_wallet"
   | "mod_billing"
   | "mod_revenue"
   | "mod_ratelist"
+  | "mod_b2b_inventory"
+  | "mod_b2b_branding"
+  | "mod_b2b_staff"
+  | "mod_sub_franchises"
+  | "mod_b2b_profile"
   | "mod_support";
 
 export type PortalModuleKey = AdminModuleKey | B2bModuleKey;
@@ -268,7 +276,7 @@ export interface PortalModuleDefinition {
   key: B2bModuleKey;
   label: string;
   description: string;
-  category: "Core Operations" | "Clinical & Lab" | "Finance & Wallet" | "Support";
+  category: "Core Operations" | "Clinical & Lab" | "Finance & Wallet" | "Partner Controls & Branding" | "Support";
   defaultHref: string;
 }
 
@@ -276,7 +284,7 @@ export const B2B_MODULE_DEFINITIONS: PortalModuleDefinition[] = [
   {
     key: "mod_overview",
     label: "Overview Dashboard",
-    description: "Partner summary KPIs, booking volume, and pending sample overview",
+    description: "Partner KPIs, 5-day booking matrix, and missing/critical sample alerts",
     category: "Core Operations",
     defaultHref: "/dashboard",
   },
@@ -288,6 +296,13 @@ export const B2B_MODULE_DEFINITIONS: PortalModuleDefinition[] = [
     defaultHref: "/dashboard/patients/register",
   },
   {
+    key: "mod_bulk_booking",
+    label: "Smart Bulk Booking (Excel/CSV)",
+    description: "Batch import patient requisitions & tube barcodes via spreadsheet",
+    category: "Core Operations",
+    defaultHref: "/dashboard/b2b/bulk-booking",
+  },
+  {
     key: "mod_patients",
     label: "Patients Directory",
     description: "View partner patient list, test orders, and requisition details",
@@ -297,21 +312,35 @@ export const B2B_MODULE_DEFINITIONS: PortalModuleDefinition[] = [
   {
     key: "mod_today_samples",
     label: "Today Samples & Barcoding",
-    description: "Sample pickup queue, vacutainer tube barcoding, and tracking status",
+    description: "Sample pickup queue, stage codes, TAT timers, and vacutainer barcodes",
     category: "Clinical & Lab",
     defaultHref: "/dashboard/today-samples",
   },
   {
+    key: "mod_sample_exceptions",
+    label: "Sample Exceptions & Add Tests",
+    description: "Append additional tests to existing bookings, resend cancelled tests, extra samples & slide requests",
+    category: "Clinical & Lab",
+    defaultHref: "/dashboard/b2b/exceptions",
+  },
+  {
+    key: "mod_clinical_queries",
+    label: "Clinical History Chat",
+    description: "Two-way clinical history clarification thread between partner and central lab",
+    category: "Clinical & Lab",
+    defaultHref: "/dashboard/b2b/clinical-history",
+  },
+  {
     key: "mod_reports",
     label: "Reports & PDF Downloads",
-    description: "View finalized lab reports and download/print authorized PDFs",
+    description: "Status tabs, letterhead/plain print options, bulk download & PDFs",
     category: "Clinical & Lab",
     defaultHref: "/dashboard/reports",
   },
   {
     key: "mod_wallet",
     label: "Wallet & Payments",
-    description: "View B2B prepaid wallet balance, recharge funds, and passbook history",
+    description: "Topbar live balance chip, credit limit, recharge funds, and passbook ledger",
     category: "Finance & Wallet",
     defaultHref: "/dashboard/wallet",
   },
@@ -332,9 +361,44 @@ export const B2B_MODULE_DEFINITIONS: PortalModuleDefinition[] = [
   {
     key: "mod_ratelist",
     label: "B2B Rate List",
-    description: "View confidential wholesale B2B partner rate tariff",
+    description: "Confidential wholesale tariff, exportable price list, and dummy sample report preview",
     category: "Finance & Wallet",
     defaultHref: "/dashboard/ratelist",
+  },
+  {
+    key: "mod_b2b_inventory",
+    label: "Consumables & Stock Requests",
+    description: "Request sample tubes, envelopes & letterpads from lab and track partner stock",
+    category: "Partner Controls & Branding",
+    defaultHref: "/dashboard/b2b/inventory",
+  },
+  {
+    key: "mod_b2b_branding",
+    label: "White-Label Report & Bill Builder",
+    description: "Configure partner letterhead, logo, margins, watermark & doctor signature",
+    category: "Partner Controls & Branding",
+    defaultHref: "/dashboard/b2b/branding",
+  },
+  {
+    key: "mod_b2b_staff",
+    label: "Manage Partner Staff",
+    description: "Create and scope sub-user staff logins under this B2B partner",
+    category: "Partner Controls & Branding",
+    defaultHref: "/dashboard/b2b/staff",
+  },
+  {
+    key: "mod_sub_franchises",
+    label: "Sub-Franchise Network & Pricing",
+    description: "Manage sub-franchise centers, lock switches, business detail & transfer pricing",
+    category: "Partner Controls & Branding",
+    defaultHref: "/dashboard/b2b/sub-franchises",
+  },
+  {
+    key: "mod_b2b_profile",
+    label: "Partner Profile, KYC & Certificates",
+    description: "Manage KYC Aadhaar/PAN documents, Authorization Letter & Franchise Certificate",
+    category: "Partner Controls & Branding",
+    defaultHref: "/dashboard/b2b/profile",
   },
   {
     key: "mod_support",
@@ -349,13 +413,17 @@ export const DEFAULT_B2B_MODULES: string[] = [
   RBAC_SCOPED_MARKER,
   "mod_overview",
   "mod_add_patient",
+  "mod_bulk_booking",
   "mod_patients",
   "mod_today_samples",
+  "mod_sample_exceptions",
+  "mod_clinical_queries",
   "mod_reports",
   "mod_wallet",
   "mod_billing",
   "mod_revenue",
   "mod_ratelist",
+  "mod_b2b_profile",
   "mod_support",
   "can_register_patients",
   "can_edit_demographics",
@@ -377,6 +445,8 @@ export const LEGACY_B2B_MODULE_KEYS: readonly B2bModuleKey[] = [
   "mod_ratelist",
   "mod_support",
 ];
+
+export const ALL_B2B_MODULE_KEYS: B2bModuleKey[] = B2B_MODULE_DEFINITIONS.map((m) => m.key);
 
 const UNRESTRICTED_ADMIN_ROLES = new Set([
   "ADMIN",
@@ -526,13 +596,21 @@ export function hasModuleAccess(
   }
 
   if (role === "B2B") {
-    if (!LEGACY_B2B_MODULE_KEYS.includes(moduleKey as B2bModuleKey)) {
+    if (!ALL_B2B_MODULE_KEYS.includes(moduleKey as B2bModuleKey)) {
       return false;
     }
     if (!isScopedB2bUser(user)) {
-      return true;
+      return LEGACY_B2B_MODULE_KEYS.includes(moduleKey as B2bModuleKey) || moduleKey === "mod_b2b_profile";
     }
-    if (isReadOnlyUser(user) && moduleKey === "mod_add_patient") {
+    if (
+      isReadOnlyUser(user) &&
+      (moduleKey === "mod_add_patient" ||
+        moduleKey === "mod_bulk_booking" ||
+        moduleKey === "mod_sample_exceptions" ||
+        moduleKey === "mod_b2b_branding" ||
+        moduleKey === "mod_b2b_staff" ||
+        moduleKey === "mod_sub_franchises")
+    ) {
       return false;
     }
     const perms = normalizeUserPermissions(user.permissions);
@@ -645,6 +723,14 @@ export function isReadOnlyBlockedPath(pathname?: string | null): boolean {
   return (
     normalized === "/dashboard/patients/register" ||
     normalized.startsWith("/dashboard/patients/register/") ||
+    normalized === "/dashboard/b2b/bulk-booking" ||
+    normalized.startsWith("/dashboard/b2b/bulk-booking/") ||
+    normalized === "/dashboard/b2b/branding" ||
+    normalized.startsWith("/dashboard/b2b/branding/") ||
+    normalized === "/dashboard/b2b/staff" ||
+    normalized.startsWith("/dashboard/b2b/staff/") ||
+    normalized === "/dashboard/b2b/sub-franchises" ||
+    normalized.startsWith("/dashboard/b2b/sub-franchises/") ||
     /^\/dashboard\/reports\/[^/]+\/edit(\/|$)/.test(normalized) ||
     normalized === "/dashboard/inventory/manage" ||
     normalized.startsWith("/dashboard/inventory/manage/") ||
@@ -674,6 +760,34 @@ export function getRequiredModuleForUserAndPath(
     }
     if (normalized === "/dashboard/ratelist" || normalized.startsWith("/dashboard/ratelist/")) {
       return "mod_ratelist";
+    }
+    if (normalized === "/dashboard/b2b/bulk-booking" || normalized.startsWith("/dashboard/b2b/bulk-booking/")) {
+      return "mod_bulk_booking";
+    }
+    if (normalized === "/dashboard/b2b/exceptions" || normalized.startsWith("/dashboard/b2b/exceptions/")) {
+      return "mod_sample_exceptions";
+    }
+    if (normalized === "/dashboard/b2b/clinical-history" || normalized.startsWith("/dashboard/b2b/clinical-history/")) {
+      return "mod_clinical_queries";
+    }
+    if (normalized === "/dashboard/b2b/inventory" || normalized.startsWith("/dashboard/b2b/inventory/")) {
+      return "mod_b2b_inventory";
+    }
+    if (normalized === "/dashboard/b2b/branding" || normalized.startsWith("/dashboard/b2b/branding/")) {
+      return "mod_b2b_branding";
+    }
+    if (normalized === "/dashboard/b2b/staff" || normalized.startsWith("/dashboard/b2b/staff/")) {
+      return "mod_b2b_staff";
+    }
+    if (normalized === "/dashboard/b2b/sub-franchises" || normalized.startsWith("/dashboard/b2b/sub-franchises/")) {
+      return "mod_sub_franchises";
+    }
+    if (normalized === "/dashboard/b2b/profile" || normalized.startsWith("/dashboard/b2b/profile/")) {
+      return "mod_b2b_profile";
+    }
+    // B2B users must NEVER access Admin /dashboard/b2b (Sales) or /dashboard/b2b/wallets directly
+    if (normalized === "/dashboard/b2b" || normalized.startsWith("/dashboard/b2b/")) {
+      return "mod_b2b";
     }
   }
 

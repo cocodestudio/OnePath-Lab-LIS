@@ -196,35 +196,35 @@ export function StaffModuleSelector({
     : isCcMode
     ? "bg-amber-500/[0.04] border-amber-500/25"
     : isB2bMode
-    ? "bg-purple-500/[0.04] border-purple-500/25"
+    ? "bg-teal-500/[0.04] border-teal-500/25"
     : "bg-emerald-500/[0.04] border-emerald-500/25";
   const headerBorderColor = isReceptionistMode
     ? "border-indigo-500/20"
     : isCcMode
     ? "border-amber-500/20"
     : isB2bMode
-    ? "border-purple-500/20"
+    ? "border-teal-500/20"
     : "border-emerald-500/20";
   const headerIconColor = isReceptionistMode
     ? "text-indigo-600 dark:text-indigo-400"
     : isCcMode
     ? "text-amber-600 dark:text-amber-400"
     : isB2bMode
-    ? "text-purple-600 dark:text-purple-400"
+    ? "text-teal-600 dark:text-teal-400"
     : "text-emerald-600 dark:text-emerald-400";
   const badgeColor = isReceptionistMode
     ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
     : isCcMode
     ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
     : isB2bMode
-    ? "bg-purple-500/15 text-purple-700 dark:text-purple-300"
+    ? "bg-teal-500/15 text-teal-700 dark:text-teal-300"
     : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
   const presetBtnColor = isReceptionistMode
     ? "bg-indigo-600 hover:bg-indigo-700"
     : isCcMode
     ? "bg-amber-600 hover:bg-amber-700"
     : isB2bMode
-    ? "bg-purple-600 hover:bg-purple-700"
+    ? "bg-teal-600 hover:bg-teal-700"
     : "bg-emerald-600 hover:bg-emerald-700";
 
   const headingTitle = isReceptionistMode

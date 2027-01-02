@@ -28,6 +28,10 @@ import ShieldCheck from "@icons-d2/react/icons/shield-check-linear";
 import Tag from "@icons-d2/react/icons/tag-linear";
 import FlaskConical from "@icons-d2/react/vadivam/icons/flask-conical";
 import Boxes from "@icons-d2/react/vadivam/icons/boxes";
+import Download from "@icons-d2/react/icons/download-linear";
+import Printer from "@icons-d2/react/icons/printer-linear";
+import Eye from "@icons-d2/react/icons/eye-linear";
+import { ReportSheet, type ReportSheetData } from "@/components/report-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -159,6 +163,7 @@ export default function RateListPage() {
 
   const [isBulkDiscountModalOpen, setIsBulkDiscountModalOpen] = useState(false);
   const [bulkDiscountPct, setBulkDiscountPct] = useState<string>("35");
+  const [sampleReportPreviewTest, setSampleReportPreviewTest] = useState<any | null>(null);
 
   // B2B Client View State
   const [b2bClientData, setB2bClientData] = useState<{
@@ -722,6 +727,32 @@ export default function RateListPage() {
   // ══════════════════════════════════════════════════════════════════════════
   // VIEW MODE 1: B2B CLIENT PORTAL VIEW
   // ══════════════════════════════════════════════════════════════════════════
+  const downloadB2bTariffCsv = () => {
+    const items = b2bSubTab === "TESTS" ? filteredB2bTests : filteredB2bPackages;
+    const headers = ["#", "Code", "Name", "Category", "Standard MRP (INR)", "Agreed B2B Rate (INR)", "Margin (INR)", "Discount %"];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = items.map((item: any, idx: number) => [
+      idx + 1,
+      item.test_code || "",
+      item.name || "",
+      item.category || "General",
+      Number(item.mrp || 0).toFixed(2),
+      Number(item.b2b_price || 0).toFixed(2),
+      Number(item.wholesale_margin || 0).toFixed(2),
+      `${item.discount_percent || 0}%`,
+    ]);
+    const csv = [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\r\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `B2B_RateList_${b2bSubTab}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   if (isB2B) {
     return (
       <div className="space-y-6 animate-fade-in pb-12">
@@ -743,13 +774,33 @@ export default function RateListPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={downloadB2bTariffCsv}
+              disabled={loading}
+              className="gap-1.5 text-xs font-semibold justify-center"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => typeof window !== "undefined" && window.print()}
+              disabled={loading}
+              className="gap-1.5 text-xs font-semibold justify-center"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print / PDF</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={loadB2bClientRateList}
               disabled={loading}
-              className="gap-1.5 text-xs font-semibold w-full sm:w-auto justify-center"
+              className="gap-1.5 text-xs font-semibold justify-center"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-primary" : ""}`} />
               <span>Refresh</span>
@@ -877,6 +928,7 @@ export default function RateListPage() {
                     <th className="py-3 px-4 text-right">Standard MRP</th>
                     <th className="py-3 px-4 text-right">Your Agreed B2B Rate</th>
                     <th className="py-3 px-4 text-center">Your Margin</th>
+                    <th className="py-3 px-4 text-right">Preview</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -889,11 +941,12 @@ export default function RateListPage() {
                         <td className="py-3.5 px-4 text-right"><div className="h-4 w-16 rounded shimmer-gradient ml-auto" /></td>
                         <td className="py-3.5 px-4 text-right"><div className="h-5 w-20 rounded shimmer-gradient ml-auto" /></td>
                         <td className="py-3.5 px-4 text-center"><div className="h-5 w-16 rounded-full shimmer-gradient mx-auto" /></td>
+                        <td className="py-3.5 px-4 text-right"><div className="h-6 w-20 rounded shimmer-gradient ml-auto" /></td>
                       </tr>
                     ))
                   ) : filteredB2bTests.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                      <td colSpan={7} className="py-12 text-center text-muted-foreground">
                         <AlertCircle className="h-6 w-6 mx-auto mb-2 text-muted-foreground/60" />
                         <p className="font-semibold text-foreground">No test investigations found</p>
                         <p className="text-[11px] mt-0.5">Try searching with a different test name or code</p>
@@ -929,6 +982,18 @@ export default function RateListPage() {
                           <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20 inline-block font-mono">
                             Save ₹{Number(t.wholesale_margin || 0).toLocaleString("en-IN")} ({t.discount_percent}%)
                           </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSampleReportPreviewTest(t)}
+                            className="h-7 px-2.5 text-[11px] font-semibold gap-1 cursor-pointer"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>Sample</span>
+                          </Button>
                         </td>
                       </tr>
                     ))
@@ -1128,6 +1193,59 @@ export default function RateListPage() {
             )}
           </div>
         )}
+
+        <Dialog open={!!sampleReportPreviewTest} onOpenChange={(open) => !open && setSampleReportPreviewTest(null)}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain">
+            <DialogHeader>
+              <DialogTitle className="text-base font-bold">
+                Sample Report Preview: {sampleReportPreviewTest?.name}
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Illustrative patient report format generated for test code {sampleReportPreviewTest?.test_code || "STD"}
+              </DialogDescription>
+            </DialogHeader>
+            {sampleReportPreviewTest && (
+              <div className="border border-border rounded-xl overflow-auto bg-zinc-50 p-3">
+                <ReportSheet
+                  report={{
+                    id: "SAMPLE-PREVIEW",
+                    customId: "SAMPLE001",
+                    status: "FINAL",
+                    createdAt: new Date().toISOString(),
+                    patient: {
+                      name: "Sample Patient (Demo)",
+                      customId: "PID-SAMPLE",
+                      age: 32,
+                      gender: "Male",
+                      phone: "98XXXXXX00",
+                      address: null,
+                      refDoctor: user?.lab_name || user?.name || "Dr. Sample",
+                    },
+                    lab: {
+                      name: user?.lab_name || user?.name || "OnePath Diagnostic Lab",
+                    },
+                    results: [
+                      {
+                        id: "sample-res-1",
+                        resultValue: "14.2",
+                        isAbnormal: false,
+                        test: {
+                          id: sampleReportPreviewTest.id,
+                          name: sampleReportPreviewTest.name,
+                          category: sampleReportPreviewTest.category || "Pathology",
+                          unit: "g/dL",
+                          referenceRange: "12.0 - 16.0",
+                          method: sampleReportPreviewTest.method || "Automated Analyzer",
+                        },
+                      },
+                    ],
+                  } as unknown as ReportSheetData}
+                  settings={{ bgImage: null, headerHeight: 80, footerHeight: 60, marginLeft: 32, marginRight: 32 }}
+                />
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

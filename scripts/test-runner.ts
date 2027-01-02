@@ -112,8 +112,17 @@ import {
 } from "../src/lib/accession-vial-utils";
 import { isChunkLoadError } from "../src/lib/chunk-recovery";
 import {
+  normalizeMonthlyBusinessRows,
+  computeMonthlyBusinessSummary,
+  buildMonthlyBusinessCsv,
+} from "../src/lib/monthly-business-report";
+import {
   ADMIN_MODULE_DEFINITIONS,
   ALL_ADMIN_MODULE_KEYS,
+  B2B_MODULE_DEFINITIONS,
+  ALL_B2B_MODULE_KEYS,
+  DEFAULT_B2B_MODULES,
+  LEGACY_B2B_MODULE_KEYS,
   DEFAULT_COLLECTION_CENTER_MODULES,
   DEFAULT_LAB_TECHNICIAN_MODULES,
   DEFAULT_RECEPTIONIST_MODULES,
@@ -123,10 +132,12 @@ import {
   WRITE_PERMISSION_KEYS,
   getFirstAllowedAdminPath,
   getRequiredModuleForPath,
+  getRequiredModuleForUserAndPath,
   hasModuleAccess,
   isPathAllowedForUser,
   isReadOnlyBlockedPath,
   isReadOnlyUser,
+  isScopedB2bUser,
   isScopedStaffUser,
 } from "../src/lib/rbac-modules";
 
@@ -3384,9 +3395,10 @@ assert(
   "[MONTHLY REGISTER RESPONSIVE & CLEAN] Strictly enforces whitespace-nowrap one-line layout and omits day filter clutter"
 );
 assert(
-  monthlyRegisterCompSrc.includes("UPI (₹)") && monthlyRegisterCompSrc.includes("Cash (₹)") &&
-  monthlyRegisterCompSrc.includes("Dues (₹)") && monthlyRegisterCompSrc.includes("Total (₹)"),
-  "[MONTHLY REGISTER COLUMNS] Table includes Date, UPI, Cash, Dues, and Total columns"
+  monthlyRegisterCompSrc.includes("UPI Sale (₹)") && monthlyRegisterCompSrc.includes("Cash Sale (₹)") &&
+  monthlyRegisterCompSrc.includes("Dues (₹)") && monthlyRegisterCompSrc.includes("Billed Sale (₹)") &&
+  monthlyRegisterCompSrc.includes("Back Dues (₹)") && monthlyRegisterCompSrc.includes("Collected (₹)"),
+  "[MONTHLY REGISTER COLUMNS] Table includes Date, Cash Sale, UPI Sale, Dues, Billed Sale, Back Dues, and Collected columns"
 );
 assert(
   monthlyRegisterCompSrc.includes("Sub Total / Final Total"),
@@ -6231,10 +6243,11 @@ assert(
 console.log("\n▶ MODULE 73: Monthly Register Cash/UPI Interchange & Batch Print Studio Engine");
 
 const monthlyRegisterSrc73 = fs.readFileSync(path.join(process.cwd(), "src/components/monthly-expenses-register.tsx"), "utf8");
+const monthlyReportLibSrc73 = fs.readFileSync(path.join(process.cwd(), "src/lib/monthly-business-report.ts"), "utf8");
 
 // 73.1 Cash Before UPI in Table Headers
-const cashThIndex = monthlyRegisterSrc73.indexOf("Cash (₹)");
-const upiThIndex = monthlyRegisterSrc73.indexOf("UPI (₹)");
+const cashThIndex = monthlyRegisterSrc73.indexOf("Cash Sale (₹)");
+const upiThIndex = monthlyRegisterSrc73.indexOf("UPI Sale (₹)");
 assert(
   cashThIndex !== -1 && upiThIndex !== -1 && cashThIndex < upiThIndex,
   "[MONTHLY REGISTER COLUMNS] Cash column strictly precedes UPI column in monthly table header"
@@ -6242,9 +6255,9 @@ assert(
 
 // 73.2 Cash Before UPI in CSV Export & Footers
 assert(
-  monthlyRegisterSrc73.includes('escapeCsv("Cash (INR)"),') &&
-  monthlyRegisterSrc73.includes('escapeCsv("UPI (INR)"),') &&
-  monthlyRegisterSrc73.indexOf('escapeCsv("Cash (INR)"),') < monthlyRegisterSrc73.indexOf('escapeCsv("UPI (INR)"),'),
+  monthlyReportLibSrc73.includes('escapeCsvCell("Cash Sale (INR)")') &&
+  monthlyReportLibSrc73.includes('escapeCsvCell("UPI Sale (INR)")') &&
+  monthlyReportLibSrc73.indexOf('escapeCsvCell("Cash Sale (INR)")') < monthlyReportLibSrc73.indexOf('escapeCsvCell("UPI Sale (INR)")'),
   "[MONTHLY REGISTER CSV EXPORT] CSV export orders Cash column before UPI column"
 );
 
@@ -12427,6 +12440,170 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     reportEditSrc151.includes("filterReportableResults") &&
     printModalSrc153.includes("filterReportableResults"),
     "[BILLING-ONLY REPORTING EXCLUSION] Lab-level excluded departments + per-test exclude_from_reporting flag filter Enter Results, Reports worklist, and Print modal cleanly while preserving full billing"
+  );
+
+  // ==============================================================================
+  // 155. B2B Partner Portal Redesign — 18 Modules, Strict RBAC & Governance Guards
+  // ==============================================================================
+  console.log("\n🧪 MODULE 155: B2B Partner Portal 18-Module RBAC, Guards & Page Integrity");
+
+  const scopedB2bOnlyReports = {
+    id: 901,
+    role: "B2B",
+    permissions: [RBAC_SCOPED_MARKER, "mod_overview", "mod_reports", "can_print_reports"],
+  };
+  const legacyB2bUser = {
+    id: 902,
+    role: "B2B",
+    permissions: ["can_register_patients", "can_print_reports"],
+  };
+  const b2bReadOnlyViewer = {
+    id: 903,
+    role: "B2B",
+    permissions: [RBAC_SCOPED_MARKER, READ_ONLY_MARKER, "mod_overview", "mod_reports", "mod_add_patient", "mod_bulk_booking"],
+  };
+
+  assert(
+    ALL_B2B_MODULE_KEYS.length === 18 &&
+    B2B_MODULE_DEFINITIONS.length === 18 &&
+    DEFAULT_B2B_MODULES.includes("mod_bulk_booking") &&
+    DEFAULT_B2B_MODULES.includes("mod_b2b_profile") &&
+    isScopedB2bUser(scopedB2bOnlyReports) === true &&
+    isScopedB2bUser(legacyB2bUser) === false &&
+    hasModuleAccess(scopedB2bOnlyReports, "mod_reports") === true &&
+    hasModuleAccess(scopedB2bOnlyReports, "mod_wallet") === false &&
+    hasModuleAccess(scopedB2bOnlyReports, "mod_bulk_booking") === false &&
+    hasModuleAccess(scopedB2bOnlyReports, "mod_b2b_branding") === false &&
+    isPathAllowedForUser(scopedB2bOnlyReports, "/dashboard/reports") === true &&
+    isPathAllowedForUser(scopedB2bOnlyReports, "/dashboard/b2b/bulk-booking") === false &&
+    isPathAllowedForUser(scopedB2bOnlyReports, "/dashboard/b2b/staff") === false &&
+    isPathAllowedForUser(scopedB2bOnlyReports, "/dashboard/b2b") === false &&
+    isPathAllowedForUser(legacyB2bUser, "/dashboard/wallet") === true &&
+    isPathAllowedForUser(b2bReadOnlyViewer, "/dashboard/b2b/bulk-booking") === false &&
+    getRequiredModuleForUserAndPath(scopedB2bOnlyReports, "/dashboard/b2b/clinical-history") === "mod_clinical_queries" &&
+    getRequiredModuleForUserAndPath(scopedB2bOnlyReports, "/dashboard/b2b/sub-franchises") === "mod_sub_franchises",
+    "[B2B RBAC MATRIX] All 18 B2B modules enforce strict RBAC URL/sidebar isolation, legacy compatibility, and read-only write blocking"
+  );
+
+  const b2bBulkSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/bulk-booking/page.tsx"), "utf-8");
+  const b2bExcSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/exceptions/page.tsx"), "utf-8");
+  const b2bClinSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/clinical-history/page.tsx"), "utf-8");
+  const b2bInvSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/inventory/page.tsx"), "utf-8");
+  const b2bBrandSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/branding/page.tsx"), "utf-8");
+  const b2bStaffSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/staff/page.tsx"), "utf-8");
+  const b2bSubSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/sub-franchises/page.tsx"), "utf-8");
+  const b2bProfSrc = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/b2b/profile/page.tsx"), "utf-8");
+  const b2bOverviewSrc = fs.readFileSync(path.resolve(__dirname, "../src/components/b2b-overview.tsx"), "utf-8");
+  const navbarSrc155 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/navbar.tsx"), "utf-8");
+  const sidebarSrc155 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/sidebar-client.tsx"), "utf-8");
+  const rbacTabSrc155 = fs.readFileSync(path.resolve(__dirname, "../src/components/collection-centers-tab.tsx"), "utf-8");
+
+  assert(
+    b2bBulkSrc.includes("/b2b/bulk-booking") &&
+    b2bExcSrc.includes("/b2b/sample-exceptions") &&
+    b2bClinSrc.includes("/b2b/clinical-queries") &&
+    b2bInvSrc.includes("/b2b/inventory") &&
+    b2bBrandSrc.includes("/b2b/branding") &&
+    b2bStaffSrc.includes("/b2b/sub-accounts?mode=staff") &&
+    b2bSubSrc.includes("/b2b/sub-accounts?mode=sub_franchise") &&
+    b2bProfSrc.includes("/b2b/profile-kyc") &&
+    b2bOverviewSrc.includes("/b2b/portal-summary") &&
+    !b2bOverviewSrc.includes("Bulk Excel Booking") &&
+    !b2bOverviewSrc.includes("Clinical Queries") &&
+    b2bOverviewSrc.includes("sm:grid-cols-3") &&
+    !sidebarSrc155.includes('"Partner Operations"') &&
+    !rbacTabSrc155.includes("Governance, Credit &amp; KYC") &&
+    rbacTabSrc155.includes("editCreditLimit") &&
+    rbacTabSrc155.includes("editBookingLock") &&
+    navbarSrc155.includes("Partner Wallet Passbook") &&
+    LEGACY_B2B_MODULE_KEYS.includes("mod_wallet"),
+    "[B2B PHASE 1-3 PAGES] All 8 B2B modules, redesigned 3-card overview strip, clean sidebar without Partner Operations, inline B2B credit/locks in RBAC Edit Details, and persistent navbar wallet passbook wired cleanly"
+  );
+
+  // ==============================================================================
+  console.log("\n🧪 MODULE 156: Monthly Business Report — Same-Day Sales vs Back Dues Separation & CSV Export");
+
+  const splitRows = normalizeMonthlyBusinessRows([
+    {
+      date: "2026-12-10",
+      formatted_date: "10 Dec 2026",
+      day_name: "Thursday",
+      cash: 0,
+      upi: 0,
+      dues: 0,
+      billed_total: 14230,
+      cash_sales: 0,
+      upi_sales: 0,
+      back_dues_cash: 0,
+      back_dues_upi: 0,
+      back_dues_collected: 0,
+      total: 0,
+    },
+    {
+      date: "2026-12-12",
+      formatted_date: "12 Dec 2026",
+      day_name: "Saturday",
+      cash: 16430,
+      upi: 0,
+      dues: 0,
+      billed_total: 2200,
+      cash_sales: 2200,
+      upi_sales: 0,
+      back_dues_cash: 14230,
+      back_dues_upi: 0,
+      back_dues_collected: 14230,
+      total: 16430,
+    },
+  ]);
+
+  const splitSummary = computeMonthlyBusinessSummary(splitRows, {});
+  assert(
+    splitRows.length === 2 &&
+    splitRows[1].billed_total === 2200 &&
+    splitRows[1].cash_sales === 2200 &&
+    splitRows[1].back_dues_collected === 14230 &&
+    splitRows[1].total_collected === 16430 &&
+    splitSummary !== null &&
+    splitSummary.total_billed === 16430 &&
+    splitSummary.total_cash_sales === 2200 &&
+    splitSummary.total_back_dues_collected === 14230 &&
+    splitSummary.total_cash === 16430 &&
+    splitSummary.final_total === 16430,
+    "[BUSINESS REPORT SPLIT] Same-day billed sales (2200) and back dues collected (14230) stay separated while counter total remains 16430"
+  );
+
+  // Legacy cached fallback without split fields + CSV injection safety
+  const legacyRows = normalizeMonthlyBusinessRows([
+    {
+      date: "2026-12-01",
+      formatted_date: "=SUM(1,2)",
+      cash: 1500,
+      upi: 500,
+      dues: 300,
+    },
+  ]);
+  const legacySummary = computeMonthlyBusinessSummary(legacyRows, {});
+  const csvOutput = buildMonthlyBusinessCsv(splitRows, splitSummary, "December 2026");
+  const safeCsvOutput = buildMonthlyBusinessCsv(legacyRows, legacySummary, "December 2026");
+  const monthlyRegisterSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/monthly-expenses-register.tsx"),
+    "utf-8"
+  );
+
+  assert(
+    legacyRows.length === 1 &&
+    legacyRows[0].cash_sales === 1500 &&
+    legacyRows[0].upi_sales === 500 &&
+    legacyRows[0].billed_total === 2300 &&
+    legacyRows[0].back_dues_collected === 0 &&
+    csvOutput.includes('"Cash Sale (INR)","UPI Sale (INR)","Pending Dues (INR)","Total Billed Sale (INR)","Back Dues Cash (INR)","Back Dues UPI (INR)","Back Dues Collected (INR)"') &&
+    csvOutput.includes('"2200.00","0.00","0.00","2200.00","14230.00","0.00","14230.00","16430.00","0.00","16430.00"') &&
+    safeCsvOutput.includes('"\'=SUM(1,2)"') &&
+    monthlyRegisterSrc.includes("sm:hidden print:hidden") &&
+    monthlyRegisterSrc.includes("hidden sm:block print:block") &&
+    monthlyRegisterSrc.includes("Total Billed Sale") &&
+    monthlyRegisterSrc.includes("Back Dues Collected"),
+    "[BUSINESS REPORT LEGACY + CSV + UI] Legacy fallback, formula-safe CSV columns, mobile cards, desktop table, and print layout verified"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

@@ -26,6 +26,9 @@ import Stethoscope from "@icons-d2/react/icons/stethoscope-linear";
 import PanelLeftClose from "@icons-d2/react/icons/panel-left-close-linear";
 import PanelLeftOpen from "@icons-d2/react/icons/panel-left-open-linear";
 import Plus from "@icons-d2/react/icons/add-linear";
+import FileSpreadsheet from "@icons-d2/react/icons/file-text-linear";
+import MessageSquare from "@icons-d2/react/icons/chat-round-line-linear";
+import AlertCircle from "@icons-d2/react/icons/danger-circle-linear";
 import TestTube2 from "@icons-d2/react/vadivam/icons/test-tube";
 import { getStoredUser, fetchFromLaravel } from "@/lib/api-client";
 import { resolveWhiteLabelBranding } from "@/lib/white-label";
@@ -154,7 +157,10 @@ const b2bNav: NavItem[] = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "Patients", href: "/dashboard/patients", icon: Users },
   { name: "Today Samples", href: "/dashboard/today-samples", icon: Clock },
+  { name: "Bulk Booking", href: "/dashboard/b2b/bulk-booking", icon: FileSpreadsheet },
+  { name: "Sample Exceptions", href: "/dashboard/b2b/exceptions", icon: AlertCircle },
   { name: "Reports", href: "/dashboard/reports", icon: FileText },
+  { name: "Clinical Queries", href: "/dashboard/b2b/clinical-history", icon: MessageSquare },
   { name: "Wallet & Payments", href: "/dashboard/wallet", icon: Wallet },
   {
     name: "Finance & Rates",
@@ -586,7 +592,7 @@ export default function Sidebar() {
   };
 
   const visibleNav = isB2B
-    ? (isScopedB2b ? filterB2bNav(b2bNav) : b2bNav)
+    ? filterB2bNav(b2bNav)
     : isCollectionCenter
       ? (isScopedCollectionCenter ? filterAdminNavForStaff(navigation) : collectionNav)
       : isReceptionist

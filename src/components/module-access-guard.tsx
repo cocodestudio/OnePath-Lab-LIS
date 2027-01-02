@@ -8,8 +8,9 @@ import Lock from "@icons-d2/react/icons/lock-linear";
 import { getStoredUser } from "@/lib/api-client";
 import {
   ADMIN_MODULE_DEFINITIONS,
+  B2B_MODULE_DEFINITIONS,
   getFirstAllowedAdminPath,
-  getRequiredModuleForPath,
+  getRequiredModuleForUserAndPath,
   isModuleScopedUser,
   isPathAllowedForUser,
   isReadOnlyBlockedPath,
@@ -49,9 +50,18 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
 
   if (!allowed) {
     const blockedWritePath = readOnly && isReadOnlyBlockedPath(pathname);
-    const requiredKey = getRequiredModuleForPath(pathname);
-    const requiredDef = ADMIN_MODULE_DEFINITIONS.find((m) => m.key === requiredKey);
+    const requiredKey = getRequiredModuleForUserAndPath(liveUser, pathname);
+    const requiredDef = [...ADMIN_MODULE_DEFINITIONS, ...B2B_MODULE_DEFINITIONS].find((m) => m.key === requiredKey);
     const fallbackPath = getFirstAllowedAdminPath(liveUser);
+    const roleUpper = String(liveUser?.role || "").toUpperCase().trim();
+    const roleLabel =
+      roleUpper === "B2B"
+        ? "B2B Partner"
+        : isScopedStaffUser(liveUser)
+          ? "Lab Staff"
+          : roleUpper === "COLLECTION_CENTER" || roleUpper === "COLLECTION_CENTRE"
+            ? "Collection Center"
+            : "Receptionist";
 
     return (
       <div className="flex flex-1 items-center justify-center p-6 sm:p-10 min-h-[60vh]">
@@ -78,7 +88,7 @@ export function ModuleAccessGuard({ children }: { children: React.ReactNode }) {
                 </>
               ) : (
                 <>
-                  Your {isScopedStaffUser(liveUser) ? "Lab Staff" : "Receptionist"} account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
+                  Your {roleLabel} account (<strong className="text-foreground">{liveUser?.name || "Staff"}</strong>) does not have permission to open this section. Contact your Lab Administrator to enable access under <strong>Settings &rarr; Staff &amp; RBAC</strong>.
                 </>
               )}
             </p>

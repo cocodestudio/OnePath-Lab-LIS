@@ -13,6 +13,11 @@ import { fetchFromLaravel, getStoredUser } from "@/lib/api-client";
 import { useToast } from "@/components/ui/toast";
 import { printInvoiceElement } from "@/lib/print-invoice";
 import {
+  normalizeMonthlyBusinessRows,
+  computeMonthlyBusinessSummary,
+  buildMonthlyBusinessCsv,
+} from "@/lib/monthly-business-report";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -161,54 +166,13 @@ export function MonthlyExpensesRegister({
     fetchRegister(selectedMonth, selectedYear, selectedScope);
   };
 
-  // Show only dates that have recorded Cash, UPI, or Dues activity; Total = Cash + UPI
+  // Normalize daily rows separating same-day billed sales vs prior-day back-dues collected
   const salesRows = useMemo(() => {
-    const rawRows = Array.isArray(data?.rows) ? data.rows : [];
-    return rawRows
-      .filter((r: any) => {
-        const cash = Number(r.cash || 0);
-        const upi = Number(r.upi || 0);
-        const dues = Number(r.dues || 0);
-        return cash > 0 || upi > 0 || dues > 0;
-      })
-      .map((r: any) => {
-        const cash = Math.round(Number(r.cash || 0) * 100) / 100;
-        const upi = Math.round(Number(r.upi || 0) * 100) / 100;
-        const dues = Math.round(Number(r.dues || 0) * 100) / 100;
-        return {
-          ...r,
-          cash,
-          upi,
-          dues,
-          total: Math.round((cash + upi) * 100) / 100,
-        };
-      });
+    return normalizeMonthlyBusinessRows(data?.rows);
   }, [data]);
 
   const reportSummary = useMemo(() => {
-    if (!data?.summary && salesRows.length === 0) return null;
-    if (salesRows.length > 0) {
-      const totalCash = Math.round(salesRows.reduce((s: number, r: any) => s + Number(r.cash || 0), 0) * 100) / 100;
-      const totalUpi = Math.round(salesRows.reduce((s: number, r: any) => s + Number(r.upi || 0), 0) * 100) / 100;
-      const totalDues = Math.round(salesRows.reduce((s: number, r: any) => s + Number(r.dues || 0), 0) * 100) / 100;
-      return {
-        ...(data?.summary || {}),
-        total_cash: totalCash,
-        total_upi: totalUpi,
-        total_dues: totalDues,
-        final_total: Math.round((totalCash + totalUpi) * 100) / 100,
-      };
-    }
-    const totalCash = Math.round(Number(data?.summary?.total_cash || 0) * 100) / 100;
-    const totalUpi = Math.round(Number(data?.summary?.total_upi || 0) * 100) / 100;
-    const totalDues = Math.round(Number(data?.summary?.total_dues || 0) * 100) / 100;
-    return {
-      ...(data?.summary || {}),
-      total_cash: totalCash,
-      total_upi: totalUpi,
-      total_dues: totalDues,
-      final_total: Math.round((totalCash + totalUpi) * 100) / 100,
-    };
+    return computeMonthlyBusinessSummary(salesRows, data?.summary);
   }, [data, salesRows]);
 
   // Format currency in Indian numbering system
@@ -224,42 +188,9 @@ export function MonthlyExpensesRegister({
       return;
     }
 
-    const escapeCsv = (val: any) => {
-      if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const csvRows: string[] = [];
-    csvRows.push([
-      escapeCsv("Date"),
-      escapeCsv("Cash (INR)"),
-      escapeCsv("UPI (INR)"),
-      escapeCsv("Dues (INR)"),
-      escapeCsv("Total (INR)"),
-    ].join(","));
-
-    salesRows.forEach((r: any) => {
-      const fullDate = `${r.formatted_date || r.date}${r.day_name ? ` (${r.day_name.slice(0, 3)})` : ""}`;
-      csvRows.push([
-        escapeCsv(fullDate),
-        escapeCsv(Number(r.cash || 0).toFixed(2)),
-        escapeCsv(Number(r.upi || 0).toFixed(2)),
-        escapeCsv(Number(r.dues || 0).toFixed(2)),
-        escapeCsv(Number(r.total || 0).toFixed(2)),
-      ].join(","));
-    });
-
-    // Final Total Row at bottom
-    csvRows.push([
-      escapeCsv(`SUB TOTAL / FINAL TOTAL (${data?.month_name || selectedMonthName} ${data?.year || selectedYear})`),
-      escapeCsv(Number(reportSummary?.total_cash || 0).toFixed(2)),
-      escapeCsv(Number(reportSummary?.total_upi || 0).toFixed(2)),
-      escapeCsv(Number(reportSummary?.total_dues || 0).toFixed(2)),
-      escapeCsv(Number(reportSummary?.final_total || 0).toFixed(2)),
-    ].join(","));
-
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const periodLabel = `${data?.month_name || selectedMonthName} ${data?.year || selectedYear}`;
+    const csvContent = buildMonthlyBusinessCsv(salesRows, reportSummary, periodLabel);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -432,66 +363,92 @@ export function MonthlyExpensesRegister({
 
       {/* ── Summary Metric Cards (Loaded or Shimmer) ── */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {[...Array(4)].map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+          {[...Array(6)].map((_, i) => (
             <div key={i} className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs animate-pulse space-y-2.5">
               <div className="h-3 w-24 bg-muted/80 rounded" />
-              <div className="h-6 sm:h-7 w-32 bg-muted rounded" />
+              <div className="h-6 sm:h-7 w-28 bg-muted rounded" />
               <div className="h-2.5 w-16 bg-muted/60 rounded" />
             </div>
           ))}
         </div>
       ) : hasFetched && reportSummary ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {/* Total Sales */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+          {/* Total Billed Sale */}
           <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-              Total Month Sales
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
+              Total Billed Sale
             </span>
-            <div className="text-sm sm:text-lg font-bold font-mono text-foreground mt-1 truncate">
-              {formatINR(reportSummary.final_total)}
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-foreground mt-1 truncate">
+              {formatINR(reportSummary.total_billed)}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
               {data?.month_name || selectedMonthName} {data?.year || selectedYear}
             </p>
           </div>
 
-          {/* Cash Collections */}
+          {/* Same-Day Cash Sale */}
           <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
-            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
-              Cash Collections
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block truncate">
+              Cash Sale
             </span>
-            <div className="text-sm sm:text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate">
-              {formatINR(reportSummary.total_cash)}
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+              {formatINR(reportSummary.total_cash_sales)}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Counter Cash
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              Same-day bills
             </p>
           </div>
 
-          {/* UPI Collections */}
+          {/* Same-Day UPI Sale */}
           <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
-            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
-              UPI Collections
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block truncate">
+              UPI Sale
             </span>
-            <div className="text-sm sm:text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate">
-              {formatINR(reportSummary.total_upi)}
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+              {formatINR(reportSummary.total_upi_sales)}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Online / QR
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              Same-day QR / UPI
             </p>
           </div>
 
-          {/* Outstanding Dues */}
+          {/* Pending Unpaid Dues */}
           <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
-            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
-              Total Dues
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider block truncate">
+              Pending Dues
             </span>
-            <div className="text-sm sm:text-lg font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 truncate">
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400 mt-1 truncate">
               {formatINR(reportSummary.total_dues)}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Unpaid Balance
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              Unpaid balance
+            </p>
+          </div>
+
+          {/* Back Dues Collected */}
+          <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
+            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider block truncate">
+              Back Dues Collected
+            </span>
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1 truncate">
+              {formatINR(reportSummary.total_back_dues_collected)}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              Prior bills recovered
+            </p>
+          </div>
+
+          {/* Total Collected (Counter Cash + Bank UPI) */}
+          <div className="p-3 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs min-w-0">
+            <span className="text-[11px] font-semibold text-foreground uppercase tracking-wider block truncate">
+              Total Collected
+            </span>
+            <div className="text-sm sm:text-base font-bold font-mono tabular-nums text-foreground mt-1 truncate">
+              {formatINR(reportSummary.final_total)}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate tabular-nums">
+              Cash {formatINR(reportSummary.total_cash)} • UPI {formatINR(reportSummary.total_upi)}
             </p>
           </div>
         </div>
@@ -524,29 +481,37 @@ export function MonthlyExpensesRegister({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-muted/50 border-b border-border text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    <th className="py-2.5 px-3 sm:px-4 whitespace-nowrap min-w-[130px]">Date</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">Cash (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">UPI (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">Dues (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[110px]">Total (₹)</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Cash Sale</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">UPI Sale</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Dues</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Billed Sale</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Back Dues</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Collected</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {[...Array(10)].map((_, idx) => (
                     <tr key={idx} className="animate-pulse bg-card">
-                      <td className="py-3 px-3 sm:px-4">
+                      <td className="py-3 px-3">
                         <div className="h-3.5 w-28 bg-muted/80 rounded" />
                       </td>
-                      <td className="py-3 px-3 sm:px-4 text-right">
+                      <td className="py-3 px-2.5 text-right">
                         <div className="h-3.5 w-16 bg-muted/70 rounded ml-auto" />
                       </td>
-                      <td className="py-3 px-3 sm:px-4 text-right">
+                      <td className="py-3 px-2.5 text-right">
+                        <div className="h-3.5 w-14 bg-muted/70 rounded ml-auto" />
+                      </td>
+                      <td className="py-3 px-2.5 text-right">
+                        <div className="h-3.5 w-14 bg-muted/70 rounded ml-auto" />
+                      </td>
+                      <td className="py-3 px-2.5 text-right">
+                        <div className="h-3.5 w-16 bg-muted/80 rounded ml-auto" />
+                      </td>
+                      <td className="py-3 px-2.5 text-right">
                         <div className="h-3.5 w-16 bg-muted/70 rounded ml-auto" />
                       </td>
-                      <td className="py-3 px-3 sm:px-4 text-right">
-                        <div className="h-3.5 w-16 bg-muted/70 rounded ml-auto" />
-                      </td>
-                      <td className="py-3 px-3 sm:px-4 text-right">
+                      <td className="py-3 px-3 text-right">
                         <div className="h-3.5 w-20 bg-muted/90 rounded ml-auto" />
                       </td>
                     </tr>
@@ -556,107 +521,253 @@ export function MonthlyExpensesRegister({
             </div>
           </div>
         ) : hasFetched && salesRows.length > 0 ? (
-          <div className="bg-card border border-border/80 rounded-xl shadow-xs overflow-hidden">
-            {/* Mobile / Tablet Horizontal Scroller Wrapper: strictly prevents line-wrapping */}
-            <div className="w-full overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-muted/50 border-b border-border text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    <th className="py-2.5 px-3 sm:px-4 whitespace-nowrap min-w-[130px]">Date</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">Cash (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">UPI (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[100px]">Dues (₹)</th>
-                    <th className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap min-w-[110px]">Total (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {salesRows.map((row: any) => {
-                    return (
-                      <tr
-                        key={row.date || row.day}
-                        className="hover:bg-muted/40 transition-colors bg-card"
-                      >
-                        {/* Date: strictly one single line */}
-                        <td className="py-2 px-3 sm:px-4 whitespace-nowrap">
-                          <span className="font-semibold text-foreground">
-                            {row.formatted_date || row.date}
-                          </span>
-                          {row.day_name && (
-                            <span className="ml-1.5 text-[10px] text-muted-foreground font-normal">
-                              ({row.day_name.slice(0, 3)})
-                            </span>
-                          )}
-                        </td>
+          <>
+            {/* Mobile Compact Card Register (Zero horizontal scroll on < 640px screens; hidden on print) */}
+            <div className="space-y-2.5 sm:hidden print:hidden">
+              {salesRows.map((row) => (
+                <div
+                  key={`mobile-${row.date || row.day}`}
+                  className="bg-card border border-border/80 rounded-xl p-3 shadow-xs space-y-2.5"
+                >
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div className="text-xs font-semibold text-foreground">
+                      {row.formatted_date || row.date}
+                      {row.day_name && (
+                        <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                          ({row.day_name.slice(0, 3)})
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground block">
+                        Collected
+                      </span>
+                      <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                        {formatINR(row.total_collected)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="min-w-0">
+                      <span className="text-muted-foreground block truncate">Cash Sale</span>
+                      <span className={`font-mono tabular-nums font-semibold ${row.cash_sales > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground/60"}`}>
+                        {formatINR(row.cash_sales)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-muted-foreground block truncate">UPI Sale</span>
+                      <span className={`font-mono tabular-nums font-semibold ${row.upi_sales > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground/60"}`}>
+                        {formatINR(row.upi_sales)}
+                      </span>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <span className="text-muted-foreground block truncate">Dues</span>
+                      <span className={`font-mono tabular-nums font-semibold ${row.dues > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground/60"}`}>
+                        {formatINR(row.dues)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-muted-foreground block truncate">Billed Sale</span>
+                      <span className="font-mono tabular-nums font-semibold text-foreground">
+                        {formatINR(row.billed_total)}
+                      </span>
+                    </div>
+                    <div className="min-w-0 col-span-2 text-right">
+                      <span className="text-muted-foreground block truncate">Back Dues Collected</span>
+                      <span className={`font-mono tabular-nums font-semibold ${row.back_dues_collected > 0 ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground/60"}`}>
+                        {formatINR(row.back_dues_collected)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
 
-                        {/* Cash (Green if > 0) */}
-                        <td className="py-2 px-3 sm:px-4 text-right whitespace-nowrap font-mono font-medium">
-                          {row.cash > 0 ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                              {formatINR(row.cash)}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/50">₹0.00</span>
-                          )}
-                        </td>
-
-                        {/* UPI (Green if > 0) */}
-                        <td className="py-2 px-3 sm:px-4 text-right whitespace-nowrap font-mono font-medium">
-                          {row.upi > 0 ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                              {formatINR(row.upi)}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/50">₹0.00</span>
-                          )}
-                        </td>
-
-                        {/* Dues (Red if > 0) */}
-                        <td className="py-2 px-3 sm:px-4 text-right whitespace-nowrap font-mono font-medium">
-                          {row.dues > 0 ? (
-                            <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                              {formatINR(row.dues)}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/50">₹0.00</span>
-                          )}
-                        </td>
-
-                        {/* Total (Cash + UPI) */}
-                        <td className="py-2 px-3 sm:px-4 text-right whitespace-nowrap font-mono font-bold text-foreground">
-                          {row.total > 0 ? (
-                            <span>{formatINR(row.total)}</span>
-                          ) : (
-                            <span className="text-muted-foreground/50 font-normal">₹0.00</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-
-                {/* ── Sub Total / Final Total Footer Row ── */}
-                <tfoot>
-                  <tr className="bg-muted/70 border-t-2 border-border text-foreground font-black text-xs">
-                    <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap uppercase tracking-wider text-[11px]">
-                      Sub Total / Final Total
-                    </td>
-                    <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                      {formatINR(reportSummary?.total_cash)}
-                    </td>
-                    <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                      {formatINR(reportSummary?.total_upi)}
-                    </td>
-                    <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap font-mono text-rose-600 dark:text-rose-400 font-bold">
+              {/* Mobile Sub Total Card */}
+              <div className="bg-muted/60 border border-border rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                    Sub Total / Final Total
+                  </span>
+                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                    {formatINR(reportSummary?.final_total)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div>
+                    <span className="text-muted-foreground block">Cash Sale</span>
+                    <span className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatINR(reportSummary?.total_cash_sales)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">UPI Sale</span>
+                    <span className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatINR(reportSummary?.total_upi_sales)}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-muted-foreground block">Dues</span>
+                    <span className="font-mono tabular-nums font-bold text-rose-600 dark:text-rose-400">
                       {formatINR(reportSummary?.total_dues)}
-                    </td>
-                    <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap font-mono text-foreground font-black text-xs sm:text-sm">
-                      {formatINR(reportSummary?.final_total)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Billed Sale</span>
+                    <span className="font-mono tabular-nums font-bold text-foreground">
+                      {formatINR(reportSummary?.total_billed)}
+                    </span>
+                  </div>
+                  <div className="col-span-2 text-right">
+                    <span className="text-muted-foreground block">Back Dues Collected</span>
+                    <span className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
+                      {formatINR(reportSummary?.total_back_dues_collected)}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+
+            {/* Tablet / Desktop Table Register (Cleanly fits PC viewports; always shown when printing) */}
+            <div className="hidden sm:block print:block bg-card border border-border/80 rounded-xl shadow-xs overflow-hidden">
+              <div className="w-full overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-muted/50 border-b border-border text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Cash Sale (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">UPI Sale (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Dues (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Billed Sale (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Back Dues (₹)</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Collected (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {salesRows.map((row) => {
+                      const backDueTitle = row.back_dues_collected > 0
+                        ? `Back dues recovered — Cash: ${formatINR(row.back_dues_cash)}, UPI: ${formatINR(row.back_dues_upi)}`
+                        : "No prior-day dues recovered on this date";
+                      const collectedTitle = `Counter Total — Cash: ${formatINR(row.cash)}, UPI: ${formatINR(row.upi)}`;
+
+                      return (
+                        <tr
+                          key={row.date || row.day}
+                          className="hover:bg-muted/40 transition-colors bg-card"
+                        >
+                          {/* Date: single line */}
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <span className="font-semibold text-foreground">
+                              {row.formatted_date || row.date}
+                            </span>
+                            {row.day_name && (
+                              <span className="ml-1.5 text-[10px] text-muted-foreground font-normal">
+                                ({row.day_name.slice(0, 3)})
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Same-day Cash Sale */}
+                          <td className="py-2 px-2.5 text-right whitespace-nowrap font-mono tabular-nums font-medium">
+                            {row.cash_sales > 0 ? (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                {formatINR(row.cash_sales)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">₹0.00</span>
+                            )}
+                          </td>
+
+                          {/* Same-day UPI Sale */}
+                          <td className="py-2 px-2.5 text-right whitespace-nowrap font-mono tabular-nums font-medium">
+                            {row.upi_sales > 0 ? (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                {formatINR(row.upi_sales)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">₹0.00</span>
+                            )}
+                          </td>
+
+                          {/* Pending Dues */}
+                          <td className="py-2 px-2.5 text-right whitespace-nowrap font-mono tabular-nums font-medium">
+                            {row.dues > 0 ? (
+                              <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                                {formatINR(row.dues)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">₹0.00</span>
+                            )}
+                          </td>
+
+                          {/* Total Billed Sale */}
+                          <td className="py-2 px-2.5 text-right whitespace-nowrap font-mono tabular-nums font-semibold text-foreground">
+                            {row.billed_total > 0 ? (
+                              <span>{formatINR(row.billed_total)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/50 font-normal">₹0.00</span>
+                            )}
+                          </td>
+
+                          {/* Back Dues Collected */}
+                          <td
+                            className="py-2 px-2.5 text-right whitespace-nowrap font-mono tabular-nums font-medium"
+                            title={backDueTitle}
+                          >
+                            {row.back_dues_collected > 0 ? (
+                              <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                                {formatINR(row.back_dues_collected)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/50">₹0.00</span>
+                            )}
+                          </td>
+
+                          {/* Total Collected (Same-Day Cash+UPI + Back Dues) */}
+                          <td
+                            className="py-2 px-3 text-right whitespace-nowrap font-mono tabular-nums font-bold text-foreground"
+                            title={collectedTitle}
+                          >
+                            {row.total_collected > 0 ? (
+                              <span>{formatINR(row.total_collected)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/50 font-normal">₹0.00</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+
+                  {/* ── Sub Total / Final Total Footer Row ── */}
+                  <tfoot>
+                    <tr className="bg-muted/70 border-t-2 border-border text-foreground font-bold text-xs">
+                      <td className="py-2.5 px-3 whitespace-nowrap uppercase tracking-wider text-[11px]">
+                        Sub Total / Final Total
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
+                        {formatINR(reportSummary?.total_cash_sales)}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
+                        {formatINR(reportSummary?.total_upi_sales)}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-mono tabular-nums text-rose-600 dark:text-rose-400 font-bold">
+                        {formatINR(reportSummary?.total_dues)}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-mono tabular-nums text-foreground font-bold">
+                        {formatINR(reportSummary?.total_billed)}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-mono tabular-nums text-amber-700 dark:text-amber-400 font-bold">
+                        {formatINR(reportSummary?.total_back_dues_collected)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap font-mono tabular-nums text-foreground font-extrabold text-xs sm:text-sm">
+                        {formatINR(reportSummary?.final_total)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </>
         ) : hasFetched ? (
           <div className="bg-card border border-border/80 rounded-xl p-10 text-center shadow-xs">
             <AlertCircle className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
