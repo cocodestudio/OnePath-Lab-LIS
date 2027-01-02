@@ -619,3 +619,80 @@ export function formatMachineTestedDateTime(rawTimestamp: string | null | undefi
   });
   return `${datePart}, ${timePart}`;
 }
+
+function splitBarcodeTokenValues(raw: unknown, out: Set<string>) {
+  if (!raw) return;
+  if (Array.isArray(raw)) {
+    for (const item of raw) splitBarcodeTokenValues(item, out);
+    return;
+  }
+  if (typeof raw === "object") {
+    for (const val of Object.values(raw as Record<string, unknown>)) {
+      splitBarcodeTokenValues(val, out);
+    }
+    return;
+  }
+  const str = String(raw).trim();
+  if (!str) return;
+  for (const part of str.split(/[\s,;\r\n]+/)) {
+    const clean = part.trim().toLowerCase();
+    if (clean) out.add(clean);
+  }
+}
+
+/**
+ * Collects every normalized barcode / report ID / patient ID token associated with a report,
+ * safely splitting comma-joined multi-vial strings (e.g. "ED101,SR101").
+ */
+export function collectReportBarcodeTokens(report: any): Set<string> {
+  const tokens = new Set<string>();
+  if (!report) return tokens;
+
+  splitBarcodeTokenValues(report.customId ?? report.custom_id, tokens);
+  const reportMeta =
+    typeof report.meta === "string"
+      ? (() => { try { return JSON.parse(report.meta); } catch { return {}; } })()
+      : (report.meta || {});
+  splitBarcodeTokenValues(reportMeta.vial_barcode ?? reportMeta.vialBarcode, tokens);
+  splitBarcodeTokenValues(reportMeta.vial_barcodes ?? reportMeta.vialBarcodes, tokens);
+
+  const patient = report.patient;
+  if (patient) {
+    splitBarcodeTokenValues(patient.customId ?? patient.custom_id, tokens);
+    splitBarcodeTokenValues(patient.vialBarcode ?? patient.vial_barcode, tokens);
+    const patMeta =
+      typeof patient.meta === "string"
+        ? (() => { try { return JSON.parse(patient.meta); } catch { return {}; } })()
+        : (patient.meta || {});
+    splitBarcodeTokenValues(patMeta.vial_barcode ?? patMeta.vialBarcode, tokens);
+    splitBarcodeTokenValues(patMeta.vial_barcodes ?? patMeta.vialBarcodes, tokens);
+  }
+
+  return tokens;
+}
+
+/**
+ * Determines whether an incoming instrument run belongs to a specific report using exact token
+ * equality (supporting multi-vial EDTA + Serum barcodes without substring collisions).
+ */
+export function doesMachineRunMatchReport(run: any, report: any): boolean {
+  if (!run || !report) return false;
+  if (run.report_id && report.id && String(run.report_id) === String(report.id)) {
+    return true;
+  }
+
+  const tokens = collectReportBarcodeTokens(report);
+  if (tokens.size === 0) return false;
+
+  const runSid = String(run.sample_id || "").trim().toLowerCase();
+  const runBc = String(run.barcode || "").trim().toLowerCase();
+  if ((runSid && tokens.has(runSid)) || (runBc && tokens.has(runBc))) {
+    // Reject only if explicitly bound to a DIFFERENT report
+    if (run.report_id && report.id && String(run.report_id) !== String(report.id)) {
+      return false;
+    }
+    return true;
+  }
+
+  return false;
+}

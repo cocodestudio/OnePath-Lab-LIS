@@ -28,6 +28,8 @@ import {
   normalizeMachineParamValue,
   resolveAnalyzerDepartmentLabel,
   formatMachineTestedDateTime,
+  collectReportBarcodeTokens,
+  doesMachineRunMatchReport,
 } from "../src/lib/machine-param-matcher";
 import { searchCatalogTests, resolveTemporaryTestPrice } from "../src/lib/test-catalog-search";
 import {
@@ -12604,6 +12606,30 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     monthlyRegisterSrc.includes("Total Billed Sale") &&
     monthlyRegisterSrc.includes("Back Dues Collected"),
     "[BUSINESS REPORT LEGACY + CSV + UI] Legacy fallback, formula-safe CSV columns, mobile cards, desktop table, and print layout verified"
+  );
+
+  // Multi-Vial Barcode Matching & Returning Visit Isolation Assertions
+  const mvReport = {
+    id: "rep-mv-2",
+    customId: "OPL-MV-2",
+    patient: {
+      customId: "PAT-MV-1",
+      vialBarcode: "ED101,SR101",
+      meta: { vial_barcodes: { EDTA: "ED101", PLAIN: "SR101" } },
+    },
+  };
+  const mvTokens = collectReportBarcodeTokens(mvReport);
+  assert(
+    mvTokens.has("ed101") &&
+    mvTokens.has("sr101") &&
+    mvTokens.has("opl-mv-2") &&
+    !mvTokens.has("101") &&
+    doesMachineRunMatchReport({ sample_id: "ED101", barcode: "ED101" }, mvReport) === true &&
+    doesMachineRunMatchReport({ sample_id: "SR101", barcode: "SR101" }, mvReport) === true &&
+    doesMachineRunMatchReport({ sample_id: "101", barcode: "101" }, mvReport) === false &&
+    doesMachineRunMatchReport({ sample_id: "ED101", barcode: "ED101", report_id: "rep-mv-1" }, mvReport) === false &&
+    doesMachineRunMatchReport({ sample_id: "OPL-MV-2", barcode: "OPL-MV-2" }, mvReport) === true,
+    "[MULTI-VIAL EXACT MATCHER] Splits comma-joined EDTA/Serum barcodes, blocks substring collisions, and isolates prior report runs"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

@@ -17,6 +17,7 @@ import {
   normalizeMachineParamValue,
   resolveAnalyzerDepartmentLabel,
   formatMachineTestedDateTime,
+  doesMachineRunMatchReport,
   type MachineMatchContext,
 } from "@/lib/machine-param-matcher";
 import {
@@ -314,13 +315,15 @@ function ResultEntryContent() {
       );
       const matchedRuns = filterSameLabRows(data, activeReport);
       if (matchedRuns.length > 0) {
-        // Group latest run per instrument/category so CBC + Biochem apply cleanly without cross-contaminating domains
-        const latestByInstr = new Map<string, any>();
+        // Keep newest run per (instrument, category, sample identifier) so multiple tubes on the same
+        // analyzer (e.g. Serum LFT + Fluoride Glucose) both apply while duplicate reruns deduplicate cleanly.
+        const latestByTubeAndInstr = new Map<string, any>();
         for (const r of matchedRuns) {
-          const k = `${String(r.instrument_id || r.instrument_name || "default")}||${String(r.category || "")}`;
-          if (!latestByInstr.has(k)) latestByInstr.set(k, r);
+          const sampleKey = String(r.barcode || r.sample_id || r.id || "").trim().toLowerCase();
+          const k = `${String(r.instrument_id || r.instrument_name || "default")}||${String(r.category || "")}||${sampleKey}`;
+          if (!latestByTubeAndInstr.has(k)) latestByTubeAndInstr.set(k, r);
         }
-        await applyMachineRunsToReport(Array.from(latestByInstr.values()));
+        await applyMachineRunsToReport(Array.from(latestByTubeAndInstr.values()));
         return;
       }
 
@@ -599,6 +602,34 @@ function ResultEntryContent() {
       "Machine Results Auto-Filled",
       `${filledCount} parameter values successfully populated from ${instrLabel}!`
     );
+
+    // If report spans multiple analyzer departments (e.g. CBC + LFT) and one tube has not synced yet, alert clearly
+    const runDepartments = new Set(validRuns.map((r) => resolveAnalyzerDepartmentLabel(r)));
+    const hasPendingBiochem =
+      !runDepartments.has("Biochemistry") &&
+      allItems.filter((item) => {
+        const t = item.test || item;
+        const cat = String(t?.category || item._parentName || "").toLowerCase();
+        const isBio = cat.includes("biochem") || cat.includes("chemistry") || cat.includes("lft") || cat.includes("kft") || cat.includes("lipid");
+        return isBio && (!newValues[item.id] || String(newValues[item.id]).trim() === "");
+      }).length >= 2;
+    const hasPendingHaem =
+      !runDepartments.has("Haematology") &&
+      allItems.filter((item) => {
+        const t = item.test || item;
+        const cat = String(t?.category || item._parentName || "").toLowerCase();
+        const n = String(t?.name || "").toLowerCase();
+        const isCbc = (cat.includes("haem") || cat.includes("hemat") || cat.includes("cbc")) && !n.includes("esr");
+        return isCbc && (!newValues[item.id] || String(newValues[item.id]).trim() === "");
+      }).length >= 2;
+
+    if (hasPendingBiochem || hasPendingHaem) {
+      const missingDept = hasPendingBiochem ? "Biochemistry" : "Haematology";
+      toast.info(
+        `Pending ${missingDept} Tube`,
+        `No matched ${missingDept} run found yet — run the ${missingDept} vial or click the queue arrow (⌄) to check Unmatched Queue.`
+      );
+    }
 
     const reportStatus = String(report?.status || "").toUpperCase();
     const isFinalized = ["APPROVED", "FINAL", "SIGNED", "VERIFIED"].includes(reportStatus);
@@ -4036,10 +4067,7 @@ function ResultEntryContent() {
               machineResults.map((run: any) => {
                 const paramEntries = Object.entries(run.parsed_parameters || {});
                 const paramKeys = Object.keys(run.parsed_parameters || {});
-                const isExactMatch =
-                  (report?.customId && run.sample_id && String(run.sample_id).toLowerCase().includes(String(report.customId).toLowerCase())) ||
-                  (((report?.patient as any)?.vialBarcode || (report?.patient as any)?.vial_barcode) && run.barcode && String(run.barcode).includes(String((report?.patient as any)?.vialBarcode || (report?.patient as any)?.vial_barcode))) ||
-                  (report?.patient?.customId && run.sample_id && String(run.sample_id).includes(String(report.patient.customId)));
+                const isExactMatch = doesMachineRunMatchReport(run, report);
 
                 return (
                   <div
