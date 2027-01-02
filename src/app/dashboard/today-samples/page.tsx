@@ -494,7 +494,7 @@ export default function TodaySamplesPage() {
 
       const [reportsOutcome, labOutcome] = await Promise.allSettled([
         fetchFromLaravel("/reports?today=true&limit=100", { skipCache: isForce }),
-        fetchFromLaravel("/lab", { skipCache: true }),
+        fetchFromLaravel("/lab", isForce ? { skipCache: true } : { cacheTtlMs: 300000 }),
       ]);
 
       if (labOutcome.status === "fulfilled" && labOutcome.value) {

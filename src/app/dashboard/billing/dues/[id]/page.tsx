@@ -85,7 +85,7 @@ export default function DueBillDetailPage() {
       setLoading(true);
       const [billRes, labRes] = await Promise.allSettled([
         fetchFromLaravel(`/bills/${encodeURIComponent(rawId)}`, { skipCache: true }),
-        fetchFromLaravel("/lab", { skipCache: true }),
+        fetchFromLaravel("/lab", { cacheTtlMs: 300000 }),
       ]);
 
       if (billRes.status === "fulfilled" && billRes.value) {

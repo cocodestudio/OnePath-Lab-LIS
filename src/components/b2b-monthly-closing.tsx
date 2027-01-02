@@ -117,7 +117,7 @@ export function B2bMonthlyClosing({ initialPartnerId = "" }: B2bMonthlyClosingPr
 
   useEffect(() => {
     if (!labInfo) {
-      fetchFromLaravel("/lab")
+      fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 })
         .then((res) => {
           if (res) setLabInfo(res);
         })

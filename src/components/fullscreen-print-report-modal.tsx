@@ -331,7 +331,7 @@ export function FullscreenPrintReportModal({
       );
       setSeparatePagePerTest(initialSetting);
 
-      fetchFromLaravel("/lab?include_letterhead=1")
+      fetchFromLaravel("/lab?include_letterhead=1", { cacheTtlMs: 900000 })
         .then((fresh) => {
           if (fresh) {
             setLiveLab((prev: any) => {
@@ -373,7 +373,7 @@ export function FullscreenPrintReportModal({
         })
         .catch(() => { });
     }
-  }, [open, report]);
+  }, [open, report?.id]);
 
   // Preload letterhead image to ensure instant 0ms rendering when user ticks checkbox
   useEffect(() => {

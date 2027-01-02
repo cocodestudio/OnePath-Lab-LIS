@@ -145,7 +145,7 @@ export default function DoctorsOverviewPage() {
 
   // Fetch Lab Details for statement letterhead branding
   useEffect(() => {
-    fetchFromLaravel("/lab")
+    fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 })
       .then((res) => {
         if (res) setLabInfo(res);
       })

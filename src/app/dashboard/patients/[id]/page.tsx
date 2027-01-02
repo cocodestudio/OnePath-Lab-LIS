@@ -96,7 +96,7 @@ export default function PatientDetailsPage() {
 
   const fetchLabDetails = async () => {
     try {
-      const res = await fetchFromLaravel("/lab");
+      const res = await fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 });
       if (res) setLabData(res);
     } catch (_) {}
   };

@@ -21,7 +21,7 @@ export function AbhaQrPosterModal({ open, onOpenChange }: AbhaQrPosterModalProps
   useEffect(() => {
     if (open) {
       const user = getStoredUser();
-      fetchFromLaravel("/lab")
+      fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 })
         .then((res) => {
           if (res) {
             setLab(res);

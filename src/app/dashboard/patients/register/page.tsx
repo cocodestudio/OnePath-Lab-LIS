@@ -1571,7 +1571,7 @@ function RegisterPatientPage() {
       const [testsResult, docsResult, labResult, ccResult, outsourceResult, rateListResult, patientRateListsResult] = await Promise.allSettled([
         fetchPickerTestsFast(),
         fetchFromLaravel("/doctors?filter=all&include_inactive=1"),
-        fetchFromLaravel("/lab", { skipCache: true }),
+        fetchFromLaravel("/lab", { cacheTtlMs: 300000 }),
         hasModuleAccess(getStoredUser(), "mod_settings")
           ? fetchFromLaravel("/collection-centers")
           : fetchFromLaravel("/collection-centers/intake-options"),

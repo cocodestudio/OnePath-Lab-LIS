@@ -141,7 +141,7 @@ export function MonthlyExpensesRegister({
 
   useEffect(() => {
     fetchRegister(selectedMonth, selectedYear, selectedScope);
-    fetchFromLaravel("/lab").then((res) => {
+    fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 }).then((res) => {
       if (res) setLabInfo(res);
     }).catch(() => {});
   }, []);

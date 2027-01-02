@@ -167,7 +167,7 @@ export default function ReportDetailPage() {
   const fetchReport = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const data = await fetchFromLaravel(`/reports/${reportId}`, { skipCache: true });
+      const data = await fetchFromLaravel(`/reports/${reportId}?include_letterhead=1`, { skipCache: true });
       setReport({
         ...data,
         lab: data.lab ? {

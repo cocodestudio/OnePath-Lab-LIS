@@ -150,7 +150,7 @@ function ProfileContent() {
       setLoading(true);
       const [data, labRes] = await Promise.all([
         fetchFromLaravel("/profile"),
-        fetchFromLaravel("/lab").catch(() => null),
+        fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 }).catch(() => null),
       ]);
       setProfile(data);
       if (labRes) setLabData(labRes);

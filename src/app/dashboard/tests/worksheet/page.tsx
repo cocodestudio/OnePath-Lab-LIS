@@ -83,7 +83,7 @@ export default function WorksheetPage() {
 
   // Fetch Lab profile for worksheet branding
   useEffect(() => {
-    fetchFromLaravel("/lab")
+    fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 })
       .then((res) => {
         if (res?.data) setLabProfile(res.data);
         else if (res?.name) setLabProfile(res);

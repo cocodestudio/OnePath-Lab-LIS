@@ -10906,10 +10906,10 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
   );
 
   assert(
-    profileCtrlSrc134.includes("makeHidden(['print_bg_image'])") &&
+    (profileCtrlSrc134.includes("makeHidden(['print_bg_image'])") || (profileCtrlSrc134.includes("makeHidden(") && profileCtrlSrc134.includes("'print_bg_image'"))) &&
     profileCtrlSrc134.includes("'role' => $user->role") &&
     profileCtrlSrc134.includes("'permissions' => $user->permissions") &&
-    authCtrlSrc134.includes("makeHidden(['print_bg_image'])"),
+    (authCtrlSrc134.includes("makeHidden(['print_bg_image'])") || (authCtrlSrc134.includes("makeHidden(") && authCtrlSrc134.includes("'print_bg_image'"))),
     "[BACKEND PROFILE PAYLOAD] Hides heavy base64 print_bg_image by default on profile/auth endpoints and exposes RBAC fields in lightweight session status"
   );
 
@@ -12630,6 +12630,45 @@ console.log("\n🧪 MODULE 109: Hybrid Barcode Architecture (Batch Pre-Print Rol
     doesMachineRunMatchReport({ sample_id: "ED101", barcode: "ED101", report_id: "rep-mv-1" }, mvReport) === false &&
     doesMachineRunMatchReport({ sample_id: "OPL-MV-2", barcode: "OPL-MV-2" }, mvReport) === true,
     "[MULTI-VIAL EXACT MATCHER] Splits comma-joined EDTA/Serum barcodes, blocks substring collisions, and isolates prior report runs"
+  );
+
+  // =========================================================================
+  // MODULE 157: DEEP AWS BANDWIDTH & DUPLICATE CASCADE ELIMINATION
+  // =========================================================================
+  console.log("\n📦 MODULE 157: Deep AWS Bandwidth & Duplicate Cascade Elimination");
+  const subGateSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/components/subscription-gate.tsx"), "utf8");
+  const printModalSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/components/fullscreen-print-report-modal.tsx"), "utf8");
+  const batchPrintModalSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/components/batch-print-report-modal.tsx"), "utf8");
+  const reportViewSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/reports/[id]/page.tsx"), "utf8");
+  const overviewSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/page.tsx"), "utf8");
+  const revenueSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/revenue/page.tsx"), "utf8");
+  const todaySamplesSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/today-samples/page.tsx"), "utf8");
+  const registerSrc157 = fs.readFileSync(path.resolve(__dirname, "../src/app/dashboard/patients/register/page.tsx"), "utf8");
+  const authCtrlSrc157 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/AuthController.php"), "utf8");
+  const profileCtrlSrc157 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ProfileController.php"), "utf8");
+  const reportCtrlSrc157 = fs.readFileSync(path.resolve(__dirname, "../../Backend/app/Http/Controllers/Api/Lis/ReportController.php"), "utf8");
+
+  assert(
+    subGateSrc157.includes("prevRole !== nextRole") &&
+    subGateSrc157.includes("prevPerms !== nextPerms") &&
+    printModalSrc157.includes('fetchFromLaravel("/lab?include_letterhead=1", { cacheTtlMs: 900000 })') &&
+    printModalSrc157.includes("}, [open, report?.id]);") &&
+    batchPrintModalSrc157.includes('fetchFromLaravel("/lab?include_letterhead=1", { cacheTtlMs: 900000 })') &&
+    reportViewSrc157.includes("/reports/${reportId}?include_letterhead=1") &&
+    overviewSrc157.includes('fetchFromLaravel("/lab?compact=1"') &&
+    revenueSrc157.includes('fetchFromLaravel("/lab?compact=1"') &&
+    todaySamplesSrc157.includes('fetchFromLaravel("/lab", isForce ? { skipCache: true } : { cacheTtlMs: 300000 })') &&
+    registerSrc157.includes('fetchFromLaravel("/lab", { cacheTtlMs: 300000 })'),
+    "[FRONTEND BANDWIDTH CASCADE FIX] Stops SubscriptionGate user-updated cascade, caches print letterhead 15m, and switches read-only views to compact /lab"
+  );
+
+  assert(
+    authCtrlSrc157.includes("boolean('include_settings')") &&
+    authCtrlSrc157.includes("'report_settings', 'bill_settings', 'doctor_settings'") &&
+    profileCtrlSrc157.includes("boolean('include_settings')") &&
+    reportCtrlSrc157.includes("boolean('compact_lab')") &&
+    reportCtrlSrc157.includes("boolean('include_letterhead')"),
+    "[BACKEND HEAVY PAYLOAD GUARD] Auth/Profile endpoints hide heavy settings blobs by default and ReportController::show hides print_bg_image unless requested"
   );
 
   console.log(`RESULTS: ${passedTests}/${totalTests} tests passed (${failedTests} failed)`);

@@ -129,8 +129,8 @@ export function BatchPrintReportModal({
 
     const loadAll = async () => {
       try {
-        // 1. Fetch live lab letterhead & margin settings
-        const labData = await fetchFromLaravel("/lab?include_letterhead=1", { skipCache: true }).catch(() => null);
+        // 1. Fetch live lab letterhead & margin settings (cached 15 min, auto-cleared on lab settings save)
+        const labData = await fetchFromLaravel("/lab?include_letterhead=1", { cacheTtlMs: 900000 }).catch(() => null);
         if (isMounted && labData) setLiveLab(labData);
 
         // 2. Fetch full report details for any report that lacks results

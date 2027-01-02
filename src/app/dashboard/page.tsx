@@ -297,12 +297,14 @@ export default function DashboardOverviewPage() {
         return;
       }
       lastLabFetchTime = now;
-      fetchFromLaravel("/lab").then((res) => {
+      fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 }).then((res) => {
         if (res) {
           setLabInfo(res);
           memoryOverviewLab = res;
           try {
-            localStorage.setItem("lis_cached_lab", JSON.stringify(res));
+            const prevRaw = localStorage.getItem("lis_cached_lab");
+            const prev = prevRaw ? JSON.parse(prevRaw) : {};
+            localStorage.setItem("lis_cached_lab", JSON.stringify({ ...prev, ...res }));
           } catch { }
         }
       }).catch(() => { });
@@ -397,7 +399,7 @@ export default function DashboardOverviewPage() {
         localStorage.removeItem("lis_cached_dashboard_due_bills");
       } catch { }
       try {
-        fetchFromLaravel("/lab", { skipCache: true }).then((res) => {
+        fetchFromLaravel("/lab?compact=1", { skipCache: true }).then((res) => {
           if (res) {
             setLabInfo(res);
             memoryOverviewLab = res;
@@ -665,7 +667,7 @@ export default function DashboardOverviewPage() {
       <LabSetupProgress
         lab={labInfo}
         onRefresh={() => {
-          fetchFromLaravel("/lab", { skipCache: true }).then((res) => {
+          fetchFromLaravel("/lab?compact=1", { skipCache: true }).then((res) => {
             if (res) setLabInfo(res);
           }).catch(() => { });
         }}

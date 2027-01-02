@@ -125,7 +125,7 @@ export default function B2BRevenuePage() {
 
       const [reportsRes, labRes, testsRes, myRateListRes] = await Promise.all([
         fetchFromLaravel("/reports?limit=100", { skipCache: true, timeoutMs: 25000 }).catch(() => []),
-        fetchFromLaravel("/lab").catch(() => null),
+        fetchFromLaravel("/lab?compact=1", { cacheTtlMs: 300000 }).catch(() => null),
         fetchPickerTestsFast().catch(() => []),
         fetchFromLaravel("/rate-lists/my-rate-list").catch(() => null),
       ]);
@@ -141,7 +141,9 @@ export default function B2BRevenuePage() {
       if (labRes) {
         setLabInfo(labRes);
         try {
-          localStorage.setItem("lis_cached_lab", JSON.stringify(labRes));
+          const prevRaw = localStorage.getItem("lis_cached_lab");
+          const prev = prevRaw ? JSON.parse(prevRaw) : {};
+          localStorage.setItem("lis_cached_lab", JSON.stringify({ ...prev, ...labRes }));
         } catch {}
       }
 

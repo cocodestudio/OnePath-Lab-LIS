@@ -96,8 +96,24 @@ export default function SubscriptionGate({ children }: { children?: React.ReactN
             window.dispatchEvent(new CustomEvent("user-updated"));
           }
           if (data.authUser || data.auth_user) {
-            updateStoredUser(data.authUser || data.auth_user);
-            window.dispatchEvent(new CustomEvent("user-updated"));
+            const incomingUser = data.authUser || data.auth_user;
+            const prevRole = String(user?.role ?? "");
+            const nextRole = String(incomingUser?.role ?? "");
+            const prevStatus = String(user?.status ?? "");
+            const nextStatus = String(incomingUser?.status ?? "");
+            const prevPerms = JSON.stringify(user?.permissions ?? null);
+            const nextPerms = JSON.stringify(incomingUser?.permissions ?? null);
+            const prevTrial = String(user?.trial_ends_at ?? user?.trialEndsAt ?? "");
+            const nextTrial = String(incomingUser?.trial_ends_at ?? incomingUser?.trialEndsAt ?? "");
+            if (
+              prevRole !== nextRole ||
+              prevStatus !== nextStatus ||
+              prevPerms !== nextPerms ||
+              prevTrial !== nextTrial
+            ) {
+              updateStoredUser(incomingUser);
+              window.dispatchEvent(new CustomEvent("user-updated"));
+            }
           }
           window.dispatchEvent(new CustomEvent("subscription-locked", { detail: { isLocked: false, lab: data } }));
         }
